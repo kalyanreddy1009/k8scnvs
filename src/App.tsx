@@ -9,6 +9,7 @@ import { ProjectExplorer } from './components/ProjectExplorer'
 import { SourceEditor } from './components/SourceEditor'
 import { TopBar } from './components/TopBar'
 import {
+  selectDisplayedGraph,
   selectShowingLastValid,
   useWorkspaceStore,
 } from './store/workspace'
@@ -32,7 +33,10 @@ export default function App() {
   const analyzeNow = useWorkspaceStore((state) => state.analyzeNow)
   const showingLastValid = useWorkspaceStore(selectShowingLastValid)
   const diagnosticCount = useWorkspaceStore(
-    (state) => state.currentAnalysis.diagnostics.length,
+    (state) => state.currentAnalysis?.diagnostics.length ?? 0,
+  )
+  const noValidConfiguration = useWorkspaceStore(
+    (state) => state.currentAnalysis !== null && !state.currentAnalysis.valid && selectDisplayedGraph(state).nodes.length === 0,
   )
   const hasInspector = useWorkspaceStore(
     (state) => state.selectedNodeId !== null || state.selectedEdgeId !== null,
@@ -74,6 +78,15 @@ export default function App() {
                     The current YAML has {diagnosticCount}{' '}
                     {diagnosticCount === 1 ? 'diagnostic' : 'diagnostics'}. The graph and inspector are retained while you fix it.
                   </span>
+                </div>
+              </div>
+            )}
+            {noValidConfiguration && (
+              <div className="stale-banner" role="alert">
+                <AlertTriangle size={17} aria-hidden="true" />
+                <div>
+                  <strong>No valid configuration yet</strong>
+                  <span>The imported file has no valid Kubernetes documents. Fix the current YAML to build a graph.</span>
                 </div>
               </div>
             )}

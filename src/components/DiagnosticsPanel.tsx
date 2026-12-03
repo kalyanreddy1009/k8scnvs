@@ -26,8 +26,8 @@ export function DiagnosticsPanel() {
   const diagnostics = useMemo(() => {
     const unique = new Map<string, Diagnostic>()
     for (const diagnostic of [
-      ...analysis.diagnostics,
-      ...analysis.graph.diagnostics,
+      ...(analysis?.diagnostics ?? []),
+      ...(analysis?.graph.diagnostics ?? []),
     ]) {
       const key = `${diagnostic.id}:${diagnostic.message}:${diagnostic.line ?? ''}`
       unique.set(key, diagnostic)

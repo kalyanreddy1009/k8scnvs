@@ -15,12 +15,12 @@ describe('workspace analysis snapshots', () => {
     store.getState().analyzeNow()
 
     const state = store.getState()
-    expect(state.currentAnalysis.valid).toBe(true)
+    expect(state.currentAnalysis?.valid).toBe(true)
     expect(state.lastValidAnalysis).toBe(state.currentAnalysis)
-    expect(selectDisplayedGraph(state)).toBe(state.currentAnalysis.graph)
+    expect(selectDisplayedGraph(state)).toBe(state.currentAnalysis!.graph)
     expect(selectDisplayedGraph(state)).not.toBe(previousGraph)
     expect(
-      state.currentAnalysis.graph.nodes.find(
+      state.currentAnalysis!.graph.nodes.find(
         (node) => node.kind === 'Deployment' && node.name === 'storefront',
       )?.replicas,
     ).toBe(5)
@@ -36,10 +36,14 @@ describe('workspace analysis snapshots', () => {
     store.getState().analyzeNow()
 
     const state = store.getState()
-    expect(state.currentAnalysis.valid).toBe(false)
-    expect(state.currentAnalysis.diagnostics.length).toBeGreaterThan(0)
-    expect(state.lastValidAnalysis).toBe(validState.lastValidAnalysis)
-    expect(selectDisplayedGraph(state)).toBe(validGraph)
+    expect(state.currentAnalysis?.valid).toBe(false)
+    expect(state.currentAnalysis?.diagnostics.length).toBeGreaterThan(0)
+    expect(state.lastValidAnalysis).not.toBe(validState.lastValidAnalysis)
+    expect(selectDisplayedGraph(state).nodes.map((node) => node.id).sort()).toEqual(
+      validGraph.nodes.map((node) => node.id).sort(),
+    )
+    expect(selectDisplayedGraph(state).nodes.find((node) => node.kind === 'Service')?.stale).toBe(true)
+    expect(selectDisplayedGraph(state).edges.filter((edge) => edge.type === 'selector').every((edge) => edge.stale)).toBe(true)
     expect(selectShowingLastValid(state)).toBe(true)
   })
 
@@ -53,13 +57,13 @@ describe('workspace analysis snapshots', () => {
     store.getState().analyzeNow()
 
     const state = store.getState()
-    expect(state.currentAnalysis.valid).toBe(true)
+    expect(state.currentAnalysis?.valid).toBe(true)
     expect(state.lastValidAnalysis).toBe(state.currentAnalysis)
-    expect(selectDisplayedGraph(state)).toBe(state.currentAnalysis.graph)
+    expect(selectDisplayedGraph(state)).toBe(state.currentAnalysis!.graph)
     expect(selectDisplayedGraph(state)).not.toBe(retainedGraph)
     expect(selectShowingLastValid(state)).toBe(false)
     expect(
-      state.currentAnalysis.graph.nodes.find(
+      state.currentAnalysis!.graph.nodes.find(
         (node) => node.kind === 'Deployment' && node.name === 'storefront',
       )?.replicas,
     ).toBe(4)

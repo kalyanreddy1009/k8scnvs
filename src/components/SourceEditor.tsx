@@ -5,7 +5,10 @@ import * as monaco from 'monaco-editor'
 // shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
 import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'
 import { Code2 } from 'lucide-react'
+import type { Diagnostic } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
+
+const EMPTY_DIAGNOSTICS: Diagnostic[] = []
 
 globalThis.MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
@@ -96,7 +99,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
   const fileName = useWorkspaceStore((state) => state.fileName)
   const dirty = useWorkspaceStore((state) => state.dirty)
   const diagnostics = useWorkspaceStore(
-    (state) => state.currentAnalysis.diagnostics,
+    (state) => state.currentAnalysis?.diagnostics ?? EMPTY_DIAGNOSTICS,
   )
   const revealRequest = useWorkspaceStore((state) => state.revealRequest)
   const setSource = useWorkspaceStore((state) => state.setSource)

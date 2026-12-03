@@ -84,7 +84,7 @@ interface WorkspaceState {
   source: string
   savedSource: string
   dirty: boolean
-  currentAnalysis: AnalysisResult
+  currentAnalysis: AnalysisResult | null
   lastValidAnalysis: AnalysisResult | null
   selectedNodeId: string | null
   selectedEdgeId: string | null
@@ -121,9 +121,9 @@ function analysisFailure(error: unknown): AnalysisResult {
   }
 }
 
-function runAnalysis(source: string, fileName: string): AnalysisResult {
+function runAnalysis(source: string, fileName: string, previous?: AnalysisResult): AnalysisResult {
   try {
-    return analyzeManifest(source, fileName)
+    return analyzeManifest(source, fileName, previous)
   } catch (error) {
     return analysisFailure(error)
   }
@@ -136,10 +136,10 @@ export function selectDisplayedGraph(state: {
 }
 
 export function selectShowingLastValid(state: {
-  currentAnalysis: AnalysisResult
+  currentAnalysis: AnalysisResult | null
   lastValidAnalysis: AnalysisResult | null
 }): boolean {
-  return !state.currentAnalysis.valid && state.lastValidAnalysis !== null
+  return state.currentAnalysis !== null && !state.currentAnalysis.valid && (state.lastValidAnalysis?.graph.nodes.length ?? 0) > 0
 }
 
 export function createWorkspaceStore(
@@ -168,16 +168,16 @@ export function createWorkspaceStore(
         source,
         savedSource: source,
         dirty: false,
+        currentAnalysis: null,
+        lastValidAnalysis: null,
         selectedNodeId: null,
         selectedEdgeId: null,
       }),
 
     analyzeNow: () => {
       const { source, fileName } = get()
-      const analysis = runAnalysis(source, fileName)
+      const analysis = runAnalysis(source, fileName, get().lastValidAnalysis ?? undefined)
       set((state) => {
-        if (!analysis.valid) return { currentAnalysis: analysis }
-
         const selectedNodeId = analysis.graph.nodes.some(
           (node) => node.id === state.selectedNodeId,
         )
@@ -191,7 +191,7 @@ export function createWorkspaceStore(
 
         return {
           currentAnalysis: analysis,
-          lastValidAnalysis: analysis,
+          lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
           selectedNodeId,
           selectedEdgeId,
         }
