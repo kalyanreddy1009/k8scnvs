@@ -43,7 +43,7 @@ describe('M1.16 theme and editor contrast', () => {
     const comments = [...editorSource.matchAll(/token: 'comment', foreground: '([0-9A-Fa-f]{6})'/g)].map((match) => match[1]!)
     expect(comments).toHaveLength(2)
     expect(contrastRatio(comments[0]!, '#0d0f12')).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio(comments[1]!, '#fafaf8')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(comments[1]!, '#f0f0ed')).toBeGreaterThanOrEqual(4.5)
   })
 
   it('supports increased contrast and never uses 10px text', () => {

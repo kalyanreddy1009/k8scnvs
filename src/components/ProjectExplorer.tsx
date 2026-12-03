@@ -54,7 +54,12 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
       <div className="project-file-row">
         <FileCode2 size={16} aria-hidden="true" />
         <span title={fileName}>{fileName}</span>
-        {dirty && <span className="unsaved-dot" aria-label="Unsaved changes" />}
+        {dirty && (
+          <>
+            <span className="unsaved-dot" aria-hidden="true" />
+            <span className="visually-hidden">Unsaved changes</span>
+          </>
+        )}
       </div>
 
       <label className="search-field">

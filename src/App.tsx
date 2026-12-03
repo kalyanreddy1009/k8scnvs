@@ -49,6 +49,9 @@ export default function App() {
   const hasInspector = useWorkspaceStore(
     (state) => state.selectedNodeId !== null || state.selectedEdgeId !== null,
   )
+  const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
+  const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
+  const selectionKey = `${selectedNodeId ?? ''}|${selectedEdgeId ?? ''}`
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -77,9 +80,7 @@ export default function App() {
 
   useEffect(() => {
     if (hasInspector) {
-      if (!inspectorWasOpen.current) {
-        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      }
+      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       inspectorWasOpen.current = true
       const handleEscape = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return
@@ -96,7 +97,7 @@ export default function App() {
     if (!target) return
     const frame = window.requestAnimationFrame(() => target.focus())
     return () => window.cancelAnimationFrame(frame)
-  }, [hasInspector, clearSelection])
+  }, [hasInspector, clearSelection, selectionKey])
 
   useEffect(() => {
     const dialog = explorerDialogRef.current

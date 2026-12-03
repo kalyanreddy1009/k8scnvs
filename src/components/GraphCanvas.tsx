@@ -76,12 +76,20 @@ const categoryColors: Record<ResourceCategory, string> = {
   infrastructure: '#94a0af',
   unknown: '#7d8591',
 }
+const lightCategoryColors: Record<ResourceCategory, string> = {
+  workload: '#2468b4',
+  network: '#087788',
+  storage: '#a64b12',
+  configuration: '#7c5800',
+  security: '#7952a8',
+  infrastructure: '#5f6875',
+  unknown: '#5f6875',
+}
 
 interface ResourceNodeData extends Record<string, unknown> {
   resource: CoreResourceNode
   expanded?: boolean
   onToggleGroup?: () => void
-  onSelect?: () => void
 }
 
 interface ResourceEdgeData extends Record<string, unknown> {
@@ -142,15 +150,6 @@ function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
   return (
     <div
       className={`resource-node ${resource.category} ${resource.provenance}${selected ? ' selected' : ''}`}
-      aria-label={`${resource.kind} ${resource.name}, ${resource.provenance}`}
-      role={resource.kind === 'PodGroup' ? 'group' : 'button'}
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          data.onSelect?.()
-        }
-      }}
     >
       <Handle
         className="resource-handle"
@@ -331,6 +330,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     [viewGraph],
   )
 
+  const minimapColors = theme === 'light' ? lightCategoryColors : categoryColors
   const labelOffsets = useMemo(() => edgeLabelOffsets(viewGraph.edges), [viewGraph.edges])
   const edges = useMemo<CanvasEdge[]>(
     () =>
@@ -357,10 +357,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           width: 14,
           height: 14,
           color:
-            relationship.type === 'selector' ? '#55c4d8' : '#687180',
+            relationship.type === 'selector'
+              ? theme === 'light' ? '#087788' : '#55c4d8'
+              : theme === 'light' ? '#5f6875' : '#687180',
         },
       })),
-    [viewGraph.edges, selectedEdgeId, labelOffsets],
+    [viewGraph.edges, selectedEdgeId, labelOffsets, selectEdge, theme],
   )
 
   useEffect(() => {
@@ -383,10 +385,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       const expanded = expandedGroups.has(resource.id)
       return [{
         ...node,
+        ariaRole: resource.kind === 'PodGroup' ? 'group' : 'button',
         data: {
           resource,
           expanded,
-          onSelect: () => selectNode(resource.id),
           onToggleGroup: resource.kind === 'PodGroup'
             ? () => setExpandedGroups((current) => {
                 const next = new Set(current)
@@ -615,6 +617,17 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            const nodeElement = event.target instanceof HTMLElement
+              ? event.target.closest('.react-flow__node')
+              : null
+            const nodeId = nodeElement?.getAttribute('data-id')
+            if (nodeId) {
+              event.preventDefault()
+              selectNode(nodeId)
+            }
+          }}
           onNodeClick={(event, node) => {
             if (!event.ctrlKey && !event.metaKey) selectNode(node.id)
           }}
@@ -649,7 +662,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             className="graph-minimap"
             pannable
             zoomable
-            nodeColor={(node) => categoryColors[node.data.resource.category]}
+            nodeColor={(node) => minimapColors[node.data.resource.category]}
             nodeStrokeWidth={0}
             maskColor="var(--minimap-mask)"
             bgColor="var(--minimap-background)"

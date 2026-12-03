@@ -90,7 +90,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
 
   return (
     <header className="topbar">
-      <div className="brand" aria-label="KubeCanvas">
+      <div className="brand">
         <span className="brand-mark" aria-hidden="true">
           <Box size={19} strokeWidth={1.8} />
         </span>
@@ -144,7 +144,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         <button
           className="button secondary download-button"
           type="button"
-          aria-label="Download current YAML"
+          aria-label="Download YAML (current manifest)"
           onClick={handleDownload}
         >
           <Download size={15} aria-hidden="true" />

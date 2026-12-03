@@ -633,6 +633,22 @@ pre {
 .infrastructure { --category: #94a0af; }
 .unknown { --category: #7d8591; }
 
+:root {
+  --selector-color: #55c4d8;
+}
+
+:root[data-theme="light"] {
+  --selector-color: #087788;
+}
+
+:root[data-theme="light"] .workload { --category: #2468b4; }
+:root[data-theme="light"] .network { --category: #087788; }
+:root[data-theme="light"] .storage { --category: #a64b12; }
+:root[data-theme="light"] .configuration { --category: #7c5800; }
+:root[data-theme="light"] .security { --category: #7952a8; }
+:root[data-theme="light"] .infrastructure { --category: #5f6875; }
+:root[data-theme="light"] .unknown { --category: #5f6875; }
+
 .resource-row-copy {
   min-width: 0;
   display: flex;
@@ -887,7 +903,7 @@ pre {
 }
 
 .resource-edge.selector {
-  stroke: #55c4d8;
+  stroke: var(--selector-color);
 }
 
 .resource-edge.selected {
@@ -909,7 +925,7 @@ pre {
 }
 
 .resource-edge-label.selector {
-  color: #55c4d8;
+  color: var(--selector-color);
 }
 
 .resource-edge-label.selected {
@@ -992,7 +1008,7 @@ pre {
   width: 16px;
   height: 0;
   display: inline-block;
-  border-top: 2px solid #55c4d8;
+  border-top: 2px solid var(--selector-color);
 }
 
 .graph-legend .legend-hint {

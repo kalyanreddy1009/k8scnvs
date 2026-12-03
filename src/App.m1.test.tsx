@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from './App'
 import { useWorkspaceStore } from './store/workspace'
 
@@ -32,6 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   useWorkspaceStore.setState(previousState, true)
 })
 
@@ -53,7 +54,7 @@ describe('M1.15 accessible names and mobile explorer drawer', () => {
   it('names Import and Download at every width and opens the explorer as a drawer', () => {
     render(<App />)
     expect(screen.getByRole('button', { name: 'Import YAML manifest' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download current YAML' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download YAML (current manifest)' })).toBeInTheDocument()
 
     const trigger = screen.getByRole('button', { name: 'Open project explorer' })
     fireEvent.click(trigger)
@@ -71,6 +72,6 @@ describe('M1.18 unsaved-change warning', () => {
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
-    expect(event.returnValue === '' || event.returnValue === false).toBe(true)
+    expect(String(event.returnValue) === '' || event.returnValue === false).toBe(true)
   })
 })

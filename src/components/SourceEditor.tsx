@@ -54,7 +54,7 @@ function defineThemes(instance: Monaco) {
       'editor.background': '#0D0F12',
       'editor.foreground': '#D9DDE3',
       'editor.lineHighlightBackground': '#14171C',
-      'editorLineNumber.foreground': '#525A66',
+      'editorLineNumber.foreground': '#8792A3',
       'editorLineNumber.activeForeground': '#9AA2AF',
       'editorCursor.foreground': '#A9BCF5',
       'editor.selectionBackground': '#34405E',
@@ -72,14 +72,14 @@ function defineThemes(instance: Monaco) {
       { token: 'key', foreground: '425EAA' },
       { token: 'string', foreground: '4E6B35' },
       { token: 'number', foreground: '866313' },
-      { token: 'comment', foreground: '68717D' },
+      { token: 'comment', foreground: '5F6875' },
       { token: 'keyword', foreground: '76509D' },
     ],
     colors: {
       'editor.background': '#FAFAF8',
       'editor.foreground': '#24272C',
       'editor.lineHighlightBackground': '#F0F0ED',
-      'editorLineNumber.foreground': '#9A9EA5',
+      'editorLineNumber.foreground': '#5F6875',
       'editorLineNumber.activeForeground': '#555D68',
       'editorCursor.foreground': '#425EAA',
       'editor.selectionBackground': '#D7DFF2',
@@ -173,7 +173,12 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         <div className="editor-tab active" aria-current="page">
           <Code2 size={14} aria-hidden="true" />
           <span>{fileName}</span>
-          {dirty && <span className="unsaved-dot" aria-label="Unsaved changes" />}
+          {dirty && (
+            <>
+              <span className="unsaved-dot" aria-hidden="true" />
+              <span className="visually-hidden">Unsaved changes</span>
+            </>
+          )}
         </div>
         <span className="editor-mode">YAML · structural diagnostics</span>
       </div>
