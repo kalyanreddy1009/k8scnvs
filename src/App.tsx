@@ -39,6 +39,7 @@ export default function App() {
     (state) => state.currentAnalysis !== null && !state.currentAnalysis.valid && selectDisplayedGraph(state).nodes.length === 0,
   )
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
+  const dirty = useWorkspaceStore((state) => state.dirty)
   const inspectorWasOpen = useRef(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false)
@@ -63,6 +64,16 @@ export default function App() {
     const timeout = window.setTimeout(analyzeNow, 350)
     return () => window.clearTimeout(timeout)
   }, [source, fileName, analyzeNow])
+
+  useEffect(() => {
+    if (!dirty) return
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [dirty])
 
   useEffect(() => {
     if (hasInspector) {

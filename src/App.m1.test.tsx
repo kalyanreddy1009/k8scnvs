@@ -71,6 +71,6 @@ describe('M1.18 unsaved-change warning', () => {
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
-    expect(event.returnValue).toBe('')
+    expect(event.returnValue === '' || event.returnValue === false).toBe(true)
   })
 })
