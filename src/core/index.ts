@@ -1,4 +1,4 @@
-import { isNode, isSeq, LineCounter, parseAllDocuments, parseDocument } from 'yaml'
+import { isNode, isScalar, isSeq, LineCounter, parseAllDocuments, parseDocument } from 'yaml'
 
 export type ResourceCategory =
   | 'workload'
@@ -166,6 +166,60 @@ function stringRecord(value: unknown): Record<string, string> {
   const result = Object.create(null) as Record<string, string>
   for (const [key, entry] of Object.entries(value)) {
     if (typeof entry === 'string') result[key] = entry
+  }
+  return result
+}
+
+function validatedStringRecord(
+  value: unknown,
+  path: string,
+  resource: NormalizedResource,
+  document: ReturnType<typeof parseDocument>,
+  diagnostics: Diagnostic[],
+): Record<string, string> {
+  const result = Object.create(null) as Record<string, string>
+  if (value === undefined || value === null) return result
+  if (!isRecord(value)) {
+    diagnostics.push({
+      id: `string-map-${resource.source.document}-${resource.source.item ?? 'doc'}-${path}`,
+      severity: 'error',
+      message: `${resource.kind} "${displayName(resource)}" ${path} must be a mapping of string values.`,
+      ...resource.source,
+      path,
+      resourceId: resource.id,
+    })
+    return result
+  }
+
+  for (const [key, entry] of Object.entries(value)) {
+    const entryPath = `${path}.${key}`
+    if (typeof entry !== 'string') {
+      diagnostics.push({
+        id: `string-value-${resource.source.document}-${resource.source.item ?? 'doc'}-${entryPath}`,
+        severity: 'error',
+        message: `${resource.kind} "${displayName(resource)}" ${entryPath} must be a string; received ${Array.isArray(entry) ? 'an array' : typeof entry}.`,
+        ...resource.source,
+        path: entryPath,
+        resourceId: resource.id,
+      })
+      continue
+    }
+    result[key] = entry
+
+    if (['yes', 'no', 'on', 'off'].includes(entry.toLowerCase())) {
+      const prefix = resource.source.item !== undefined ? ['items', resource.source.item] : []
+      const node = document.getIn([...prefix, ...path.split('.'), key], true)
+      if (isScalar(node) && node.type === 'PLAIN') {
+        diagnostics.push({
+          id: `yaml-11-value-${resource.source.document}-${resource.source.item ?? 'doc'}-${entryPath}`,
+          severity: 'warning',
+          message: `${entryPath} uses unquoted "${entry}"; YAML 1.1 parsers may read it as a boolean while YAML 1.2 keeps it as a string. Quote it for interoperability.`,
+          ...resource.source,
+          path: entryPath,
+          resourceId: resource.id,
+        })
+      }
+    }
   }
   return result
 }
@@ -432,12 +486,27 @@ export function parseManifest(
       kind,
       name,
       namespace,
-      labels: stringRecord(metadata.labels),
-      annotations: redactedAnnotations(metadata.annotations),
+      labels: {},
+      annotations: {},
       spec,
       raw: value,
       source: location,
       provenance: 'declared',
+    }
+
+    resource.labels = validatedStringRecord(metadata.labels, 'metadata.labels', resource, document, diagnostics)
+    resource.annotations = redactedAnnotations(
+      validatedStringRecord(metadata.annotations, 'metadata.annotations', resource, document, diagnostics),
+    )
+    if (resource.apiVersion === 'v1' && resource.kind === 'Service') {
+      validatedStringRecord(resource.spec.selector, 'spec.selector', resource, document, diagnostics)
+    }
+    if (resource.apiVersion === 'apps/v1' && resource.kind === 'Deployment') {
+      const selector = isRecord(resource.spec.selector) ? resource.spec.selector : {}
+      validatedStringRecord(selector.matchLabels, 'spec.selector.matchLabels', resource, document, diagnostics)
+      const template = isRecord(resource.spec.template) ? resource.spec.template : {}
+      const templateMetadata = isRecord(template.metadata) ? template.metadata : {}
+      validatedStringRecord(templateMetadata.labels, 'spec.template.metadata.labels', resource, document, diagnostics)
     }
 
     if (value.spec !== undefined && !isRecord(value.spec)) {
