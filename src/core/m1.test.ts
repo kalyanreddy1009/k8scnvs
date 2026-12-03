@@ -190,6 +190,27 @@ spec:
     expect(result.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(1)
   })
 
+  it.each([
+    ['In', `    matchExpressions:
+      - key: app
+        operator: In
+        values: [different]`],
+    ['NotIn', `    matchExpressions:
+      - key: app
+        operator: NotIn
+        values: [a]`],
+    ['Exists', `    matchExpressions:
+      - key: missing
+        operator: Exists`],
+    ['DoesNotExist', `    matchExpressions:
+      - key: app
+        operator: DoesNotExist`],
+  ])('rejects %s when the template does not satisfy it', (_operator, selector) => {
+    const result = analyzeManifest(deployment(1, selector))
+    expect(result.valid).toBe(false)
+    expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('does not match'))).toBe(true)
+  })
+
   it('rejects an invalid operator and invalid expression values', () => {
     const invalidOperator = analyzeManifest(deployment(1, `    matchExpressions:
       - key: app

@@ -35,6 +35,17 @@ export interface NormalizedResource {
   provenance: 'declared'
 }
 
+export interface LabelSelectorRequirement {
+  key: string
+  operator: 'In' | 'NotIn' | 'Exists' | 'DoesNotExist'
+  values?: unknown
+}
+
+export interface LabelSelector {
+  matchLabels?: Record<string, string>
+  matchExpressions?: LabelSelectorRequirement[]
+}
+
 export interface ContainerPortSummary {
   containerPort: number
   name?: string
@@ -222,6 +233,20 @@ function validatedStringRecord(
     }
   }
   return result
+}
+
+function apiGroup(apiVersion: string): string {
+  return apiVersion.includes('/') ? apiVersion.split('/')[0]! : ''
+}
+
+function isCoreService(resource: Pick<NormalizedResource, 'apiVersion' | 'kind'>): boolean {
+  return apiGroup(resource.apiVersion) === '' && resource.kind === 'Service'
+}
+
+const SELECTOR_WORKLOAD_KINDS = new Set(['Deployment', 'ReplicaSet', 'StatefulSet', 'DaemonSet'])
+
+function isSelectorWorkload(resource: Pick<NormalizedResource, 'apiVersion' | 'kind'>): boolean {
+  return apiGroup(resource.apiVersion) === 'apps' && SELECTOR_WORKLOAD_KINDS.has(resource.kind)
 }
 
 function resourceId(apiVersion: string, kind: string, namespace: string, name: string): string {
@@ -498,16 +523,10 @@ export function parseManifest(
     resource.annotations = redactedAnnotations(
       validatedStringRecord(metadata.annotations, 'metadata.annotations', resource, document, diagnostics),
     )
-    if (resource.apiVersion === 'v1' && resource.kind === 'Service') {
+    if (isCoreService(resource)) {
       validatedStringRecord(resource.spec.selector, 'spec.selector', resource, document, diagnostics)
     }
-    if (resource.apiVersion === 'apps/v1' && resource.kind === 'Deployment') {
-      const selector = isRecord(resource.spec.selector) ? resource.spec.selector : {}
-      validatedStringRecord(selector.matchLabels, 'spec.selector.matchLabels', resource, document, diagnostics)
-      const template = isRecord(resource.spec.template) ? resource.spec.template : {}
-      const templateMetadata = isRecord(template.metadata) ? template.metadata : {}
-      validatedStringRecord(templateMetadata.labels, 'spec.template.metadata.labels', resource, document, diagnostics)
-    }
+    validateWorkloadConfiguration(resource, document, diagnostics)
 
     if (value.spec !== undefined && !isRecord(value.spec)) {
       diagnostics.push({
@@ -579,6 +598,172 @@ function deploymentTemplate(resource: NormalizedResource): {
   return {
     labels: stringRecord(metadata.labels),
     containers: summarizeContainers(podSpec),
+  }
+}
+
+export function matchesLabelSelector(
+  selector: LabelSelector,
+  labels: Record<string, string>,
+): boolean {
+  if (!matchesLabels(selector.matchLabels ?? {}, labels)) return false
+  return (selector.matchExpressions ?? []).every((requirement) => {
+    const exists = Object.hasOwn(labels, requirement.key)
+    const value = labels[requirement.key]
+    const values = Array.isArray(requirement.values) ? requirement.values : []
+    switch (requirement.operator) {
+      case 'In':
+        return exists && values.includes(value)
+      case 'NotIn':
+        return !exists || !values.includes(value)
+      case 'Exists':
+        return exists
+      case 'DoesNotExist':
+        return !exists
+      default:
+        return false
+    }
+  })
+}
+
+function validateMatchExpressions(
+  value: unknown,
+  resource: NormalizedResource,
+  diagnostics: Diagnostic[],
+): { requirements: LabelSelectorRequirement[]; valid: boolean } {
+  if (value === undefined || value === null) return { requirements: [], valid: true }
+  if (!Array.isArray(value)) {
+    diagnostics.push({
+      id: `selector-expressions-${resource.id}`,
+      severity: 'error',
+      message: `${resource.kind} "${displayName(resource)}" spec.selector.matchExpressions must be an array.`,
+      ...resource.source,
+      path: 'spec.selector.matchExpressions',
+      resourceId: resource.id,
+    })
+    return { requirements: [], valid: false }
+  }
+
+  const requirements: LabelSelectorRequirement[] = []
+  let valid = true
+  for (const [index, entry] of value.entries()) {
+    const path = `spec.selector.matchExpressions[${index}]`
+    if (!isRecord(entry) || typeof entry.key !== 'string' || entry.key.trim() === '') {
+      diagnostics.push({
+        id: `selector-expression-key-${resource.id}-${index}`,
+        severity: 'error',
+        message: `${resource.kind} "${displayName(resource)}" ${path}.key must be a non-empty string.`,
+        ...resource.source,
+        path: `${path}.key`,
+        resourceId: resource.id,
+      })
+      valid = false
+      continue
+    }
+    if (typeof entry.operator !== 'string' || !['In', 'NotIn', 'Exists', 'DoesNotExist'].includes(entry.operator)) {
+      diagnostics.push({
+        id: `selector-expression-operator-${resource.id}-${index}`,
+        severity: 'error',
+        message: `${resource.kind} "${displayName(resource)}" ${path}.operator must be In, NotIn, Exists, or DoesNotExist.`,
+        ...resource.source,
+        path: `${path}.operator`,
+        resourceId: resource.id,
+      })
+      valid = false
+      continue
+    }
+
+    const operator = entry.operator as LabelSelectorRequirement['operator']
+    const values = entry.values
+    if (['In', 'NotIn'].includes(operator)) {
+      if (!Array.isArray(values) || values.length === 0 || values.some((entry) => typeof entry !== 'string')) {
+        diagnostics.push({
+          id: `selector-expression-values-${resource.id}-${index}`,
+          severity: 'error',
+          message: `${resource.kind} "${displayName(resource)}" ${path}.values must be a non-empty string array for ${operator}.`,
+          ...resource.source,
+          path: `${path}.values`,
+          resourceId: resource.id,
+        })
+        valid = false
+        continue
+      }
+    } else if (values !== undefined && (!Array.isArray(values) || values.length > 0)) {
+      diagnostics.push({
+        id: `selector-expression-values-${resource.id}-${index}`,
+        severity: 'error',
+        message: `${resource.kind} "${displayName(resource)}" ${path}.values must be omitted or empty for ${operator}.`,
+        ...resource.source,
+        path: `${path}.values`,
+        resourceId: resource.id,
+      })
+      valid = false
+      continue
+    }
+    requirements.push({ key: entry.key, operator, ...(values !== undefined ? { values } : {}) })
+  }
+  return { requirements, valid }
+}
+
+function validateWorkloadConfiguration(
+  resource: NormalizedResource,
+  document: ReturnType<typeof parseDocument>,
+  diagnostics: Diagnostic[],
+): void {
+  if (!isSelectorWorkload(resource)) return
+
+  const template = isRecord(resource.spec.template) ? resource.spec.template : {}
+  const templateMetadata = isRecord(template.metadata) ? template.metadata : {}
+  const templateLabels = validatedStringRecord(
+    templateMetadata.labels,
+    'spec.template.metadata.labels',
+    resource,
+    document,
+    diagnostics,
+  )
+
+  if (!isRecord(resource.spec.selector)) {
+    diagnostics.push({
+      id: `workload-selector-required-${resource.id}`,
+      severity: 'error',
+      message: `${resource.kind} "${displayName(resource)}" requires spec.selector with matchLabels and/or matchExpressions.`,
+      ...resource.source,
+      path: 'spec.selector',
+      resourceId: resource.id,
+    })
+    return
+  }
+
+  const matchLabels = validatedStringRecord(
+    resource.spec.selector.matchLabels,
+    'spec.selector.matchLabels',
+    resource,
+    document,
+    diagnostics,
+  )
+  const { requirements, valid } = validateMatchExpressions(resource.spec.selector.matchExpressions, resource, diagnostics)
+  if (Object.keys(matchLabels).length === 0 && requirements.length === 0) {
+    diagnostics.push({
+      id: `workload-selector-empty-${resource.id}`,
+      severity: 'error',
+      message: `${resource.kind} "${displayName(resource)}" requires at least one selector requirement.`,
+      ...resource.source,
+      path: 'spec.selector',
+      resourceId: resource.id,
+    })
+    return
+  }
+  if (!valid) return
+
+  const selector = { matchLabels, matchExpressions: requirements }
+  if (!matchesLabelSelector(selector, templateLabels)) {
+    diagnostics.push({
+      id: `workload-selector-mismatch-${resource.id}`,
+      severity: 'error',
+      message: `${resource.kind} "${displayName(resource)}" selector does not match its own template labels.`,
+      ...resource.source,
+      path: 'spec.selector',
+      resourceId: resource.id,
+    })
   }
 }
 
@@ -661,7 +846,7 @@ export function buildResourceGraph(
       synthetic: false,
     }
 
-    if (resource.kind === 'Deployment') {
+    if (isSelectorWorkload(resource) && resource.kind === 'Deployment') {
       const replicas = deploymentReplicas(resource, diagnostics)
       if (replicas !== undefined) {
         node.replicas = replicas
@@ -674,7 +859,7 @@ export function buildResourceGraph(
   }
 
   for (const deployment of resources) {
-    if (deployment.kind !== 'Deployment') continue
+    if (!isSelectorWorkload(deployment) || deployment.kind !== 'Deployment') continue
     const replicas = deploymentReplicaCounts.get(deployment.id)
     if (replicas === undefined) continue
 
@@ -751,7 +936,7 @@ export function buildResourceGraph(
 
   const pods = nodes.filter((node) => node.kind === 'Pod')
   for (const service of resources) {
-    if (service.kind !== 'Service') continue
+    if (!isCoreService(service)) continue
     const selector = stringRecord(service.spec.selector)
     const matchingPods =
       Object.keys(selector).length === 0
