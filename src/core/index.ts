@@ -891,6 +891,116 @@ export function matchesLabels(
   )
 }
 
+function validateServicePortDefinitions(service: NormalizedResource, diagnostics: Diagnostic[]): void {
+  if (service.spec.ports === undefined || service.spec.ports === null) return
+  if (!Array.isArray(service.spec.ports)) {
+    diagnostics.push({
+      id: `service-ports-${service.id}`,
+      severity: 'error',
+      message: `Service "${displayName(service)}" spec.ports must be an array.`,
+      ...service.source,
+      path: 'spec.ports',
+      resourceId: service.id,
+    })
+    return
+  }
+
+  for (const [index, port] of service.spec.ports.entries()) {
+    const path = `spec.ports[${index}]`
+    if (!isRecord(port)) {
+      diagnostics.push({
+        id: `service-port-${service.id}-${index}`,
+        severity: 'error',
+        message: `Service "${displayName(service)}" ${path} must be a mapping.`,
+        ...service.source,
+        path,
+        resourceId: service.id,
+      })
+      continue
+    }
+    if (typeof port.port !== 'number' || !Number.isInteger(port.port) || port.port < 1 || port.port > 65535) {
+      diagnostics.push({
+        id: `service-port-number-${service.id}-${index}`,
+        severity: 'error',
+        message: `Service "${displayName(service)}" ${path}.port must be an integer from 1 to 65535.`,
+        ...service.source,
+        path: `${path}.port`,
+        resourceId: service.id,
+      })
+    }
+
+    const targetPort = port.targetPort ?? port.port
+    if (typeof targetPort === 'number') {
+      if (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
+        diagnostics.push({
+          id: `service-target-port-number-${service.id}-${index}`,
+          severity: 'error',
+          message: `Service "${displayName(service)}" ${path}.targetPort must be an integer from 1 to 65535.`,
+          ...service.source,
+          path: `${path}.targetPort`,
+          resourceId: service.id,
+        })
+      }
+    } else if (typeof targetPort === 'string') {
+      if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(targetPort) || targetPort.length > 63) {
+        diagnostics.push({
+          id: `service-target-port-name-${service.id}-${index}`,
+          severity: 'error',
+          message: `Service "${displayName(service)}" ${path}.targetPort must be a valid non-empty port name.`,
+          ...service.source,
+          path: `${path}.targetPort`,
+          resourceId: service.id,
+        })
+      }
+    } else {
+      diagnostics.push({
+        id: `service-target-port-type-${service.id}-${index}`,
+        severity: 'error',
+        message: `Service "${displayName(service)}" ${path}.targetPort must be a number or a non-empty port name.`,
+        ...service.source,
+        path: `${path}.targetPort`,
+        resourceId: service.id,
+      })
+    }
+  }
+}
+
+function validateServiceTargetResolution(
+  service: NormalizedResource,
+  matchingPods: ResourceNode[],
+  diagnostics: Diagnostic[],
+): void {
+  if (!Array.isArray(service.spec.ports) || matchingPods.length === 0) return
+  const containerPorts = matchingPods.flatMap((pod) =>
+    pod.containers.flatMap((container) => container.ports),
+  )
+
+  for (const [index, port] of service.spec.ports.entries()) {
+    if (!isRecord(port)) continue
+    const targetPort = port.targetPort ?? port.port
+    if (typeof targetPort === 'number' && !containerPorts.some((candidate) => candidate.containerPort === targetPort)) {
+      diagnostics.push({
+        id: `service-target-port-mismatch-${service.id}-${index}`,
+        severity: 'warning',
+        message: `Service "${displayName(service)}" targetPort ${targetPort} does not match any declared containerPort on selected Pods; containerPort is informational and a process may still listen on that port.`,
+        ...service.source,
+        path: `spec.ports[${index}].targetPort`,
+        resourceId: service.id,
+      })
+    }
+    if (typeof targetPort === 'string' && !containerPorts.some((candidate) => candidate.name === targetPort)) {
+      diagnostics.push({
+        id: `service-target-port-unresolved-${service.id}-${index}`,
+        severity: 'warning',
+        message: `Unresolved named targetPort "${targetPort}" on Service "${displayName(service)}": no selected Pod container declares that port name.`,
+        ...service.source,
+        path: `spec.ports[${index}].targetPort`,
+        resourceId: service.id,
+      })
+    }
+  }
+}
+
 export function buildResourceGraph(
   resources: NormalizedResource[],
   initialDiagnostics: Diagnostic[] = [],
@@ -1023,6 +1133,8 @@ export function buildResourceGraph(
       continue
     }
 
+    validateServicePortDefinitions(service, diagnostics)
+
     const selector = stringRecord(service.spec.selector)
     if (Object.keys(selector).length === 0) {
       diagnostics.push({
@@ -1041,6 +1153,8 @@ export function buildResourceGraph(
         : pods.filter(
             (pod) => pod.namespace === service.namespace && matchesLabels(selector, pod.labels),
           )
+
+    validateServiceTargetResolution(service, matchingPods, diagnostics)
 
     for (const pod of matchingPods) {
       const labels = formatLabels(selector)
