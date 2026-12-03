@@ -172,58 +172,69 @@ Safe folder/ZIP ingestion → multi-file model → schema/parser worker → rela
 
 No dependency is installed by this plan. Every candidate requires a one-line justification and an actual bundle measurement at implementation time.
 
-### M2 task sequence and acceptance checks
+### Approved M2 task sequence and acceptance checks
+
+The user approved M2 on 2026-12-03 with the order and constraints below. Every behavior change requires a failing test first. The original 97 unit/component and 18 browser tests are a minimum, never a target to reduce; no test may be mocked, weakened, skipped, or deleted to obtain a pass.
 
 1. **Baseline inventory and measurements**
-   - Record current bundle and 500-node analysis/main-thread metrics.
-   - Acceptance: baseline evidence is committed, and all 97 unit/component plus 18 browser tests still pass.
+   - Record current bundle and 500-node analysis/main-thread metrics, including machine, browser, and measurement method.
+   - Acceptance: reproducible baseline evidence is committed, and at least all 97 unit/component plus 18 browser tests still pass.
 
-2. **Versioned IndexedDB project repository**
-   - Add create, rename, import, reopen, delete, autosave, variants, saved layouts, and selected view mode.
-   - Acceptance: reload/migration tests preserve data; every operation has E2E coverage; Secret-containing files are not persisted without explicit opt-in and the consequence is explained in the UI.
+2. **Core module split with API compatibility** (plan task 5)
+   - Split parser, model, relationships, graph, and redaction behind the existing public API before settling the saved project format. Do not move React dependencies into core.
+   - Acceptance: every existing import and test remains valid, and `src/core` contains no React, Zustand, Monaco, or React Flow imports.
 
-3. **Multi-file model and editor tabs**
+3. **Multi-file model and editor tabs** (plan task 3)
    - Add versioned files, dirty states, tabs, and cross-file relationships while preserving per-document stale behavior.
-   - Acceptance: Deployment and Service in separate files connect correctly; editing one file updates the graph without reviving a stale document.
+   - Resource identity is exactly API group + kind + namespace + name. API version and file path are source metadata, not identity. A duplicate in one variant, including across files, produces a located diagnostic naming both source locations; different variants may declare the same resource.
+   - Acceptance: Deployment and Service in separate files connect correctly; editing one file updates the graph without reviving stale documents; duplicate and variant tests prove the identity rules.
 
-4. **Safe folder and ZIP ingestion**
-   - Add path-traversal, entry-count, individual/total-size, nesting, and compression-ratio limits while preserving originals.
-   - Acceptance: malicious traversal, oversized entries, excessive entry counts, and zip bombs are rejected with located diagnostics; valid folders and archives open.
+4. **Versioned IndexedDB project repository** (plan task 2)
+   - Add create, rename, import, reopen, delete, autosave, variants, saved layouts, and selected view mode only after the multi-file model is settled.
+   - Without Secret-persistence opt-in, mark Secret-containing files and their project clearly **not saved**, retain leave-page warnings, and continue saving every other file. Detect Secrets directly, in Lists, and in embedded annotations. Unparseable content that may contain a Secret is treated as Secret-containing. Revoking opt-in deletes stored Secret source.
+   - Handle quota errors, blocked upgrades, unavailable IndexedDB, and the same project open in two tabs. Revisions/conflict detection must never silently overwrite newer data.
+   - Acceptance: reload/migration and failure-injection tests preserve data and prove every operation in E2E; all Secret states, opt-in revocation, storage failures, and competing-tab behavior are covered.
 
-5. **Core module split with API compatibility**
-   - Split parser, model, relationships, graph, and redaction behind the existing public API, without moving React dependencies into core.
-   - Acceptance: every existing import and all 97 tests remain valid, and `src/core` contains no React, Zustand, Monaco, or React Flow imports.
+5. **Safe folder and ZIP ingestion** (plan task 4)
+   - Use approved `fflate`, recording its measured bundle cost and MIT licence when added. Any other runtime dependency requires user approval.
+   - Enforce traversal, entry-count, individual/total-size, nesting, and compression-ratio limits **while decompressing**. Never trust archive-declared sizes. Preserve originals.
+   - Acceptance: malicious traversal, oversized entries, excessive entry counts, and actual streamed zip bombs are rejected with located diagnostics; valid folders and archives open.
 
 6. **Offline schema validation and editing**
-   - Bundle a pinned Kubernetes schema version and add validation, autocomplete, and formatting.
+   - Bundle a pinned Kubernetes schema version and add validation, autocomplete, and formatting. Approved `ajv` may be used after recording measured bundle cost and MIT licence; no other runtime dependency may be added without approval.
+   - Unknown custom resources must remain valid and editable with an informational **schema unavailable** result, never a blocking validation error.
    - Acceptance: schema errors, completion, and formatting work with network disabled and across supported resource kinds; no runtime schema download occurs.
 
 7. **Cancellable incremental parser and layout workers**
    - Move analysis and ELK into Web Workers, commit only the newest result, and preserve positions/viewport.
-   - Acceptance: stale jobs cannot overwrite newer edits; at 500 rendered nodes analysis is under 200 ms and no main-thread task exceeds 100 ms, with before/after measurements.
+   - Acceptance: stale jobs cannot overwrite newer edits; at 500 rendered nodes analysis is under 200 ms and no main-thread task exceeds 100 ms. Record machine, browser, method, and before/after results. If a target is missed, report the actual number without changing the target or test.
 
 8. **Monaco and bundle optimization**
    - Lazy-load only the YAML editor assets required by KubeCanvas.
-   - Acceptance: initial non-Monaco JavaScript is under 350 KB gzip, the editor still works offline, and the production build records the before/after sizes.
+   - Acceptance: initial non-Monaco JavaScript is under 350 KB gzip, the editor still works offline, and production before/after sizes are measured and recorded.
 
 9. **Backend boundary contract (documentation only)**
    - Define the future helper's loopback, origin check, session token, argument allowlist, timeout, cancellation, and isolation contract.
    - Acceptance: `docs/ARCHITECTURE.md` contains the contract and threat model; no helper is built before M5 and no cluster capability is claimed.
 
-10. **Final regression, accessibility, and documentation gates**
-    - Update supported resources, API, functionality inventory, acceptance evidence, and migration notes.
-    - Acceptance: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`, and axe all pass, with no functionality inventory loss.
+10. **Final regression, independent security review, accessibility, and documentation gates**
+    - Update supported resources, API, functionality inventory, acceptance evidence, and migration notes. A separate security review of persistence and ZIP import is required before M2 can finish.
+    - Acceptance: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`, and axe all pass; at least the original 97 + 18 tests remain; no entry in `docs/FUNCTIONALITY.md` is lost.
 
 ### Migration and compatibility risks
 
-- **Secret persistence:** raw source is needed for exact re-opening, but storing it also stores Secret values. Default-deny persistence for Secret-containing files and require explicit informed opt-in; never pretend redacted persistence is equivalent to secure storage.
+- **Secret persistence:** default-deny raw source for Secret-containing files without silently losing work. The in-memory file remains editable, file/project not-saved states and leave-page warnings stay visible, and other files still save. Lists and embedded annotation manifests count; conservatively classify unparseable suspects. Opt-in is explicit and informed; revocation deletes stored copies. IndexedDB is not secure credential storage.
 - **Schema migrations:** version saved data, write forward migrations with fixtures, and keep a readable backup before migration. Never silently discard projects or layouts.
-- **Cross-file identity:** include normalized path, group, kind, namespace, and name in identity to avoid collisions; never match by kind or filename alone.
+- **Cross-file identity:** use only API group, kind, namespace, and name. Keep path/document as source metadata; diagnose same-variant duplicates at both locations and permit identical identities in different variants.
+- **Storage concurrency and failures:** surface quota, blocked upgrade, and unavailable-database states. Use revisions or equivalent conflict detection so two tabs cannot silently overwrite newer data.
+- **Archive safety:** enforce actual output limits during streaming decompression, not only from ZIP metadata.
+- **Schema availability:** unknown custom resources are not errors and never block editing or graphing.
 - **Worker races:** sequence and cancel jobs so an old parser/layout result cannot replace newer source state.
 - **API compatibility:** split the core only behind its existing public API; no UI-owned parsing or relationship logic is allowed to migrate into core.
+- **Performance evidence:** record environment and method; preserve targets and tests even when real measurements miss them.
 - **Bundle regressions:** compare initial and lazy chunks rather than claiming a target from dependency size alone.
 - **No-loss verification:** recheck `docs/FUNCTIONALITY.md` at the end of M2 and report every added, corrected, or removed behavior explicitly.
 
-### Approval gate
+### Execution status
 
-This is the proposed M2 plan only. No M2 source implementation has begun. Await explicit approval before task 1.
+M2 implementation is approved and in progress. Work only on M2, commit each coherent task, and record done/in-progress/next-step evidence in `WORKLOG.md`. Do not start M3.
