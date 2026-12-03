@@ -25,7 +25,7 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
     )
     const grouped = new Map<string, ResourceNode[]>()
     for (const node of matching) {
-      const key = `${node.kind} · ${node.namespace || 'cluster scope'}`
+      const key = `${node.kind} · ${node.scope === 'unknown' ? 'scope unknown' : node.namespace || 'cluster scope'}`
       const resources = grouped.get(key) ?? []
       resources.push(node)
       grouped.set(key, resources)

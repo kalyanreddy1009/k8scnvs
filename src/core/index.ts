@@ -27,6 +27,7 @@ export interface NormalizedResource {
   kind: string
   name: string
   namespace: string
+  scope: ResourceScope
   labels: Record<string, string>
   annotations: Record<string, string>
   spec: Record<string, unknown>
@@ -65,6 +66,7 @@ export interface ResourceNode {
   kind: string
   name: string
   namespace: string
+  scope: ResourceScope
   category: ResourceCategory
   provenance: Provenance
   source?: SourceLocation
@@ -114,17 +116,77 @@ const MAX_DOCUMENTS = 200
 // shortcut: cap expected Pod expansion per Deployment; replace with grouped rendering for larger topologies.
 const MAX_EXPECTED_PODS = 100
 
-const CLUSTER_SCOPED_KINDS = new Set([
-  'Namespace',
-  'Node',
-  'PersistentVolume',
-  'StorageClass',
-  'ClusterRole',
-  'ClusterRoleBinding',
-  'CustomResourceDefinition',
-  'PriorityClass',
-  'RuntimeClass',
+export type ResourceScope = 'namespaced' | 'cluster' | 'unknown'
+
+const CLUSTER_SCOPED_RESOURCES = new Set([
+  '/Namespace',
+  '/Node',
+  '/PersistentVolume',
+  'storage.k8s.io/StorageClass',
+  'storage.k8s.io/VolumeAttachment',
+  'storage.k8s.io/CSIDriver',
+  'storage.k8s.io/CSINode',
+  'rbac.authorization.k8s.io/ClusterRole',
+  'rbac.authorization.k8s.io/ClusterRoleBinding',
+  'apiextensions.k8s.io/CustomResourceDefinition',
+  'scheduling.k8s.io/PriorityClass',
+  'node.k8s.io/RuntimeClass',
+  'networking.k8s.io/IngressClass',
+  'gateway.networking.k8s.io/GatewayClass',
+  'apiregistration.k8s.io/APIService',
+  'admissionregistration.k8s.io/MutatingWebhookConfiguration',
+  'admissionregistration.k8s.io/ValidatingWebhookConfiguration',
+  'admissionregistration.k8s.io/MutatingAdmissionPolicy',
+  'admissionregistration.k8s.io/ValidatingAdmissionPolicy',
+  'admissionregistration.k8s.io/MutatingAdmissionPolicyBinding',
+  'admissionregistration.k8s.io/ValidatingAdmissionPolicyBinding',
+  'certificates.k8s.io/CertificateSigningRequest',
+  'policy/PodSecurityPolicy',
 ])
+
+const KNOWN_NAMESPACED_RESOURCES = new Set([
+  '/Pod',
+  '/Service',
+  '/ConfigMap',
+  '/Secret',
+  '/PersistentVolumeClaim',
+  '/ServiceAccount',
+  '/Role',
+  '/RoleBinding',
+  '/ResourceQuota',
+  '/LimitRange',
+  '/Endpoints',
+  '/Endpoints',
+  'apps/Deployment',
+  'apps/ReplicaSet',
+  'apps/StatefulSet',
+  'apps/DaemonSet',
+  'apps/ControllerRevision',
+  'batch/Job',
+  'batch/CronJob',
+  'networking.k8s.io/Ingress',
+  'networking.k8s.io/NetworkPolicy',
+  'discovery.k8s.io/EndpointSlice',
+  'gateway.networking.k8s.io/Gateway',
+  'gateway.networking.k8s.io/HTTPRoute',
+  'gateway.networking.k8s.io/GRPCRoute',
+  'gateway.networking.k8s.io/TCPRoute',
+  'gateway.networking.k8s.io/TLSRoute',
+  'gateway.networking.k8s.io/UDPRoute',
+  'gateway.networking.k8s.io/ReferenceGrant',
+  'autoscaling/HorizontalPodAutoscaler',
+  'policy/PodDisruptionBudget',
+  'rbac.authorization.k8s.io/Role',
+  'rbac.authorization.k8s.io/RoleBinding',
+  'serving.knative.dev/Service',
+])
+
+function resourceScope(apiVersion: string, kind: string): ResourceScope {
+  const key = `${apiGroup(apiVersion)}/${kind}`
+  if (CLUSTER_SCOPED_RESOURCES.has(key)) return 'cluster'
+  if (KNOWN_NAMESPACED_RESOURCES.has(key)) return 'namespaced'
+  return 'unknown'
+}
 
 const KIND_CATEGORIES: Record<string, ResourceCategory> = {
   Pod: 'workload',
@@ -499,11 +561,14 @@ export function parseManifest(
     const metadata = value.metadata as Record<string, unknown>
     const nameIsPlaceholder = !hasName
     const name = nameIsPlaceholder ? `${metadata.generateName as string}<placeholder>` : metadata.name as string
-    const namespace = CLUSTER_SCOPED_KINDS.has(kind)
+    const scope = resourceScope(apiVersion, kind)
+    const namespace = scope === 'cluster'
       ? ''
-      : typeof metadata.namespace === 'string' && metadata.namespace !== ''
-        ? metadata.namespace
-        : 'default'
+      : scope === 'unknown'
+        ? typeof metadata.namespace === 'string' ? metadata.namespace : ''
+        : typeof metadata.namespace === 'string' && metadata.namespace !== ''
+          ? metadata.namespace
+          : 'default'
     const baseId = resourceId(apiVersion, kind, namespace, name)
     const id = nameIsPlaceholder ? `${baseId}#${location.document}/${location.item ?? 0}` : baseId
     const spec = isRecord(value.spec) ? value.spec : {}
@@ -514,6 +579,7 @@ export function parseManifest(
       kind,
       name,
       namespace,
+      scope,
       labels: {},
       annotations: {},
       spec,
@@ -841,6 +907,7 @@ export function buildResourceGraph(
       kind: resource.kind,
       name: resource.name,
       namespace: resource.namespace,
+      scope: resource.scope,
       category: categoryForKind(resource.kind),
       provenance: 'declared',
       source: { ...resource.source },
@@ -876,6 +943,7 @@ export function buildResourceGraph(
       kind: 'ReplicaSet',
       name: `${deployment.name} · expected ReplicaSet`,
       namespace: deployment.namespace,
+      scope: deployment.scope,
       category: 'workload',
       provenance: 'expected',
       source: { ...deployment.source },
@@ -905,6 +973,7 @@ export function buildResourceGraph(
         kind: 'Pod',
         name: `${deployment.name} · expected Pod ${index + 1}`,
         namespace: deployment.namespace,
+        scope: deployment.scope,
         category: 'workload',
         provenance: 'expected',
         source: { ...deployment.source },

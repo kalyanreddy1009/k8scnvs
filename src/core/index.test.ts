@@ -312,7 +312,8 @@ spec:
     expect(result.graph.nodes[0]).toMatchObject({
       kind: 'Widget',
       category: 'unknown',
-      namespace: 'default',
+      namespace: '',
+      scope: 'unknown',
       synthetic: false,
     })
     expect(result.graph.nodes[0]?.raw?.spec).toEqual({ arbitrary: { nested: true } })

@@ -155,7 +155,7 @@ function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
       </div>
       <div className="resource-node-name">{resource.name}</div>
       <div className="resource-node-namespace">
-        {resource.namespace || 'Cluster scoped'}
+        {resource.scope === 'unknown' ? 'Scope unknown' : resource.namespace || 'Cluster scoped'}
       </div>
       <div className="resource-node-detail">
         {resource.replicas !== undefined && (

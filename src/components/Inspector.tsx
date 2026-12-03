@@ -162,7 +162,7 @@ function NodeInspector({
           </span>
         </div>
         <h2>{node.name}</h2>
-        <p>{node.namespace || 'Cluster scoped'}</p>
+        <p>{node.scope === 'unknown' ? 'Scope unknown' : node.namespace || 'Cluster scoped'}</p>
       </div>
       <div className="inspector-tabs" role="tablist" aria-label="Resource details">
         {tabs.map((tab) => (
@@ -191,7 +191,7 @@ function NodeInspector({
             <dl className="detail-list">
               <div><dt>Kind</dt><dd>{node.kind}</dd></div>
               <div><dt>Name</dt><dd>{node.name}</dd></div>
-              <div><dt>Namespace</dt><dd>{node.namespace || 'Cluster scoped'}</dd></div>
+              <div><dt>Namespace</dt><dd>{node.scope === 'unknown' ? 'Scope unknown' : node.namespace || 'Cluster scoped'}</dd></div>
               {declaredResource && (
                 <div><dt>API version</dt><dd>{declaredResource.apiVersion}</dd></div>
               )}
