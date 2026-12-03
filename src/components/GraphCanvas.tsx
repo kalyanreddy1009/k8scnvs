@@ -25,6 +25,8 @@ import Elk from 'elkjs/lib/elk.bundled.js'
 import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
 import {
   Box,
+  ChevronDown,
+  ChevronRight,
   CircleHelp,
   Database,
   FileCode2,
@@ -44,6 +46,12 @@ import {
   selectDisplayedGraph,
   useWorkspaceStore,
 } from '../store/workspace'
+import {
+  edgeLabelOffsets,
+  orderResourceNodes,
+  planGraphLayout,
+  relationshipTypes,
+} from './graphUtils'
 import '@xyflow/react/dist/style.css'
 
 const NODE_WIDTH = 248
@@ -71,10 +79,13 @@ const categoryColors: Record<ResourceCategory, string> = {
 
 interface ResourceNodeData extends Record<string, unknown> {
   resource: CoreResourceNode
+  expanded?: boolean
+  onToggleGroup?: () => void
 }
 
 interface ResourceEdgeData extends Record<string, unknown> {
   relationship: ResourceRelationship
+  labelOffset: number
 }
 
 type CanvasNode = Node<ResourceNodeData, 'resource'>
@@ -177,6 +188,21 @@ function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
           </>
         )}
       </div>
+      {resource.kind === 'PodGroup' && (
+        <button
+          className="pod-group-toggle"
+          type="button"
+          aria-expanded={data.expanded ?? false}
+          aria-label={`${data.expanded ? 'Collapse' : 'Expand'} ${resource.memberCount ?? 0} expected Pods`}
+          onClick={(event) => {
+            event.stopPropagation()
+            data.onToggleGroup?.()
+          }}
+        >
+          {data.expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+          {data.expanded ? 'Collapse' : 'Expand'} {resource.memberCount ?? 0} Pods
+        </button>
+      )}
     </div>
   )
 }
@@ -207,6 +233,9 @@ function ResourceEdgeView({
     data.relationship.type === 'selector'
       ? 'selector'
       : data.relationship.type
+  const mostlyVertical = Math.abs(targetY - sourceY) >= Math.abs(targetX - sourceX)
+  const adjustedLabelX = labelX + (mostlyVertical ? data.labelOffset : 0)
+  const adjustedLabelY = labelY + (mostlyVertical ? 0 : data.labelOffset)
 
   return (
     <>
@@ -219,7 +248,7 @@ function ResourceEdgeView({
       <EdgeLabelRenderer>
         <span
           className={`resource-edge-label ${data.relationship.type}${selected ? ' selected' : ''}`}
-          style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          style={{ transform: `translate(-50%, -50%) translate(${adjustedLabelX}px, ${adjustedLabelY}px)` }}
         >
           {label}
         </span>
@@ -240,6 +269,7 @@ function topologyFor(
 
 function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const graph = useWorkspaceStore(selectDisplayedGraph)
+  const fileName = useWorkspaceStore((state) => state.fileName)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -247,26 +277,59 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
   const [nodes, setNodes] = useState<CanvasNode[]>([])
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
   const [layoutStatus, setLayoutStatus] = useState<LayoutStatus>('loading')
   const [layoutError, setLayoutError] = useState<string | null>(null)
   const [layoutNonce, setLayoutNonce] = useState(0)
-  const graphRef = useRef(graph)
+  const viewGraph = useMemo(() => {
+    const expanded = new Map(
+      graph.nodes
+        .filter((node) => node.kind === 'PodGroup' && expandedGroups.has(node.id))
+        .map((node) => [node.id, node]),
+    )
+    const nodes = orderResourceNodes(graph.nodes.flatMap((node) => expanded.has(node.id) ? node.members ?? [] : [node]))
+    const edges = graph.edges.flatMap((relationship) => {
+      const targetGroup = expanded.get(relationship.target)
+      if (targetGroup) {
+        return (targetGroup.members ?? []).map((member) => ({
+          ...relationship,
+          id: `${relationship.id}::${member.id}`,
+          target: member.id,
+        }))
+      }
+      const sourceGroup = expanded.get(relationship.source)
+      if (sourceGroup) {
+        return (sourceGroup.members ?? []).map((member) => ({
+          ...relationship,
+          id: `${relationship.id}::${member.id}`,
+          source: member.id,
+        }))
+      }
+      return [relationship]
+    })
+    return { ...graph, nodes, edges }
+  }, [graph, expandedGroups])
+  const graphRef = useRef(viewGraph)
   const nodesRef = useRef(nodes)
   const selectedNodeRef = useRef(selectedNodeId)
   const layoutVersionRef = useRef(0)
+  const previousFileNameRef = useRef(fileName)
+  const fullLayoutRef = useRef(true)
+  const canvasRef = useRef<HTMLDivElement | null>(null)
   const topologyKey = useMemo(
-    () => topologyFor(graph.nodes, graph.edges),
-    [graph],
+    () => topologyFor(viewGraph.nodes, viewGraph.edges),
+    [viewGraph],
   )
 
+  const labelOffsets = useMemo(() => edgeLabelOffsets(viewGraph.edges), [viewGraph.edges])
   const edges = useMemo<CanvasEdge[]>(
     () =>
-      graph.edges.map((relationship) => ({
+      viewGraph.edges.map((relationship) => ({
         id: relationship.id,
         source: relationship.source,
         target: relationship.target,
         type: 'resource',
-        data: { relationship },
+        data: { relationship, labelOffset: labelOffsets.get(relationship.id) ?? 0 },
         selected: relationship.id === selectedEdgeId,
         interactionWidth: 24,
         markerEnd: {
@@ -277,12 +340,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             relationship.type === 'selector' ? '#55c4d8' : '#687180',
         },
       })),
-    [graph.edges, selectedEdgeId],
+    [viewGraph.edges, selectedEdgeId, labelOffsets],
   )
 
   useEffect(() => {
-    graphRef.current = graph
-  }, [graph])
+    graphRef.current = viewGraph
+  }, [viewGraph])
 
   useEffect(() => {
     nodesRef.current = nodes
@@ -293,12 +356,28 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   }, [selectedNodeId])
 
   const displayNodes = useMemo(() => {
-    const resources = new Map(graph.nodes.map((resource) => [resource.id, resource]))
+    const resources = new Map(viewGraph.nodes.map((resource) => [resource.id, resource]))
     return nodes.flatMap((node) => {
       const resource = resources.get(node.id)
-      return resource ? [{ ...node, data: { resource } }] : []
+      if (!resource) return []
+      const expanded = expandedGroups.has(resource.id)
+      return [{
+        ...node,
+        data: {
+          resource,
+          expanded,
+          onToggleGroup: resource.kind === 'PodGroup'
+            ? () => setExpandedGroups((current) => {
+                const next = new Set(current)
+                if (next.has(resource.id)) next.delete(resource.id)
+                else next.add(resource.id)
+                return next
+              })
+            : undefined,
+        },
+      }]
     })
-  }, [graph.nodes, nodes])
+  }, [viewGraph.nodes, nodes, expandedGroups])
 
   useEffect(
     () =>
@@ -318,12 +397,18 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   )
 
   useEffect(() => {
+    if (previousFileNameRef.current !== fileName) {
+      fullLayoutRef.current = true
+      previousFileNameRef.current = fileName
+    }
+
     const requestVersion = ++layoutVersionRef.current
     let cancelled = false
     let frame = 0
     const currentGraph = graphRef.current
 
     if (currentGraph.nodes.length === 0) {
+      fullLayoutRef.current = true
       setNodes([])
       setLayoutError(null)
       setLayoutStatus('empty')
@@ -332,6 +417,29 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       }
     }
 
+    const fullLayout = fullLayoutRef.current || nodesRef.current.length === 0
+    const plan = planGraphLayout(
+      nodesRef.current.map((node) => ({ id: node.id, position: node.position })),
+      currentGraph.nodes,
+      fullLayout,
+    )
+    if (!fullLayout && plan.newResourceIds.length === 0) {
+      setNodes((current) => currentGraph.nodes.map((resource) => {
+        const previousNode = current.find((node) => node.id === resource.id)
+        return previousNode
+          ? { ...previousNode, data: { ...previousNode.data, resource } }
+          : createNode(resource)
+      }))
+      setLayoutStatus('ready')
+      return () => {
+        cancelled = true
+      }
+    }
+
+    const newIds = new Set(plan.newResourceIds)
+    const resourcesToLayout = fullLayout
+      ? currentGraph.nodes
+      : currentGraph.nodes.filter((resource) => newIds.has(resource.id))
     setLayoutStatus('loading')
     setLayoutError(null)
     const elk = new Elk()
@@ -343,18 +451,22 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         'elk.spacing.nodeNode': '36',
         'elk.layered.spacing.nodeNodeBetweenLayers': '48',
         'elk.spacing.edgeNode': '28',
-        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.layered.crossingMinimization.strategy': 'NONE',
+        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       },
-      children: currentGraph.nodes.map((resource) => ({
+      children: resourcesToLayout.map((resource) => ({
         id: resource.id,
         width: NODE_WIDTH,
         height: nodeHeight(resource),
       })),
-      edges: currentGraph.edges.map((relationship) => ({
-        id: relationship.id,
-        sources: [relationship.source],
-        targets: [relationship.target],
-      })),
+      edges: currentGraph.edges.flatMap((relationship) => {
+        if (!fullLayout && (!newIds.has(relationship.source) || !newIds.has(relationship.target))) return []
+        return [{
+          id: relationship.id,
+          sources: [relationship.source],
+          targets: [relationship.target],
+        }]
+      }),
     }
 
     elk
@@ -364,29 +476,38 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         const positions = new Map(
           result.children?.map((child) => [child.id, child]) ?? [],
         )
+        const nextY = fullLayout
+          ? 0
+          : nodesRef.current.reduce((maximum, node) => Math.max(maximum, node.position.y + nodeHeight(node.data.resource) + 48), 0)
         const laidOutNodes = currentGraph.nodes.map((resource) => {
+          const preserved = plan.positions.get(resource.id)
+          if (!fullLayout && preserved) {
+            return {
+              ...createNode(resource),
+              position: preserved,
+              selected: resource.id === selectedNodeRef.current,
+            }
+          }
           const position = positions.get(resource.id)
-          if (
-            typeof position?.x !== 'number' ||
-            typeof position.y !== 'number'
-          ) {
+          if (typeof position?.x !== 'number' || typeof position.y !== 'number') {
             throw new Error(`ELK returned no position for ${resource.kind} ${resource.name}.`)
           }
           return {
             ...createNode(resource),
-            position: { x: position.x, y: position.y },
+            position: { x: position.x, y: position.y + nextY },
             selected: resource.id === selectedNodeRef.current,
           }
         })
         setNodes(laidOutNodes)
         setLayoutStatus('ready')
-        frame = window.requestAnimationFrame(() => {
-          if (cancelled || requestVersion !== layoutVersionRef.current) return
-          const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 0
-            : 150
-          void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
-        })
+        fullLayoutRef.current = false
+        if (fullLayout) {
+          frame = window.requestAnimationFrame(() => {
+            if (cancelled || requestVersion !== layoutVersionRef.current) return
+            const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+            void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
+          })
+        }
       })
       .catch((error: unknown) => {
         if (cancelled || requestVersion !== layoutVersionRef.current) return
@@ -402,21 +523,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       cancelled = true
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, reactFlow])
-
-  useEffect(() => {
-    if (!selectedNodeId || layoutStatus !== 'ready') return
-    const node = nodesRef.current.find((candidate) => candidate.id === selectedNodeId)
-    if (!node) return
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 0
-      : 150
-    void reactFlow.setCenter(
-      node.position.x + NODE_WIDTH / 2,
-      node.position.y + nodeHeight(node.data.resource) / 2,
-      { zoom: Math.max(reactFlow.getZoom(), 0.9), duration },
-    )
-  }, [selectedNodeId, layoutStatus, reactFlow])
+  }, [topologyKey, layoutNonce, reactFlow, fileName])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
@@ -427,6 +534,24 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       ? 0
       : 150
     void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
+  }, [reactFlow])
+
+  useEffect(() => {
+    const element = canvasRef.current
+    if (!element) return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => {
+        const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+        void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
+      })
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      window.cancelAnimationFrame(frame)
+    }
   }, [reactFlow])
 
   return (
@@ -450,7 +575,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             <button
               className="button secondary compact-button"
               type="button"
-              onClick={() => setLayoutNonce((value) => value + 1)}
+              onClick={() => {
+                fullLayoutRef.current = true
+                setLayoutNonce((value) => value + 1)
+              }}
               disabled={graph.nodes.length === 0}
             >
               <Workflow size={14} aria-hidden="true" />
@@ -459,7 +587,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           </div>
         </div>
       </div>
-      <div className="graph-canvas">
+      <div className="graph-canvas" ref={canvasRef}>
         <ReactFlow<CanvasNode, CanvasEdge>
           nodes={displayNodes}
           edges={edges}
@@ -491,7 +619,9 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           <Panel position="bottom-left" className="graph-legend">
             <span><i className="legend-node declared" />Declared</span>
             <span><i className="legend-node expected" />Expected</span>
-            <span><i className="legend-edge" />Selector relationship</span>
+            {relationshipTypes(viewGraph.edges).map((type) => (
+              <span key={type}><i className={`legend-edge ${type}`} />{type} relationship</span>
+            ))}
             <span className="legend-hint">Shift-drag or Ctrl/Cmd-click to multi-select</span>
           </Panel>
           <MiniMap<CanvasNode>
@@ -525,7 +655,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             <button
               className="button secondary"
               type="button"
-              onClick={() => setLayoutNonce((value) => value + 1)}
+              onClick={() => {
+                fullLayoutRef.current = true
+                setLayoutNonce((value) => value + 1)
+              }}
             >
               Retry layout
             </button>
