@@ -172,7 +172,10 @@ spec:
     expect(parsed.resources).toHaveLength(1)
     expect(parsed.diagnostics.filter((diagnostic) => diagnostic.message.includes('Duplicate Pod'))).toHaveLength(1)
     expect(analyzed.valid).toBe(false)
-    expect(analyzed.graph.nodes).toEqual([])
+    expect(analyzed.graph.nodes).toHaveLength(1)
+    expect(analyzed.graph.nodes[0]?.kind).toBe('Pod')
+    expect(analyzed.documents[0]?.valid).toBe(true)
+    expect(analyzed.documents[1]).toMatchObject({ valid: false, stale: false })
   })
 
   it('rejects oversized input and excessive document counts', () => {

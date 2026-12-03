@@ -117,6 +117,7 @@ function analysisFailure(error: unknown): AnalysisResult {
     resources: [],
     graph: { nodes: [], edges: [], diagnostics: [diagnostic] },
     diagnostics: [diagnostic],
+    documents: [],
   }
 }
 
