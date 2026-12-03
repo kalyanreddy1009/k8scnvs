@@ -35,7 +35,7 @@ spec:
 
 test('multi-file tabs connect resources and preserve the graph viewport', async ({ page }) => {
   await openApp(page)
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'deployment.yaml', mimeType: 'application/yaml', buffer: Buffer.from(deployment),
   })
   await expect(page.locator('.react-flow__node')).toHaveCount(3)
@@ -61,7 +61,7 @@ test('multi-file tabs connect resources and preserve the graph viewport', async 
 test('duplicate diagnostics name both files', async ({ page }) => {
   await openApp(page)
   const pod = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: shared\n'
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'resource.yaml', mimeType: 'application/yaml', buffer: Buffer.from(pod),
   })
   await page.getByRole('button', { name: 'New YAML file' }).click()

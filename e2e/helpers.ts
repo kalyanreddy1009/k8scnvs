@@ -31,7 +31,7 @@ export async function replaceInEditor(page: Page, find: string, replacement: str
 }
 
 export async function importManifest(page: Page, path: string) {
-  await page.locator('input[type="file"]').setInputFiles(path)
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles(path)
 }
 
 export async function analyzeAccessibility(page: Page) {

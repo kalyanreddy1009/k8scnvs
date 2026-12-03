@@ -156,7 +156,7 @@ try {
     window.__m2Observer.observe({ entryTypes: ['longtask'] })
   })
   const renderStarted = Date.now()
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'benchmark.yaml', mimeType: 'application/yaml', buffer: Buffer.from(source),
   })
   await page.waitForFunction(

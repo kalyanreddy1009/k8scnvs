@@ -3,6 +3,8 @@ import type { ChangeEvent, RefObject } from 'react'
 import {
   Box,
   Download,
+  FileArchive,
+  FolderUp,
   Laptop,
   Moon,
   PanelLeftOpen,
@@ -24,6 +26,8 @@ interface TopBarProps {
 
 export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRef }: TopBarProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
+  const zipInputRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [projectsOpen, setProjectsOpen] = useState(false)
@@ -33,6 +37,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
   const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
   const importSource = useWorkspaceStore((state) => state.importSource)
+  const importFiles = useWorkspaceStore((state) => state.importFiles)
   const source = useWorkspaceStore((state) => state.source)
   const dirty = useWorkspaceStore((state) => state.dirty)
   const markSaved = useWorkspaceStore((state) => state.markSaved)
@@ -65,6 +70,55 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           ? `Could not read ${file.name}: ${error.message}`
           : `Could not read ${file.name}.`,
       )
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function handleFolderImport(event: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (selected.length === 0) return
+    if ((dirty || secretNotSaved) && !window.confirm('Replace unsaved changes with this folder?')) return
+    setImporting(true)
+    setNotice(null)
+    try {
+      const { readFolderFiles } = await import('../ingestion/archives')
+      const files = await readFolderFiles(selected)
+      importFiles(files)
+      setNotice(`Imported ${files.length} YAML files from the folder.`)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not import the folder.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function handleZipImport(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!/\.zip$/i.test(file.name)) {
+      setNotice('Choose a .zip archive.')
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setNotice('ZIP archive: compressed input exceeds 10 MiB.')
+      return
+    }
+    if ((dirty || secretNotSaved) && !window.confirm(`Replace unsaved changes with ${file.name}?`)) return
+    setImporting(true)
+    setNotice(null)
+    try {
+      const [{ readZipArchive }, bytes] = await Promise.all([
+        import('../ingestion/archives'),
+        file.arrayBuffer(),
+      ])
+      const files = await readZipArchive(new Uint8Array(bytes))
+      importFiles(files)
+      setNotice(`Imported ${files.length} YAML files from ${file.name}.`)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : `Could not import ${file.name}.`)
     } finally {
       setImporting(false)
     }
@@ -148,6 +202,32 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           accept=".yaml,.yml"
           aria-label="Choose a YAML manifest to import"
           onChange={(event) => void handleImport(event)}
+        />
+        <button className="button secondary folder-import-button" type="button" aria-label="Import folder" onClick={() => folderInputRef.current?.click()} disabled={importing}>
+          <FolderUp size={15} aria-hidden="true" />
+          <span>Import folder</span>
+        </button>
+        <input
+          ref={folderInputRef}
+          className="visually-hidden"
+          type="file"
+          accept=".yaml,.yml"
+          aria-label="Choose a folder to import"
+          webkitdirectory=""
+          multiple
+          onChange={(event) => void handleFolderImport(event)}
+        />
+        <button className="button secondary zip-import-button" type="button" aria-label="Import ZIP" onClick={() => zipInputRef.current?.click()} disabled={importing}>
+          <FileArchive size={15} aria-hidden="true" />
+          <span>Import ZIP</span>
+        </button>
+        <input
+          ref={zipInputRef}
+          className="visually-hidden"
+          type="file"
+          accept=".zip,application/zip"
+          aria-label="Choose a ZIP archive to import"
+          onChange={(event) => void handleZipImport(event)}
         />
         <button
           className="button secondary download-button"

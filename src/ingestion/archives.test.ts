@@ -1,0 +1,74 @@
+import { randomBytes } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { strToU8, zipSync } from 'fflate'
+import { readFolderFiles, readZipArchive } from './archives'
+
+const deployment = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n'
+const service = 'apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n'
+
+function randomTextBytes(length: number): Uint8Array {
+  return randomBytes(length).map((byte) => 32 + (byte % 95))
+}
+
+describe('M2 safe ZIP ingestion', () => {
+  it('imports valid YAML with exact source and relative paths', async () => {
+    const archive = zipSync({
+      'workloads/deployment.yaml': strToU8(deployment),
+      'network/service.yml': strToU8(service),
+      'README.md': strToU8('ignored'),
+    })
+
+    await expect(readZipArchive(archive)).resolves.toEqual([
+      { fileName: 'workloads/deployment.yaml', source: deployment },
+      { fileName: 'network/service.yml', source: service },
+    ])
+  })
+
+  it.each([
+    '../outside.yaml',
+    '/absolute.yaml',
+    'C:\\outside.yaml',
+    'safe/../../outside.yaml',
+    'a/b/c/d/e/f/g/h/i/j/k.yaml',
+  ])('rejects unsafe or excessive path %s', async (path) => {
+    const archive = zipSync({ [path]: strToU8(service) })
+    await expect(readZipArchive(archive)).rejects.toThrow(/traversal|absolute|nesting/i)
+  })
+
+  it('rejects excessive entry counts', async () => {
+    const entries = Object.fromEntries(Array.from({ length: 201 }, (_, index) => [`${index}.yaml`, strToU8('')]))
+    await expect(readZipArchive(zipSync(entries))).rejects.toThrow(/entry count/i)
+  })
+
+  it('rejects an actual streamed zip bomb by compression ratio', async () => {
+    const archive = zipSync({ 'bomb.yaml': new Uint8Array(512 * 1024) })
+    expect(archive.byteLength).toBeLessThan(10 * 1024)
+    await expect(readZipArchive(archive)).rejects.toThrow(/compression ratio/i)
+  })
+
+  it('rejects actual output over the individual size limit', async () => {
+    const archive = zipSync({ 'large.yaml': randomBytes(1024 * 1024 + 1) })
+    await expect(readZipArchive(archive)).rejects.toThrow(/individual.*size|1 MiB/i)
+  })
+
+  it('rejects actual aggregate output over the total size limit', async () => {
+    const entries = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [
+      `${index}.yaml`, randomTextBytes(900 * 1024),
+    ]))
+    await expect(readZipArchive(zipSync(entries))).rejects.toThrow(/total.*size|8 MiB/i)
+  }, 20000)
+})
+
+describe('M2 folder ingestion', () => {
+  it('preserves folder-relative YAML sources', async () => {
+    const first = new File([deployment], 'deployment.yaml')
+    Object.defineProperty(first, 'webkitRelativePath', { value: 'project/workloads/deployment.yaml' })
+    const second = new File([service], 'service.yaml')
+    Object.defineProperty(second, 'webkitRelativePath', { value: 'project/network/service.yaml' })
+
+    await expect(readFolderFiles([first, second])).resolves.toEqual([
+      { fileName: 'project/workloads/deployment.yaml', source: deployment },
+      { fileName: 'project/network/service.yaml', source: service },
+    ])
+  })
+})

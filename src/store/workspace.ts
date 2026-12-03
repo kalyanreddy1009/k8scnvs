@@ -123,6 +123,7 @@ interface WorkspaceState {
   addFile: (fileName: string, source?: string) => void
   activateFile: (fileId: string) => void
   importSource: (fileName: string, source: string) => void
+  importFiles: (files: ManifestSource[]) => void
   analyzeNow: () => void
   markSaved: () => void
   selectNode: (nodeId: string | null) => void
@@ -407,12 +408,16 @@ export function createWorkspaceStore(
         return { variants, ...activeFields(state.files, fileId), workspaceRevision: state.workspaceRevision + 1 }
       }),
 
-      importSource: (fileName, source) => set((state) => {
-        const file = createFile(fileName, source)
+      importSource: (fileName, source) => get().importFiles([{ fileName, source }]),
+
+      importFiles: (inputs) => set((state) => {
+        if (inputs.length === 0) return {}
+        const files = inputs.map((input) => createFile(input.fileName, input.source))
+        const activeFileId = files[0]!.id
         const variants = state.variants.map((variant) => variant.id === state.activeVariantId
-          ? { ...variant, files: [file], activeFileId: file.id, layout: {} } : variant)
+          ? { ...variant, files, activeFileId, layout: {} } : variant)
         return {
-          files: [file], variants, layout: {}, ...activeFields([file], file.id),
+          files, variants, layout: {}, ...activeFields(files, activeFileId),
           layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
           currentAnalysis: null, lastValidAnalysis: null, selectedNodeId: null, selectedEdgeId: null,
         }

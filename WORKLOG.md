@@ -232,8 +232,18 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Failing-first evidence included 7 Secret tests, 3 store tests, 6 real IndexedDB tests, and 6 workflow tests. Browser reproductions caught and fixed fresh-database upgrades, hydration layout reset, unchanged-layout revision races, safe-save warning cleanup, accessible project naming, and silent project-switch loss.
 - Verification: `npm test` — 17 files, 116 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 32 tests passed, including all original axe matrices and persistence workflows.
 
-**Done:** approved plan update and tasks 1–4.
+### Task 5 — safe folder and ZIP ingestion: done
 
-**In progress:** none; task 4 is committed.
+- Added approved `fflate@0.8.3` only. MIT licence and production cost are recorded in `docs/DEPENDENCIES.md`: lazy `archives` chunk 9,936 raw / 4,471 gzip bytes, not in the initial entry. Full measurements are in `docs/m2-task5.json`.
+- Added streamed `Unzip` ingestion with limits enforced during decompression against actual input/output: 200 entries, 1 MiB per file, 8 MiB total, 200:1 ratio, 10 path segments, and 10 MiB compressed input. Archive-declared sizes are never read.
+- Added traversal/absolute/drive/duplicate/UTF-8 checks, non-YAML skipping without decompression, exact relative-path/source preservation, and real folder import. Failures leave the existing graph unchanged.
+- Added store `importFiles` and lazy TopBar folder/ZIP controls. Updated every YAML file-input caller to the explicit YAML label after the new inputs exposed ambiguous selectors.
+- Failing-first evidence: 11 ingestion tests initially had no reader; store import and 4 browser tests initially had no action/control. Random-data size and actual zip-bomb fixtures pass.
+- `npm audit` reports two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. Details are in `docs/DEPENDENCIES.md`.
+- Verification: `npm test` — 18 files, 128 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 36 tests passed, including valid/malicious ingestion and all original axe checks.
 
-**Exact next step:** task 5 (original plan task 4), add approved `fflate` with measured licence/bundle evidence and failing streamed ZIP-limit, traversal, folder, and valid-archive tests before implementation.
+**Done:** approved plan update and tasks 1–5.
+
+**In progress:** none; task 5 is committed.
+
+**Exact next step:** task 6, add approved `ajv` with measured licence/bundle cost and failing offline schema validation, autocomplete, formatting, and unknown-CR `schema unavailable` tests before implementation.

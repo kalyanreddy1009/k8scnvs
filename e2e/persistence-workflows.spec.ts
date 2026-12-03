@@ -108,7 +108,7 @@ test('projects, variants, reload, reopen, delete, and saved layouts persist', as
 test('Secret files stay not saved, other files persist, and revocation deletes stored source', async ({ page }) => {
   await freshProject(page)
   const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'secret.yaml', mimeType: 'application/yaml', buffer: Buffer.from(secret),
   })
   await expect(page.locator('.persistence-status')).toHaveText('Not saved')
@@ -150,7 +150,7 @@ test('Secret files stay not saved, other files persist, and revocation deletes s
 test('cancelling a project switch preserves blocked Secret source in memory', async ({ page }) => {
   await freshProject(page)
   const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'secret.yaml', mimeType: 'application/yaml', buffer: Buffer.from(secret),
   })
   await expect(page.locator('.persistence-status')).toHaveText('Not saved')

@@ -75,6 +75,22 @@ describe('M2 workspace files and tabs', () => {
     expect(analysis?.graph.edges.filter((edge) => edge.type === 'selector')).toHaveLength(1)
   })
 
+  it('imports a folder or archive as a new multi-file variant snapshot', () => {
+    const store = createWorkspaceStore('invalid: [', 'old.yaml')
+    store.getState().importFiles([
+      { fileName: 'folder/deployment.yaml', source: deployment },
+      { fileName: 'folder/service.yaml', source: service },
+    ])
+
+    expect(store.getState().currentAnalysis).toBeNull()
+    expect(store.getState().lastValidAnalysis).toBeNull()
+    expect(store.getState().files.map((file) => file.name)).toEqual([
+      'folder/deployment.yaml', 'folder/service.yaml',
+    ])
+    store.getState().analyzeNow()
+    expect(store.getState().lastValidAnalysis?.graph.edges.filter((edge) => edge.type === 'selector')).toHaveLength(1)
+  })
+
   it('activates the source file when selecting one of its graph nodes', () => {
     const store = createWorkspaceStore(deployment, 'deployment.yaml')
     store.getState().addFile('service.yaml', service)

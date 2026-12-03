@@ -1843,11 +1843,15 @@ pre {
   }
 
   .import-button span,
+  .folder-import-button span,
+  .zip-import-button span,
   .download-button span {
     display: none;
   }
 
   .import-button,
+  .folder-import-button,
+  .zip-import-button,
   .download-button {
     width: 40px;
     padding: 0;

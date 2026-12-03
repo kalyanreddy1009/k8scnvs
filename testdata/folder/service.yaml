@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: storefront
+  namespace: boutique
+spec:
+  selector:
+    app: storefront
+  ports:
+    - port: 80
