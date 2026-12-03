@@ -1904,6 +1904,151 @@ pre {
   }
 }
 
+.project-button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.persistence-status,
+.not-saved-label {
+  color: var(--warning);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.persistence-status.saved {
+  color: var(--info);
+}
+
+.project-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 20px 70px rgb(0 0 0 / 45%);
+}
+
+.project-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog-heading,
+.dialog-actions,
+.saved-project-row,
+.variant-create {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog-heading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.dialog-heading h2,
+.dialog-section h3 {
+  margin: 0;
+}
+
+.dialog-field {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.dialog-field input {
+  min-height: 40px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin: 12px 0 24px;
+}
+
+.dialog-section {
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+
+.saved-project-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.saved-project-row > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.variant-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.variant-list .active {
+  border-color: var(--selection);
+}
+
+.secret-storage-setting label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.secret-storage-setting input {
+  width: 18px;
+  height: 18px;
+}
+
+.secret-storage-setting p,
+.dialog-status {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.persistence-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  color: var(--error);
+  background: var(--selection-soft);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-control);
+}
+
+.persistence-error span {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .dialog-actions,
+  .saved-project-row,
+  .variant-create {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 @media (prefers-contrast: more) {
   :root {
     --muted: #aab4c2;

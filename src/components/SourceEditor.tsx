@@ -100,6 +100,8 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
   const fileName = useWorkspaceStore((state) => state.fileName)
   const files = useWorkspaceStore((state) => state.files)
   const activeFileId = useWorkspaceStore((state) => state.activeFileId)
+  const secretPersistenceOptIn = useWorkspaceStore((state) => state.secretPersistenceOptIn)
+  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
   const activateFile = useWorkspaceStore((state) => state.activateFile)
   const addFile = useWorkspaceStore((state) => state.addFile)
   const diagnostics = useWorkspaceStore(
@@ -198,6 +200,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         <div className="file-tabs" role="tablist" aria-label="YAML files">
           {files.map((file) => {
             const selected = file.id === activeFileId
+            const notSaved = (file.containsSecret && !secretPersistenceOptIn) || ['error', 'conflict', 'unavailable'].includes(persistenceStatus)
             return (
               <button
                 className={`editor-tab${selected ? ' active' : ''}`}
@@ -219,6 +222,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
                     <span className="visually-hidden">Unsaved changes</span>
                   </>
                 )}
+                {notSaved && <span className="not-saved-label">Not saved</span>}
               </button>
             )
           })}

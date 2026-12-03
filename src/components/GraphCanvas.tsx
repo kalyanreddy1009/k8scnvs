@@ -279,6 +279,8 @@ function topologyFor(
 function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const graph = useWorkspaceStore(selectDisplayedGraph)
   const layoutResetSequence = useWorkspaceStore((state) => state.layoutResetSequence)
+  const savedLayout = useWorkspaceStore((state) => state.layout)
+  const saveLayout = useWorkspaceStore((state) => state.saveLayout)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -319,6 +321,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     return { ...graph, nodes, edges }
   }, [graph, expandedGroups])
   const graphRef = useRef(viewGraph)
+  const savedLayoutRef = useRef(savedLayout)
   const nodesRef = useRef(nodes)
   const selectedNodeRef = useRef(selectedNodeId)
   const layoutVersionRef = useRef(0)
@@ -368,6 +371,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   useEffect(() => {
     graphRef.current = viewGraph
   }, [viewGraph])
+
+  useEffect(() => {
+    savedLayoutRef.current = savedLayout
+  }, [savedLayout])
 
   useEffect(() => {
     nodesRef.current = nodes
@@ -420,7 +427,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   )
 
   useEffect(() => {
-    if (previousResetSequenceRef.current !== layoutResetSequence) {
+    const resetLayout = previousResetSequenceRef.current !== layoutResetSequence
+    if (resetLayout) {
       fullLayoutRef.current = true
       previousResetSequenceRef.current = layoutResetSequence
     }
@@ -440,13 +448,15 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       }
     }
 
-    const fullLayout = fullLayoutRef.current || nodesRef.current.length === 0
-    const plan = planGraphLayout(
-      nodesRef.current.map((node) => ({ id: node.id, position: node.position })),
-      currentGraph.nodes,
-      fullLayout,
-    )
-    if (!fullLayout && plan.newResourceIds.length === 0) {
+    const previousPositions = resetLayout
+      ? currentGraph.nodes.flatMap((resource) => {
+          const position = savedLayoutRef.current[resource.id]
+          return position ? [{ id: resource.id, position }] : []
+        })
+      : nodesRef.current.map((node) => ({ id: node.id, position: node.position }))
+    const fullLayout = (fullLayoutRef.current || nodesRef.current.length === 0) && previousPositions.length === 0
+    const plan = planGraphLayout(previousPositions, currentGraph.nodes, fullLayout)
+    if (!fullLayout && plan.newResourceIds.length === 0 && !resetLayout) {
       setNodes((current) => currentGraph.nodes.map((resource) => {
         const previousNode = current.find((node) => node.id === resource.id)
         return previousNode
@@ -501,7 +511,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         )
         const nextY = fullLayout
           ? 0
-          : nodesRef.current.reduce((maximum, node) => Math.max(maximum, node.position.y + nodeHeight(node.data.resource) + 48), 0)
+          : currentGraph.nodes.reduce((maximum, resource) => {
+              const position = plan.positions.get(resource.id)
+              return position ? Math.max(maximum, position.y + nodeHeight(resource) + 48) : maximum
+            }, 0)
         const laidOutNodes = currentGraph.nodes.map((resource) => {
           const preserved = plan.positions.get(resource.id)
           if (!fullLayout && preserved) {
@@ -522,9 +535,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           }
         })
         setNodes(laidOutNodes)
+        saveLayout(Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])))
         setLayoutStatus('ready')
         fullLayoutRef.current = false
-        if (fullLayout) {
+        if (fullLayout || resetLayout) {
           frame = window.requestAnimationFrame(() => {
             if (cancelled || requestVersion !== layoutVersionRef.current) return
             const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
@@ -546,7 +560,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       cancelled = true
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence])
+  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
@@ -617,6 +631,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
+          onNodeDragStop={(_, _node, draggedNodes) => {
+            saveLayout({
+              ...useWorkspaceStore.getState().layout,
+              ...Object.fromEntries(draggedNodes.map((node) => [node.id, { ...node.position }])),
+            })
+          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return
             const nodeElement = event.target instanceof HTMLElement

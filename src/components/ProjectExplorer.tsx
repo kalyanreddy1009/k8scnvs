@@ -12,6 +12,8 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
   const [query, setQuery] = useState('')
   const files = useWorkspaceStore((state) => state.files)
   const activeFileId = useWorkspaceStore((state) => state.activeFileId)
+  const secretPersistenceOptIn = useWorkspaceStore((state) => state.secretPersistenceOptIn)
+  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
   const activateFile = useWorkspaceStore((state) => state.activateFile)
   const graph = useWorkspaceStore(selectDisplayedGraph)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
@@ -68,6 +70,9 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
                 <span className="unsaved-dot" aria-hidden="true" />
                 <span className="visually-hidden">Unsaved changes in {file.name}</span>
               </>
+            )}
+            {((file.containsSecret && !secretPersistenceOptIn) || ['error', 'conflict', 'unavailable'].includes(persistenceStatus)) && (
+              <span className="not-saved-label">Not saved</span>
             )}
           </button>
         ))}

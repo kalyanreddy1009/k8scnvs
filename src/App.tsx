@@ -10,6 +10,7 @@ import { SourceEditor } from './components/SourceEditor'
 import { TopBar } from './components/TopBar'
 import {
   selectDisplayedGraph,
+  selectNotSavedSecretFiles,
   selectShowingLastValid,
   useWorkspaceStore,
 } from './store/workspace'
@@ -40,6 +41,11 @@ export default function App() {
   )
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const dirty = useWorkspaceStore((state) => state.dirty)
+  const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
+  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
+  const workspaceRevision = useWorkspaceStore((state) => state.workspaceRevision)
+  const initializePersistence = useWorkspaceStore((state) => state.initializePersistence)
+  const persistenceInitialized = useRef(false)
   const inspectorWasOpen = useRef(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false)
@@ -63,20 +69,37 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    // shortcut: recompute this single-file graph after edits; introduce incremental patches for large projects.
+    if (persistenceInitialized.current) return
+    persistenceInitialized.current = true
+    void initializePersistence()
+  }, [initializePersistence])
+
+  useEffect(() => {
+    if (workspaceRevision === 0) return
+    const timeout = window.setTimeout(() => {
+      const state = useWorkspaceStore.getState()
+      if (['disabled', 'loading', 'error', 'conflict', 'unavailable'].includes(state.persistenceStatus)) return
+      void state.persistNow()
+    }, 450)
+    return () => window.clearTimeout(timeout)
+  }, [workspaceRevision])
+
+  useEffect(() => {
+    // shortcut: recompute the active variant graph after edits; workers arrive in task 7.
     const timeout = window.setTimeout(analyzeNow, 350)
     return () => window.clearTimeout(timeout)
   }, [source, fileName, analyzeNow])
 
   useEffect(() => {
-    if (!dirty) return
+    const persistenceWarning = secretNotSaved || ['error', 'conflict', 'unavailable'].includes(persistenceStatus)
+    if (!dirty && !persistenceWarning) return
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', warnBeforeUnload)
     return () => window.removeEventListener('beforeunload', warnBeforeUnload)
-  }, [dirty])
+  }, [dirty, secretNotSaved, persistenceStatus])
 
   useEffect(() => {
     if (hasInspector) {

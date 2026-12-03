@@ -223,8 +223,17 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Failing-first evidence: 6 core + 3 store tests failed because multi-file analysis/actions were absent and IDs included API version; 2 Playwright tests failed because New YAML file was absent. All now pass without removing original coverage.
 - Verification: `npm test` — 15 files, 106 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 20 tests passed, including multi-file axe. The original inspector keyboard test now uses an exact YAML tab locator to disambiguate file tabs; its assertions are unchanged.
 
-**Done:** approved plan update and tasks 1–3.
+### Task 4 — versioned project persistence: done
 
-**In progress:** none; task 3 is committed.
+- Added conservative Secret classification for direct resources, Lists, embedded annotation manifests, and unparseable suspects. Storage reclassifies at the trust boundary; default-deny omits Secret source while other files persist. Revocation deletes stored Secret source across variants.
+- Added native IndexedDB schema version 2, readable version 1 migration backups, revision-checked transactions, and explicit unavailable/quota/blocked/conflict errors. No persistence dependency was added.
+- Added create, rename, import, reopen, delete, autosave, variants, saved layouts, and current design view mode. Project/file Not saved states, no-loss switch confirmations, and leave-page warnings preserve blocked work; successful safe saves clear warnings.
+- Added real project management UI and saved-position restoration. Unchanged restored layouts and workspace revision 0 do not autosave, preventing tab-open revision races. Competing writes reject stale revisions rather than overwriting.
+- Failing-first evidence included 7 Secret tests, 3 store tests, 6 real IndexedDB tests, and 6 workflow tests. Browser reproductions caught and fixed fresh-database upgrades, hydration layout reset, unchanged-layout revision races, safe-save warning cleanup, accessible project naming, and silent project-switch loss.
+- Verification: `npm test` — 17 files, 116 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 32 tests passed, including all original axe matrices and persistence workflows.
 
-**Exact next step:** task 4 (original plan task 2), write failing persistence tests for the settled multi-file model, Secret default-deny/not-saved behavior and revocation, migrations, quota/blocked/unavailable IndexedDB, and competing-tab revision conflicts before implementing the versioned project repository and UI.
+**Done:** approved plan update and tasks 1–4.
+
+**In progress:** none; task 4 is committed.
+
+**Exact next step:** task 5 (original plan task 4), add approved `fflate` with measured licence/bundle evidence and failing streamed ZIP-limit, traversal, folder, and valid-archive tests before implementation.

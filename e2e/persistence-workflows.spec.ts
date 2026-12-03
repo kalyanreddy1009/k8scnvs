@@ -1,0 +1,205 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { openApp, replaceInEditor } from './helpers'
+
+async function freshProject(page: Page) {
+  await openApp(page)
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('kubecanvas-projects')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  }))
+  await page.reload()
+  await expect(page.locator('.monaco-editor textarea')).toBeVisible()
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+}
+
+async function openProjects(page: Page) {
+  await page.getByRole('button', { name: 'Manage saved projects' }).click()
+  await expect(page.getByRole('dialog', { name: 'Saved projects' })).toBeVisible()
+}
+
+async function closeProjects(page: Page) {
+  await page.getByRole('button', { name: 'Close saved projects' }).click()
+}
+
+async function renameCurrent(page: Page, name: string) {
+  await openProjects(page)
+  await page.getByLabel('Project name').fill(name)
+  await page.getByRole('button', { name: 'Rename current project' }).click()
+  await closeProjects(page)
+  await expect(page.locator('.project-name')).toHaveText(name)
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+}
+
+async function storedProject(page: Page) {
+  return page.evaluate(async () => {
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const repository = new ProjectRepository()
+    const projects = await repository.listProjects()
+    return projects.length ? repository.getProject(projects[0]!.id) : null
+  })
+}
+
+test('projects, variants, reload, reopen, delete, and saved layouts persist', async ({ page }) => {
+  await freshProject(page)
+  await renameCurrent(page, 'Demo')
+  await openProjects(page)
+  await page.getByLabel('New variant name').fill('Experiment')
+  await page.getByRole('button', { name: 'Create variant' }).click()
+  await closeProjects(page)
+  await replaceInEditor(page, 'replicas: 3', 'replicas: 1')
+  await expect(page.locator('.resource-counts')).toContainText('2 expected')
+
+  await openProjects(page)
+  await page.getByRole('button', { name: 'Base', exact: true }).click()
+  await closeProjects(page)
+  await expect(page.locator('.resource-counts')).toContainText('4 expected')
+  await openProjects(page)
+  await page.getByRole('button', { name: 'Experiment', exact: true }).click()
+  await closeProjects(page)
+  await expect(page.locator('.resource-counts')).toContainText('2 expected')
+
+  const firstNode = page.locator('.react-flow__node').first()
+  const box = await firstNode.boundingBox()
+  await page.mouse.move(box!.x + 80, box!.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box!.x + 160, box!.y + 90, { steps: 6 })
+  await page.mouse.up()
+  const savedTransform = await firstNode.evaluate((element) => element.style.transform)
+  const draggedNodeId = await firstNode.getAttribute('data-id')
+  const expectedX = Number(/translate\(([-\d.]+)px/.exec(savedTransform)?.[1])
+  await expect.poll(async () => {
+    const stored = await storedProject(page)
+    const variant = stored.variants.find((candidate) => candidate.id === stored.activeVariantId)
+    return variant.layout[draggedNodeId!]?.x
+  }).toBeCloseTo(expectedX, 2)
+
+  const leaveWarning = await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(leaveWarning).toBe(false)
+
+  await page.reload()
+  await expect(page.locator('.project-name')).toHaveText('Demo')
+  await expect(page.locator('.resource-counts')).toContainText('2 expected')
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+  await expect.poll(() => page.locator('.react-flow__node').first().evaluate((element) => element.style.transform)).toBe(savedTransform)
+  expect((await storedProject(page)).viewMode).toBe('design')
+
+  await openProjects(page)
+  await page.getByLabel('Project name').fill('Second')
+  await page.getByRole('button', { name: 'Create new project' }).click()
+  await expect(page.locator('.project-name')).toHaveText('Second')
+  await openProjects(page)
+  await page.getByRole('button', { name: 'Open Demo', exact: true }).click()
+  await expect(page.locator('.project-name')).toHaveText('Demo')
+  await expect(page.locator('.resource-counts')).toContainText('2 expected')
+
+  await openProjects(page)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete Second', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Open Second', exact: true })).toHaveCount(0)
+})
+
+test('Secret files stay not saved, other files persist, and revocation deletes stored source', async ({ page }) => {
+  await freshProject(page)
+  const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'secret.yaml', mimeType: 'application/yaml', buffer: Buffer.from(secret),
+  })
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+  await expect(page.getByRole('tab', { name: /secret\.yaml/ })).toContainText('Not saved')
+  await page.getByRole('button', { name: 'New YAML file' }).click()
+  await replaceInEditor(page, '# New manifest', 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: safe\n')
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+
+  await expect.poll(async () => {
+    const project = await storedProject(page)
+    return project.variants[0].files.find((file) => file.name === 'manifests/untitled-1.yaml')?.source ?? ''
+  }).toContain('kind: Pod')
+  let stored = await storedProject(page)
+  const files = stored.variants[0].files
+  expect(files.find((file) => file.name === 'secret.yaml').source).toBeUndefined()
+  expect(files.find((file) => file.name === 'manifests/untitled-1.yaml').source).toContain('kind: Pod')
+  const prevented = await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(prevented).toBe(true)
+
+  await openProjects(page)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByLabel('Persist raw Secret source').check()
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+  stored = await storedProject(page)
+  expect(stored.variants[0].files.find((file) => file.name === 'secret.yaml').source).toContain('private')
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByLabel('Persist raw Secret source').uncheck()
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+  stored = await storedProject(page)
+  expect(stored.variants[0].files.find((file) => file.name === 'secret.yaml').source).toBeUndefined()
+  expect(stored.variants[0].files.find((file) => file.name === 'manifests/untitled-1.yaml').source).toContain('kind: Pod')
+})
+
+test('cancelling a project switch preserves blocked Secret source in memory', async ({ page }) => {
+  await freshProject(page)
+  const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'secret.yaml', mimeType: 'application/yaml', buffer: Buffer.from(secret),
+  })
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+  await openProjects(page)
+  await page.getByLabel('Project name').fill('Another project')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('button', { name: 'Create new project' }).click()
+  await expect(page.locator('.project-name')).toHaveText('Boutique storefront')
+  const source = await page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().source
+  })
+  expect(source).toContain('private')
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+})
+
+test('a second tab cannot silently overwrite a newer saved revision', async ({ page }) => {
+  await freshProject(page)
+  const second = await page.context().newPage()
+  await second.goto('/')
+  await expect(second.locator('.persistence-status')).toHaveText('Saved locally')
+  await renameCurrent(page, 'Newer name')
+  await expect.poll(async () => (await storedProject(page)).name).toBe('Newer name')
+  await renameCurrent(second, 'Stale name')
+  await expect(second.locator('.persistence-status')).toHaveText('Save conflict')
+  expect((await storedProject(page)).name).toBe('Newer name')
+})
+
+test('quota failure keeps the graph and leave-page warning', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('Storage full for test', 'QuotaExceededError')
+    }
+  })
+  await openApp(page)
+  await expect(page.locator('.persistence-status')).toHaveText('Storage unavailable')
+  await expect(page.locator('.react-flow__node')).toHaveCount(6)
+  const prevented = await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(prevented).toBe(true)
+})
+
+test('unavailable IndexedDB is explicit and non-destructive', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await openApp(page)
+  await expect(page.locator('.persistence-status')).toHaveText('Storage unavailable')
+  await expect(page.locator('.react-flow__node')).toHaveCount(6)
+  await expect(page.getByRole('tab', { name: /app\.yaml/ })).toContainText('Not saved')
+})

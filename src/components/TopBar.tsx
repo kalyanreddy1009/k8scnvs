@@ -10,7 +10,8 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { DEFAULT_FILE_NAME, useWorkspaceStore } from '../store/workspace'
+import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
+import { ProjectDialog } from './ProjectDialog'
 
 const MAX_FILE_SIZE = 1024 * 1024
 
@@ -25,7 +26,12 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
   const inputRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [projectsOpen, setProjectsOpen] = useState(false)
   const fileName = useWorkspaceStore((state) => state.fileName)
+  const projectName = useWorkspaceStore((state) => state.projectName)
+  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
+  const persistenceError = useWorkspaceStore((state) => state.persistenceError)
+  const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
   const importSource = useWorkspaceStore((state) => state.importSource)
   const source = useWorkspaceStore((state) => state.source)
   const dirty = useWorkspaceStore((state) => state.dirty)
@@ -44,7 +50,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
       setNotice('Import is limited to YAML files of 1 MiB or less.')
       return
     }
-    if (dirty && !window.confirm(`Replace unsaved changes with ${file.name}?`)) {
+    if ((dirty || secretNotSaved) && !window.confirm(`Replace unsaved changes with ${file.name}?`)) {
       return
     }
 
@@ -97,17 +103,19 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         <span className="brand-name">KubeCanvas</span>
       </div>
       <div className="topbar-divider" />
-      <div className="project-identity">
-        <span className="project-name">
-          {fileName === DEFAULT_FILE_NAME ? 'Boutique storefront' : 'Local project'}
-        </span>
+      <button className="project-identity project-button" type="button" onClick={() => setProjectsOpen(true)}>
+        <span className="project-name">{projectName}</span>
         <span className="project-file">{fileName}</span>
-      </div>
+        <span className="visually-hidden">Manage saved projects</span>
+      </button>
       <div className="topbar-statuses">
         <span className="mode-badge">Design mode</span>
         <span className="local-status">
           <Laptop size={14} aria-hidden="true" />
           Local only
+        </span>
+        <span className={`persistence-status ${persistenceStatus}`} title={persistenceError ?? undefined}>
+          {persistenceStatus === 'not-saved' ? 'Not saved' : persistenceStatus === 'saved' ? 'Saved locally' : persistenceStatus === 'saving' || persistenceStatus === 'loading' ? 'Saving…' : persistenceStatus === 'conflict' ? 'Save conflict' : persistenceStatus === 'error' || persistenceStatus === 'unavailable' ? 'Storage unavailable' : 'Not saved'}
         </span>
       </div>
       <div className="topbar-actions">
@@ -164,6 +172,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           )}
         </button>
       </div>
+      <ProjectDialog open={projectsOpen} onClose={() => setProjectsOpen(false)} />
       {notice && (
         <div className="topbar-notice" role="alert">
           <span>{notice}</span>
