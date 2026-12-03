@@ -1,0 +1,356 @@
+import { useState } from 'react'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Braces,
+  FileQuestion,
+  MousePointer2,
+  X,
+} from 'lucide-react'
+import YAML from 'yaml'
+import { redactResource } from '../core'
+import type {
+  NormalizedResource,
+  ResourceNode,
+  ResourceRelationship,
+} from '../core'
+import {
+  selectDisplayedGraph,
+  useWorkspaceStore,
+} from '../store/workspace'
+
+type InspectorTab = 'overview' | 'relationships' | 'yaml' | 'explanation'
+
+const tabs: Array<{ id: InspectorTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'relationships', label: 'Relationships' },
+  { id: 'yaml', label: 'YAML' },
+  { id: 'explanation', label: 'Explanation' },
+]
+
+function formatPorts(ports: ResourceNode['containers'][number]['ports']): string {
+  if (ports.length === 0) return 'No ports declared'
+  return ports
+    .map(
+      (port) =>
+        `${port.name ? `${port.name}: ` : ''}${port.containerPort}${port.protocol ? `/${port.protocol}` : ''}`,
+    )
+    .join(', ')
+}
+
+function explanationFor(kind: string): { title: string; body: string } {
+  switch (kind) {
+    case 'Deployment':
+      return {
+        title: 'Deployment',
+        body: 'A Deployment declares a Pod template and desired replica count. Kubernetes uses a ReplicaSet to reconcile that template. This graph derives expected controllers and Pods statically; it does not report rollout health or live replicas.',
+      }
+    case 'ReplicaSet':
+      return {
+        title: 'ReplicaSet',
+        body: 'A ReplicaSet maintains the requested number of matching Pods. Here it is an expected controller derived from a Deployment, not an object observed in a cluster.',
+      }
+    case 'Pod':
+      return {
+        title: 'Pod',
+        body: 'A Pod is a group of containers scheduled together with shared networking. Expected Pods illustrate the declared replica count and template. They do not prove scheduling, readiness, or running containers.',
+      }
+    case 'Service':
+      return {
+        title: 'Service',
+        body: 'A Service declares stable virtual access to matching Pods. Selector relationships show label evidence in the YAML; they do not prove that live Endpoints, DNS, routing, or traffic exist.',
+      }
+    default:
+      return {
+        title: kind || 'Kubernetes resource',
+        body: 'This resource is read from the local YAML document. KubeCanvas shows its declared structure and any relationships supplied by the analysis pipeline without implying live cluster state.',
+      }
+  }
+}
+
+function LabelChips({ labels }: { labels: Record<string, string> }) {
+  const entries = Object.entries(labels)
+  if (entries.length === 0) return <span className="muted-copy">No labels</span>
+  return (
+    <div className="label-chips">
+      {entries.map(([key, value]) => (
+        <span className="label-chip" key={key}>
+          {key}={value}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function RelationshipList({
+  node,
+  relationships,
+}: {
+  node: ResourceNode
+  relationships: ResourceRelationship[]
+}) {
+  const graph = useWorkspaceStore(selectDisplayedGraph)
+  const selectEdge = useWorkspaceStore((state) => state.selectEdge)
+  const incoming = relationships.filter((edge) => edge.target === node.id)
+  const outgoing = relationships.filter((edge) => edge.source === node.id)
+
+  const renderGroup = (
+    title: string,
+    edges: ResourceRelationship[],
+    direction: 'incoming' | 'outgoing',
+  ) => (
+    <section className="relationship-group">
+      <h3>{title}</h3>
+      {edges.length === 0 ? (
+        <p className="muted-copy">No {title.toLocaleLowerCase()} relationships.</p>
+      ) : (
+        edges.map((edge) => {
+          const relatedId = direction === 'incoming' ? edge.source : edge.target
+          const related = graph.nodes.find((candidate) => candidate.id === relatedId)
+          return (
+            <button
+              className="relationship-row"
+              type="button"
+              key={edge.id}
+              onClick={() => selectEdge(edge.id)}
+            >
+              <span className="relationship-row-heading">
+                {direction === 'incoming' ? (
+                  <ArrowDownLeft size={15} aria-hidden="true" />
+                ) : (
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                )}
+                <strong>{related ? `${related.kind} · ${related.name}` : relatedId}</strong>
+                <span>{edge.type}</span>
+              </span>
+              <span className="relationship-explanation">{edge.explanation}</span>
+            </button>
+          )
+        })
+      )}
+    </section>
+  )
+
+  return (
+    <div className="relationship-lists">
+      {renderGroup('Incoming', incoming, 'incoming')}
+      {renderGroup('Outgoing', outgoing, 'outgoing')}
+    </div>
+  )
+}
+
+function NodeInspector({
+  node,
+  declaredResource,
+}: {
+  node: ResourceNode
+  declaredResource?: NormalizedResource
+}) {
+  const [activeTab, setActiveTab] = useState<InspectorTab>('overview')
+  const graph = useWorkspaceStore(selectDisplayedGraph)
+  const explanation = explanationFor(node.kind)
+  const source = node.source ?? declaredResource?.source
+
+  return (
+    <>
+      <div className="inspector-heading">
+        <div className="inspector-kind-line">
+          <span className={`category-marker ${node.category}`} aria-hidden="true" />
+          <span>{node.kind}</span>
+          <span className={`provenance-badge ${node.provenance}`}>
+            {node.provenance}
+          </span>
+        </div>
+        <h2>{node.name}</h2>
+        <p>{node.namespace || 'Cluster scoped'}</p>
+      </div>
+      <div className="inspector-tabs" role="tablist" aria-label="Resource details">
+        {tabs.map((tab) => (
+          <button
+            id={`tab-${tab.id}`}
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            className={activeTab === tab.id ? 'active' : ''}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        className="inspector-tab-content"
+        id={`panel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${activeTab}`}
+      >
+        {activeTab === 'overview' && (
+          <div className="inspector-section-stack">
+            <dl className="detail-list">
+              <div><dt>Kind</dt><dd>{node.kind}</dd></div>
+              <div><dt>Name</dt><dd>{node.name}</dd></div>
+              <div><dt>Namespace</dt><dd>{node.namespace || 'Cluster scoped'}</dd></div>
+              {declaredResource && (
+                <div><dt>API version</dt><dd>{declaredResource.apiVersion}</dd></div>
+              )}
+              <div><dt>Provenance</dt><dd>{node.provenance}</dd></div>
+              {source && (
+                <div>
+                  <dt>Source</dt>
+                  <dd>{source.file}:{source.line}</dd>
+                </div>
+              )}
+              {node.replicas !== undefined && (
+                <div><dt>Replicas</dt><dd>{node.replicas}</dd></div>
+              )}
+            </dl>
+            <section className="inspector-section">
+              <h3>Labels</h3>
+              <LabelChips labels={node.labels} />
+            </section>
+            {node.containers.length > 0 && (
+              <section className="inspector-section">
+                <h3>Containers</h3>
+                <div className="container-cards">
+                  {node.containers.map((container, index) => (
+                    <div className="container-detail" key={`${container.name}-${index}`}>
+                      <strong>{container.name || 'Unnamed container'}</strong>
+                      <code>{container.image || 'No image declared'}</code>
+                      <span>{formatPorts(container.ports)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+        {activeTab === 'relationships' && (
+          <RelationshipList node={node} relationships={graph.edges} />
+        )}
+        {activeTab === 'yaml' && (
+          <section className="yaml-inspector">
+            {node.synthetic ? (
+              <div className="derived-note">
+                <Braces size={18} aria-hidden="true" />
+                <p>
+                  This expected {node.kind} is derived from its parent resource.
+                  It has no independent YAML object in the source.
+                </p>
+              </div>
+            ) : node.raw ? (
+              <pre><code>{YAML.stringify(redactResource(node.raw))}</code></pre>
+            ) : (
+              <p className="muted-copy">No declared YAML object is available for this node.</p>
+            )}
+          </section>
+        )}
+        {activeTab === 'explanation' && (
+          <section className="explanation-panel">
+            <span className="eyebrow">Concept</span>
+            <h3>{explanation.title}</h3>
+            <p>{explanation.body}</p>
+            <div className="provenance-note">
+              {node.provenance === 'expected'
+                ? 'Expected means derived from configuration. It is not observed cluster state.'
+                : 'Declared means this resource appears explicitly in the local YAML source.'}
+            </div>
+          </section>
+        )}
+      </div>
+    </>
+  )
+}
+
+function EdgeInspector({ relationship }: { relationship: ResourceRelationship }) {
+  const graph = useWorkspaceStore(selectDisplayedGraph)
+  const selectNode = useWorkspaceStore((state) => state.selectNode)
+  const source = graph.nodes.find((node) => node.id === relationship.source)
+  const target = graph.nodes.find((node) => node.id === relationship.target)
+
+  return (
+    <div className="edge-inspector">
+      <div className="inspector-heading">
+        <span className="eyebrow">Relationship</span>
+        <h2>{relationship.type}</h2>
+        <p>{relationship.label}</p>
+      </div>
+      <div className="edge-route">
+        <button type="button" onClick={() => source && selectNode(source.id)}>
+          <span>Source</span>
+          <strong>{source ? `${source.kind} · ${source.name}` : relationship.source}</strong>
+        </button>
+        <ArrowUpRight size={17} aria-hidden="true" />
+        <button type="button" onClick={() => target && selectNode(target.id)}>
+          <span>Target</span>
+          <strong>{target ? `${target.kind} · ${target.name}` : relationship.target}</strong>
+        </button>
+      </div>
+      {relationship.matchedLabels && (
+        <section className="inspector-section">
+          <h3>Matched labels</h3>
+          <LabelChips labels={relationship.matchedLabels} />
+        </section>
+      )}
+      <section className="inspector-section">
+        <h3>Why this relationship exists</h3>
+        <p className="body-copy">{relationship.explanation}</p>
+      </section>
+      {relationship.type !== 'observed' && (
+        <div className="provenance-note">
+          Derived statically from local YAML. No cluster traffic or runtime state is observed.
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Inspector() {
+  const graph = useWorkspaceStore(selectDisplayedGraph)
+  const resources = useWorkspaceStore(
+    (state) => state.lastValidAnalysis?.resources,
+  )
+  const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
+  const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
+  const clearSelection = useWorkspaceStore((state) => state.clearSelection)
+  const node = graph.nodes.find((candidate) => candidate.id === selectedNodeId)
+  const edge = graph.edges.find((candidate) => candidate.id === selectedEdgeId)
+
+  return (
+    <aside className="inspector" aria-label="Selection inspector">
+      {(node || edge) && (
+        <button
+          className="icon-button compact inspector-close"
+          type="button"
+          onClick={clearSelection}
+          aria-label="Close inspector"
+          title="Close inspector"
+        >
+          <X size={15} aria-hidden="true" />
+        </button>
+      )}
+      {node ? (
+        <NodeInspector
+          key={node.id}
+          node={node}
+          declaredResource={resources?.find(
+            (resource) => resource.id === (node.resourceId ?? node.id),
+          )}
+        />
+      ) : edge ? (
+        <EdgeInspector relationship={edge} />
+      ) : (
+        <div className="inspector-empty">
+          <MousePointer2 size={24} aria-hidden="true" />
+          <h2>Inspect a resource</h2>
+          <p>Select a graph node, relationship, or explorer item to see its source-derived details.</p>
+          <span>
+            <FileQuestion size={14} aria-hidden="true" />
+            Expected resources are never presented as observed.
+          </span>
+        </div>
+      )}
+    </aside>
+  )
+}

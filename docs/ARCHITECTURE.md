@@ -1,0 +1,138 @@
+# Architecture
+
+## Status and boundary
+
+KubeCanvas is a **local-first browser application** with a working Deployment + Service vertical slice. YAML analysis and graph generation run in the browser. There is no KubeCanvas backend, cluster connection, Helm/Kustomize renderer, telemetry source, or AI provider.
+
+The application distinguishes declared configuration from expected Kubernetes behavior. It does not produce observed state.
+
+## Technology decisions
+
+| Decision | Rationale | Consequence |
+| --- | --- | --- |
+| React 19 + strict TypeScript + Vite | Available Node 26 toolchain and strong editor/graph ecosystem. | Browser-only delivery for the current slice. |
+| Pure TypeScript analysis core | Keeps local YAML functionality usable without Go or a cluster. | The same DTOs can later cross a local-helper API boundary. |
+| `yaml` package | Multi-document AST, source offsets, alias limits, browser support. | This is structural parsing, not Kubernetes OpenAPI validation. |
+| Zustand | Small shared workspace store for source, analysis, selection, and last-valid snapshots. | Current source remains distinct from the last successfully analyzed graph. |
+| React Flow 13 + ELK | Interactive rendering and automatic directed layout without Kubernetes rules in the renderer. | ELK currently runs asynchronously on the main thread. |
+| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Large initial JavaScript bundle remains an optimization target. |
+| Plain semantic CSS tokens | Precise dark/light design without a component-framework dependency. | Components must use the established tokens and provenance patterns. |
+| No backend yet | Go, Helm, Kustomize, kubectl, and Docker are absent; browser-only YAML visualization does not need them. | Phase 4+ capabilities require an explicitly designed local helper. |
+
+These choices are reversible. They do not prevent a future Go implementation for Helm, Kustomize, and read-only client-go access.
+
+## Processing pipeline
+
+```text
+YAML source
+  → parseManifest
+  → NormalizedResource[]
+  → buildResourceGraph
+  → ResourceGraph
+  → React Flow adapter + ELK layout
+  → interactive renderer
+```
+
+1. **Parser:** applies input limits, parses YAML 1.2 documents, reports syntax/structural diagnostics, and records source locations.
+2. **Normalized model:** preserves identity, labels, annotations, `spec`, source `raw`, and declared provenance. Duplicate identities are errors.
+3. **Relationship/graph engine:** derives expected Deployment controllers/Pods and exact Service selector relationships from actual fields.
+4. **Renderer adapter:** converts renderer-independent DTOs into React Flow nodes/edges. Kubernetes parsing and selector rules never enter React components.
+5. **Layout:** ELK computes top-down positions. Layout races are ignored using cancellation/version checks; manual positions remain until graph topology changes or auto-layout is requested.
+
+**Dependency rule:** rendering depends on core models; core models never import React, Zustand, Monaco, React Flow, ELK, or browser UI APIs.
+
+## Current repository structure
+
+```text
+src/
+  core/
+    index.ts                 # Pure public DTOs, parser, graph rules, redaction
+    index.test.ts            # Parser/graph/security behavior
+  store/
+    workspace.ts             # Zustand source/analysis/selection state
+    workspace.test.ts        # Valid commit, invalid retention, recovery
+  components/
+    App-level views           # Explorer, graph, editor, inspector, diagnostics
+    *.test.tsx               # Rendered inspector/diagnostics regressions
+  App.tsx                    # Theme, debounce, workspace composition
+  main.tsx                   # Local font imports and React entry
+  index.css                  # Semantic tokens, layout, components, themes
+testdata/                    # Real browser-acceptance YAML inputs
+docs/                        # Architecture, API, support, design, evidence
+server/                      # Not implemented; reserved for a future local helper
+```
+
+`src/core/index.ts` is intentionally a single pure module in this slice. Parser/model/relationship/graph responsibilities are separate functions, not yet separate packages. This avoids premature abstraction while preserving the dependency boundary.
+
+## Resource and provenance model
+
+Every normalized resource retains API version, kind, name, namespace, labels, annotations, `spec`, source `raw`, and source location. Current resources are declared.
+
+Graph nodes add:
+
+- `provenance`: `declared` or `expected` in the current implementation;
+- `synthetic`: whether the node was derived rather than explicitly declared;
+- `resourceId`: the parent Deployment for expected controllers/Pods;
+- category, labels, replica count, and container summaries as applicable.
+
+Relationships retain source/target IDs, relationship type, explanation, and selector `matchedLabels` where relevant. Deployment hierarchy edges are `inferred`; Service-to-Pod edges are `selector`. No name-similarity matching or observed edges exist.
+
+Expected resources are dashed and labelled in every relevant view. Static `status` text in YAML is not treated as runtime evidence.
+
+## Editor synchronization and last-valid state
+
+1. Monaco updates `WorkspaceState.source` and dirty state.
+2. A 350 ms effect debounce cancels outdated scheduled analysis.
+3. `analyzeManifest` returns current diagnostics and either a valid graph or an empty graph with `valid: false`.
+4. Valid analysis replaces `currentAnalysis` and `lastValidAnalysis`; removed selections are cleared safely.
+5. Invalid analysis updates only current diagnostics. The previous `lastValidAnalysis.graph` remains displayed with an explicit stale banner.
+6. A later valid edit replaces the retained graph and clears the stale state.
+
+This is currently full single-file recomputation, not incremental graph patching. The core is synchronous and small; a 100-replica smoke analysis produced 103 nodes and 201 edges in about 8 ms on this machine. That is not a rendering benchmark.
+
+## Rendering and interaction
+
+The graph is the focal region. The inspector is hidden until a resource or relationship is selected, and can be closed without leaving an empty column. Monaco docks below the graph; diagnostics collapse below the workspace.
+
+The renderer supports node dragging, Ctrl/Cmd multi-select, wheel zoom, fit, auto-layout, and minimap. Graph controls live in the graph header. Fit padding reserves space for the legend/minimap, and the minimap SVG is constrained to its container to prevent cropping.
+
+## Security model
+
+- Input is limited to 1 MiB and 200 documents; YAML aliases use `maxAliasCount: 100`.
+- Imported files are local user-selected `.yaml`/`.yml` files up to 1 MiB. Unsaved changes require confirmation before replacement.
+- No manifest is persisted in browser storage. Only the theme is stored, with unavailable-storage handling.
+- No manifest is uploaded, logged, or sent to a remote service. Monaco, workers, and fonts are served locally.
+- React text rendering is used for resource-derived values; YAML is never executed.
+- Secret graph `raw` is redacted at the core boundary. Non-mapping fields fail closed, and prototype-free clones prevent inherited-property bypasses.
+- Normalized source `raw` intentionally remains available for fidelity. The editor and source download operate on original user source and can contain Secret values.
+- A source download uses a local blob and revokes its object URL.
+
+Redaction is a presentation-boundary guarantee, not encryption or secure credential storage.
+
+## Future local Go helper
+
+Phase 4+ functionality should use an optional, narrowly scoped local process for actual Helm/Kustomize rendering and read-only client-go access. Browser-only analysis must remain functional without it.
+
+Before implementation, define:
+
+- explicit request/response DTOs and cancellation/timeouts;
+- safe archive and path handling, argument allowlists, and no shell interpolation;
+- process isolation and resource limits for untrusted charts;
+- explicit kubeconfig/context selection, least-privilege read-only RBAC, and no credential persistence by default;
+- loopback-only binding and protection against unintended remote callers;
+- observed-source and collection-time provenance.
+
+No such helper or API exists now.
+
+## Technical risks and next decisions
+
+| Risk | Current treatment | Next decision |
+| --- | --- | --- |
+| Large initial bundle (~6.26 MB / 1.72 MB gzip) | Build succeeds; warning documented. | Profile and split Monaco/editor contributions and graph code. |
+| Large graph rendering | Expected Pods capped at 100 per Deployment; async stale-layout results ignored. | Benchmark representative projects, then consider workers, grouping, and virtualization. |
+| Full graph recomputation | Correct for the single-file milestone and documented in code. | Introduce incremental parsing/relationship patches only after profiling. |
+| Structural validation only | The UI says structural diagnostics; no schema-validation claim. | Add versioned Kubernetes schemas without conflating validation with observed state. |
+| Secret source remains in memory | Graph/inspector redaction and hostile-input tests; no source persistence. | Review every new export/AI/telemetry path before adding it. |
+| Responsive and accessibility coverage | Basic keyboard controls and both themes checked at 1000×700. | Complete the viewport, reduced-motion, keyboard, and automated E2E matrices. |
+
+The next functional phase is broader Kubernetes resource semantics and fixtures, not a claim that later-phase infrastructure already exists.

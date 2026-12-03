@@ -1,0 +1,723 @@
+import { LineCounter, parseAllDocuments } from 'yaml'
+
+export type ResourceCategory =
+  | 'workload'
+  | 'network'
+  | 'storage'
+  | 'configuration'
+  | 'security'
+  | 'infrastructure'
+  | 'unknown'
+
+export type Provenance = 'declared' | 'expected' | 'observed'
+export type RelationshipType = 'explicit' | 'selector' | 'inferred' | 'observed' | 'unresolved'
+
+export interface SourceLocation {
+  file: string
+  document: number
+  line: number
+  column: number
+}
+
+export interface NormalizedResource {
+  id: string
+  apiVersion: string
+  kind: string
+  name: string
+  namespace: string
+  labels: Record<string, string>
+  annotations: Record<string, string>
+  spec: Record<string, unknown>
+  raw: Record<string, unknown>
+  source: SourceLocation
+  provenance: 'declared'
+}
+
+export interface ContainerPortSummary {
+  containerPort: number
+  name?: string
+  protocol?: string
+}
+
+export interface ContainerSummary {
+  name: string
+  image: string
+  ports: ContainerPortSummary[]
+}
+
+export interface ResourceNode {
+  id: string
+  resourceId?: string
+  kind: string
+  name: string
+  namespace: string
+  category: ResourceCategory
+  provenance: Provenance
+  source?: SourceLocation
+  labels: Record<string, string>
+  replicas?: number
+  containers: ContainerSummary[]
+  raw?: Record<string, unknown>
+  synthetic: boolean
+}
+
+export interface ResourceRelationship {
+  id: string
+  source: string
+  target: string
+  type: RelationshipType
+  label: string
+  matchedLabels?: Record<string, string>
+  explanation: string
+}
+
+export interface Diagnostic {
+  id: string
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  file?: string
+  line?: number
+  column?: number
+  resourceId?: string
+}
+
+export interface ResourceGraph {
+  nodes: ResourceNode[]
+  edges: ResourceRelationship[]
+  diagnostics: Diagnostic[]
+}
+
+export interface AnalysisResult {
+  valid: boolean
+  resources: NormalizedResource[]
+  graph: ResourceGraph
+  diagnostics: Diagnostic[]
+}
+
+const MAX_MANIFEST_BYTES = 1024 * 1024
+const MAX_DOCUMENTS = 200
+// shortcut: cap expected Pod expansion per Deployment; replace with grouped rendering for larger topologies.
+const MAX_EXPECTED_PODS = 100
+
+const CLUSTER_SCOPED_KINDS = new Set([
+  'Namespace',
+  'Node',
+  'PersistentVolume',
+  'StorageClass',
+  'ClusterRole',
+  'ClusterRoleBinding',
+  'CustomResourceDefinition',
+  'PriorityClass',
+  'RuntimeClass',
+])
+
+const KIND_CATEGORIES: Record<string, ResourceCategory> = {
+  Pod: 'workload',
+  Deployment: 'workload',
+  ReplicaSet: 'workload',
+  ReplicationController: 'workload',
+  StatefulSet: 'workload',
+  DaemonSet: 'workload',
+  Job: 'workload',
+  CronJob: 'workload',
+  Service: 'network',
+  Endpoints: 'network',
+  EndpointSlice: 'network',
+  Ingress: 'network',
+  IngressClass: 'network',
+  NetworkPolicy: 'network',
+  Gateway: 'network',
+  HTTPRoute: 'network',
+  PersistentVolume: 'storage',
+  PersistentVolumeClaim: 'storage',
+  StorageClass: 'storage',
+  VolumeAttachment: 'storage',
+  CSIDriver: 'storage',
+  CSINode: 'storage',
+  ConfigMap: 'configuration',
+  Secret: 'configuration',
+  LimitRange: 'configuration',
+  ResourceQuota: 'configuration',
+  HorizontalPodAutoscaler: 'configuration',
+  PodDisruptionBudget: 'configuration',
+  ServiceAccount: 'security',
+  Role: 'security',
+  RoleBinding: 'security',
+  ClusterRole: 'security',
+  ClusterRoleBinding: 'security',
+  PodSecurityPolicy: 'security',
+  Namespace: 'infrastructure',
+  Node: 'infrastructure',
+  CustomResourceDefinition: 'infrastructure',
+  PriorityClass: 'infrastructure',
+  RuntimeClass: 'infrastructure',
+  APIService: 'infrastructure',
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function stringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {}
+
+  const result = Object.create(null) as Record<string, string>
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string') result[key] = entry
+  }
+  return result
+}
+
+function resourceId(apiVersion: string, kind: string, namespace: string, name: string): string {
+  return `${apiVersion}/${kind}/${namespace || '<cluster>'}/${name}`
+}
+
+function displayName(resource: Pick<NormalizedResource, 'namespace' | 'name'>): string {
+  return resource.namespace ? `${resource.namespace}/${resource.name}` : resource.name
+}
+
+function hasErrors(diagnostics: Diagnostic[]): boolean {
+  return diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+}
+
+function emptyGraph(diagnostics: Diagnostic[] = []): ResourceGraph {
+  return { nodes: [], edges: [], diagnostics }
+}
+
+function locationAt(
+  file: string,
+  document: number,
+  offset: number,
+  lineCounter: LineCounter,
+): SourceLocation {
+  const position = lineCounter.linePos(offset)
+  return { file, document, line: position.line, column: position.col }
+}
+
+function documentLocation(
+  file: string,
+  documentIndex: number,
+  document: { contents?: { range?: [number, number, number] | null } | null },
+  lineCounter: LineCounter,
+): SourceLocation {
+  return locationAt(file, documentIndex, document.contents?.range?.[0] ?? 0, lineCounter)
+}
+
+function categoryForKind(kind: string): ResourceCategory {
+  return KIND_CATEGORIES[kind] ?? 'unknown'
+}
+
+export function parseManifest(
+  source: string,
+  fileName = 'manifest.yaml',
+): { valid: boolean; resources: NormalizedResource[]; diagnostics: Diagnostic[] } {
+  const diagnostics: Diagnostic[] = []
+  const resources: NormalizedResource[] = []
+
+  if (new TextEncoder().encode(source).byteLength > MAX_MANIFEST_BYTES) {
+    diagnostics.push({
+      id: 'manifest-size-limit',
+      severity: 'error',
+      message: 'Manifest input exceeds the 1 MiB size limit.',
+      file: fileName,
+      line: 1,
+      column: 1,
+    })
+    return { valid: false, resources, diagnostics }
+  }
+
+  const lineCounter = new LineCounter()
+  let documents: ReturnType<typeof parseAllDocuments>
+  try {
+    documents = parseAllDocuments(source, {
+      version: '1.2',
+      lineCounter,
+      prettyErrors: false,
+    })
+  } catch (error) {
+    diagnostics.push({
+      id: 'manifest-parse-failure',
+      severity: 'error',
+      message: `Unable to parse manifest: ${error instanceof Error ? error.message : String(error)}`,
+      file: fileName,
+      line: 1,
+      column: 1,
+    })
+    return { valid: false, resources, diagnostics }
+  }
+
+  if (documents.length > MAX_DOCUMENTS) {
+    diagnostics.push({
+      id: 'manifest-document-limit',
+      severity: 'error',
+      message: `Manifest contains ${documents.length} documents; the limit is ${MAX_DOCUMENTS}.`,
+      file: fileName,
+      line: 1,
+      column: 1,
+    })
+    return { valid: false, resources, diagnostics }
+  }
+
+  const resourcesById = new Map<string, NormalizedResource>()
+
+  documents.forEach((document, documentIndex) => {
+    const location = documentLocation(fileName, documentIndex, document, lineCounter)
+
+    document.errors.forEach((error, errorIndex) => {
+      const position = error.linePos?.[0] ?? lineCounter.linePos(error.pos[0])
+      diagnostics.push({
+        id: `yaml-error-${documentIndex}-${errorIndex}`,
+        severity: 'error',
+        message: `YAML syntax error in document ${documentIndex + 1}: ${error.message}`,
+        file: fileName,
+        line: position.line,
+        column: position.col,
+      })
+    })
+
+    document.warnings.forEach((warning, warningIndex) => {
+      const position = warning.linePos?.[0] ?? lineCounter.linePos(warning.pos[0])
+      diagnostics.push({
+        id: `yaml-warning-${documentIndex}-${warningIndex}`,
+        severity: 'warning',
+        message: `YAML warning in document ${documentIndex + 1}: ${warning.message}`,
+        file: fileName,
+        line: position.line,
+        column: position.col,
+      })
+    })
+
+    if (document.errors.length > 0 || document.contents == null) return
+
+    let value: unknown
+    try {
+      value = document.toJS({ maxAliasCount: 100 })
+    } catch (error) {
+      diagnostics.push({
+        id: `yaml-value-error-${documentIndex}`,
+        severity: 'error',
+        message: `Unable to resolve YAML document ${documentIndex + 1}: ${error instanceof Error ? error.message : String(error)}`,
+        ...location,
+      })
+      return
+    }
+
+    if (value == null) return
+    if (!isRecord(value)) {
+      diagnostics.push({
+        id: `resource-mapping-${documentIndex}`,
+        severity: 'error',
+        message: `Document ${documentIndex + 1} must contain a Kubernetes resource mapping.`,
+        ...location,
+      })
+      return
+    }
+
+    const diagnosticCount = diagnostics.length
+    if (typeof value.apiVersion !== 'string' || value.apiVersion.trim() === '') {
+      diagnostics.push({
+        id: `resource-apiVersion-${documentIndex}`,
+        severity: 'error',
+        message: `Document ${documentIndex + 1} requires a non-empty string apiVersion.`,
+        ...location,
+      })
+    }
+    if (typeof value.kind !== 'string' || value.kind.trim() === '') {
+      diagnostics.push({
+        id: `resource-kind-${documentIndex}`,
+        severity: 'error',
+        message: `Document ${documentIndex + 1} requires a non-empty string kind.`,
+        ...location,
+      })
+    }
+    if (
+      !isRecord(value.metadata) ||
+      typeof value.metadata.name !== 'string' ||
+      value.metadata.name.trim() === ''
+    ) {
+      diagnostics.push({
+        id: `resource-name-${documentIndex}`,
+        severity: 'error',
+        message: `Document ${documentIndex + 1} requires metadata.name as a non-empty string.`,
+        ...location,
+      })
+    }
+    if (
+      isRecord(value.metadata) &&
+      value.metadata.namespace !== undefined &&
+      typeof value.metadata.namespace !== 'string'
+    ) {
+      diagnostics.push({
+        id: `resource-namespace-${documentIndex}`,
+        severity: 'error',
+        message: `Document ${documentIndex + 1} metadata.namespace must be a string when provided.`,
+        ...location,
+      })
+    }
+    if (diagnostics.length !== diagnosticCount) return
+
+    const apiVersion = value.apiVersion as string
+    const kind = value.kind as string
+    const metadata = value.metadata as Record<string, unknown>
+    const name = metadata.name as string
+    const namespace = CLUSTER_SCOPED_KINDS.has(kind)
+      ? ''
+      : typeof metadata.namespace === 'string' && metadata.namespace !== ''
+        ? metadata.namespace
+        : 'default'
+    const id = resourceId(apiVersion, kind, namespace, name)
+    const spec = isRecord(value.spec) ? value.spec : {}
+
+    const resource: NormalizedResource = {
+      id,
+      apiVersion,
+      kind,
+      name,
+      namespace,
+      labels: stringRecord(metadata.labels),
+      annotations: stringRecord(metadata.annotations),
+      spec,
+      raw: value,
+      source: location,
+      provenance: 'declared',
+    }
+
+    if (value.spec !== undefined && !isRecord(value.spec)) {
+      diagnostics.push({
+        id: `resource-spec-${documentIndex}`,
+        severity: 'error',
+        message: `${kind} "${displayName(resource)}" spec must be a mapping when provided.`,
+        ...location,
+        resourceId: id,
+      })
+    }
+
+    const existing = resourcesById.get(id)
+    if (existing) {
+      diagnostics.push({
+        id: `duplicate-resource-${documentIndex}`,
+        severity: 'error',
+        message: `Duplicate ${kind} "${displayName(resource)}"; first declared in ${existing.source.file} at line ${existing.source.line}.`,
+        ...location,
+        resourceId: id,
+      })
+      return
+    }
+
+    resourcesById.set(id, resource)
+    resources.push(resource)
+  })
+
+  return { valid: !hasErrors(diagnostics), resources, diagnostics }
+}
+
+function summarizeContainers(spec: Record<string, unknown>): ContainerSummary[] {
+  if (!Array.isArray(spec.containers)) return []
+
+  const containers: ContainerSummary[] = []
+  for (const container of spec.containers) {
+    if (!isRecord(container)) continue
+
+    const ports: ContainerPortSummary[] = []
+    if (Array.isArray(container.ports)) {
+      for (const port of container.ports) {
+        if (!isRecord(port) || typeof port.containerPort !== 'number' || !Number.isFinite(port.containerPort)) {
+          continue
+        }
+        ports.push({
+          containerPort: port.containerPort,
+          ...(typeof port.name === 'string' ? { name: port.name } : {}),
+          ...(typeof port.protocol === 'string' ? { protocol: port.protocol } : {}),
+        })
+      }
+    }
+
+    containers.push({
+      name: typeof container.name === 'string' ? container.name : '',
+      image: typeof container.image === 'string' ? container.image : '',
+      ports,
+    })
+  }
+  return containers
+}
+
+function deploymentTemplate(resource: NormalizedResource): {
+  labels: Record<string, string>
+  containers: ContainerSummary[]
+} {
+  const template = isRecord(resource.spec.template) ? resource.spec.template : {}
+  const metadata = isRecord(template.metadata) ? template.metadata : {}
+  const podSpec = isRecord(template.spec) ? template.spec : {}
+  return {
+    labels: stringRecord(metadata.labels),
+    containers: summarizeContainers(podSpec),
+  }
+}
+
+function deploymentReplicas(resource: NormalizedResource, diagnostics: Diagnostic[]): number | undefined {
+  if (!Object.hasOwn(resource.spec, 'replicas')) return 1
+
+  const replicas = resource.spec.replicas
+  if (typeof replicas !== 'number' || !Number.isFinite(replicas) || !Number.isInteger(replicas) || replicas < 0) {
+    diagnostics.push({
+      id: `deployment-replicas-${resource.id}`,
+      severity: 'error',
+      message: `Deployment "${displayName(resource)}" spec.replicas must be a nonnegative finite integer.`,
+      ...resource.source,
+      resourceId: resource.id,
+    })
+    return undefined
+  }
+  return replicas
+}
+
+function relationship(
+  source: string,
+  target: string,
+  type: RelationshipType,
+  label: string,
+  explanation: string,
+  matchedLabels?: Record<string, string>,
+): ResourceRelationship {
+  return {
+    id: `${source}=>${target}#${type}`,
+    source,
+    target,
+    type,
+    label,
+    explanation,
+    ...(matchedLabels ? { matchedLabels } : {}),
+  }
+}
+
+function formatLabels(labels: Record<string, string>): string {
+  const entries = Object.entries(labels)
+  if (entries.length === 0) return '{}'
+  return `{${entries
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join(', ')}}`
+}
+
+export function matchesLabels(
+  selector: Record<string, string>,
+  labels: Record<string, string>,
+): boolean {
+  return Object.entries(selector).every(
+    ([key, value]) => Object.hasOwn(labels, key) && labels[key] === value,
+  )
+}
+
+export function buildResourceGraph(
+  resources: NormalizedResource[],
+  initialDiagnostics: Diagnostic[] = [],
+): ResourceGraph {
+  const diagnostics = [...initialDiagnostics]
+  const nodes: ResourceNode[] = []
+  const edges: ResourceRelationship[] = []
+  const nodesById = new Map<string, ResourceNode>()
+  const deploymentReplicaCounts = new Map<string, number>()
+
+  for (const resource of resources) {
+    const node: ResourceNode = {
+      id: resource.id,
+      kind: resource.kind,
+      name: resource.name,
+      namespace: resource.namespace,
+      category: categoryForKind(resource.kind),
+      provenance: 'declared',
+      source: { ...resource.source },
+      labels: { ...resource.labels },
+      containers: resource.kind === 'Pod' ? summarizeContainers(resource.spec) : [],
+      raw: resource.kind === 'Secret' ? redactResource(resource.raw) : resource.raw,
+      synthetic: false,
+    }
+
+    if (resource.kind === 'Deployment') {
+      const replicas = deploymentReplicas(resource, diagnostics)
+      if (replicas !== undefined) {
+        node.replicas = replicas
+        deploymentReplicaCounts.set(resource.id, replicas)
+      }
+    }
+
+    nodes.push(node)
+    nodesById.set(node.id, node)
+  }
+
+  for (const deployment of resources) {
+    if (deployment.kind !== 'Deployment') continue
+    const replicas = deploymentReplicaCounts.get(deployment.id)
+    if (replicas === undefined) continue
+
+    const template = deploymentTemplate(deployment)
+    const replicaSetId = `${deployment.id}/expected-replicaset`
+    const replicaSet: ResourceNode = {
+      id: replicaSetId,
+      resourceId: deployment.id,
+      kind: 'ReplicaSet',
+      name: `${deployment.name} · expected ReplicaSet`,
+      namespace: deployment.namespace,
+      category: 'workload',
+      provenance: 'expected',
+      source: { ...deployment.source },
+      labels: { ...template.labels },
+      replicas,
+      containers: [],
+      synthetic: true,
+    }
+    nodes.push(replicaSet)
+    nodesById.set(replicaSetId, replicaSet)
+    edges.push(
+      relationship(
+        deployment.id,
+        replicaSetId,
+        'inferred',
+        'expects ReplicaSet',
+        `Expected controller behaviour: Deployment "${displayName(deployment)}" creates a ReplicaSet; this is not an observed object.`,
+      ),
+    )
+
+    const renderedPods = Math.min(replicas, MAX_EXPECTED_PODS)
+    for (let index = 0; index < renderedPods; index += 1) {
+      const podId = `${deployment.id}/expected-pod-${index + 1}`
+      const pod: ResourceNode = {
+        id: podId,
+        resourceId: deployment.id,
+        kind: 'Pod',
+        name: `${deployment.name} · expected Pod ${index + 1}`,
+        namespace: deployment.namespace,
+        category: 'workload',
+        provenance: 'expected',
+        source: { ...deployment.source },
+        labels: { ...template.labels },
+        containers: template.containers.map((container) => ({
+          ...container,
+          ports: container.ports.map((port) => ({ ...port })),
+        })),
+        synthetic: true,
+      }
+      nodes.push(pod)
+      nodesById.set(podId, pod)
+      edges.push(
+        relationship(
+          replicaSetId,
+          podId,
+          'inferred',
+          'expects Pod',
+          `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this Pod; it is not an observed object.`,
+        ),
+      )
+    }
+
+    if (replicas > MAX_EXPECTED_PODS) {
+      diagnostics.push({
+        id: `deployment-pod-truncation-${deployment.id}`,
+        severity: 'warning',
+        message: `Deployment "${displayName(deployment)}" declares ${replicas} replicas; rendering ${MAX_EXPECTED_PODS} expected Pods and omitting the additional expected Pods.`,
+        ...deployment.source,
+        resourceId: deployment.id,
+      })
+    }
+  }
+
+  const pods = nodes.filter((node) => node.kind === 'Pod')
+  for (const service of resources) {
+    if (service.kind !== 'Service') continue
+    const selector = stringRecord(service.spec.selector)
+    const matchingPods =
+      Object.keys(selector).length === 0
+        ? []
+        : pods.filter(
+            (pod) => pod.namespace === service.namespace && matchesLabels(selector, pod.labels),
+          )
+
+    for (const pod of matchingPods) {
+      const labels = formatLabels(selector)
+      edges.push(
+        relationship(
+          service.id,
+          pod.id,
+          'selector',
+          `selects ${labels}`,
+          `Service "${displayName(service)}" selects Pod "${displayName(pod)}" in the same namespace using matched labels ${labels}.`,
+          { ...selector },
+        ),
+      )
+    }
+
+    if (matchingPods.length === 0) {
+      diagnostics.push({
+        id: `service-no-matching-pods-${service.id}`,
+        severity: 'warning',
+        message: `Service "${displayName(service)}" selector ${formatLabels(selector)} matched no declared or expected Pods in its namespace.`,
+        ...service.source,
+        resourceId: service.id,
+      })
+    }
+  }
+
+  return { nodes, edges, diagnostics }
+}
+
+export function analyzeManifest(source: string, fileName?: string): AnalysisResult {
+  const parsed = parseManifest(source, fileName)
+  if (!parsed.valid) {
+    return {
+      valid: false,
+      resources: parsed.resources,
+      graph: emptyGraph(parsed.diagnostics),
+      diagnostics: parsed.diagnostics,
+    }
+  }
+
+  const graph = buildResourceGraph(parsed.resources, parsed.diagnostics)
+  const valid = !hasErrors(graph.diagnostics)
+  return {
+    valid,
+    resources: parsed.resources,
+    graph: valid ? graph : emptyGraph(graph.diagnostics),
+    diagnostics: graph.diagnostics,
+  }
+}
+
+function cloneValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return value
+
+  const existing = seen.get(value)
+  if (existing !== undefined) return existing
+
+  if (Array.isArray(value)) {
+    const clone: unknown[] = []
+    seen.set(value, clone)
+    for (const entry of value) clone.push(cloneValue(entry, seen))
+    return clone
+  }
+
+  if (isRecord(value)) {
+    const clone = Object.create(null) as Record<string, unknown>
+    seen.set(value, clone)
+    for (const [key, entry] of Object.entries(value)) {
+      clone[key] = cloneValue(entry, seen)
+    }
+    return clone
+  }
+
+  return value
+}
+
+export function redactResource(raw: Record<string, unknown>): Record<string, unknown> {
+  const redacted = cloneValue(raw, new WeakMap()) as Record<string, unknown>
+  if (raw.kind !== 'Secret') return redacted
+
+  for (const field of ['data', 'stringData']) {
+    if (!Object.hasOwn(redacted, field)) continue
+    const values = redacted[field]
+    if (!isRecord(values)) {
+      redacted[field] = '••••••'
+      continue
+    }
+    for (const key of Object.keys(values)) values[key] = '••••••'
+  }
+  return redacted
+}

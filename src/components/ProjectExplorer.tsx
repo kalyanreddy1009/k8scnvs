@@ -1,0 +1,115 @@
+import { useMemo, useState } from 'react'
+import { FileCode2, PanelLeftClose, Search } from 'lucide-react'
+import type { ResourceNode } from '../core'
+import { useWorkspaceStore } from '../store/workspace'
+import { selectDisplayedGraph } from '../store/workspace'
+
+interface ProjectExplorerProps {
+  onCollapse: () => void
+}
+
+export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
+  const [query, setQuery] = useState('')
+  const fileName = useWorkspaceStore((state) => state.fileName)
+  const dirty = useWorkspaceStore((state) => state.dirty)
+  const graph = useWorkspaceStore(selectDisplayedGraph)
+  const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
+  const selectNode = useWorkspaceStore((state) => state.selectNode)
+
+  const groups = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase()
+    const matching = graph.nodes.filter((node) =>
+      `${node.kind} ${node.name} ${node.namespace}`
+        .toLocaleLowerCase()
+        .includes(normalizedQuery),
+    )
+    const grouped = new Map<string, ResourceNode[]>()
+    for (const node of matching) {
+      const key = `${node.kind} · ${node.namespace || 'cluster scope'}`
+      const resources = grouped.get(key) ?? []
+      resources.push(node)
+      grouped.set(key, resources)
+    }
+    return [...grouped.entries()]
+  }, [graph.nodes, query])
+
+  return (
+    <aside className="project-explorer" aria-label="Project and resource explorer">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">Project</span>
+          <h2>Resources</h2>
+        </div>
+        <button
+          className="icon-button compact"
+          type="button"
+          onClick={onCollapse}
+          aria-label="Collapse project explorer"
+          title="Collapse project explorer"
+        >
+          <PanelLeftClose size={16} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="project-file-row">
+        <FileCode2 size={16} aria-hidden="true" />
+        <span title={fileName}>{fileName}</span>
+        {dirty && <span className="unsaved-dot" aria-label="Unsaved changes" />}
+      </div>
+
+      <label className="search-field">
+        <Search size={15} aria-hidden="true" />
+        <span className="visually-hidden">Search resources</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search resources"
+          autoComplete="off"
+        />
+      </label>
+
+      <div className="resource-groups">
+        {groups.length === 0 ? (
+          <p className="explorer-empty">
+            {graph.nodes.length === 0
+              ? 'No resources in the last valid graph.'
+              : 'No resources match this search.'}
+          </p>
+        ) : (
+          groups.map(([group, resources]) => (
+            <section className="resource-group" key={group}>
+              <h3>{group}</h3>
+              <div className="resource-list">
+                {resources.map((node) => (
+                  <button
+                    className={`resource-row${selectedNodeId === node.id ? ' selected' : ''}`}
+                    type="button"
+                    key={node.id}
+                    onClick={() => selectNode(node.id)}
+                    aria-pressed={selectedNodeId === node.id}
+                    title={`${node.name} · ${node.provenance}`}
+                  >
+                    <span
+                      className={`category-marker ${node.category}`}
+                      aria-hidden="true"
+                    />
+                    <span className="resource-row-copy">
+                      <span className="resource-row-name">{node.name}</span>
+                      <span className="resource-row-meta">
+                        {node.provenance}
+                        {node.replicas !== undefined
+                          ? ` · ${node.replicas} replicas`
+                          : ''}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+    </aside>
+  )
+}

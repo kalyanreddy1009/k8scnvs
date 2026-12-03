@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useState } from 'react'
+import Editor, { loader } from '@monaco-editor/react'
+import type { Monaco } from '@monaco-editor/react'
+import * as monaco from 'monaco-editor'
+// shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
+import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'
+import { Code2 } from 'lucide-react'
+import { useWorkspaceStore } from '../store/workspace'
+
+globalThis.MonacoEnvironment = {
+  getWorker: () => new EditorWorker(),
+}
+loader.config({ monaco })
+
+const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
+  ariaLabel: 'Kubernetes YAML manifest editor',
+  automaticLayout: true,
+  folding: true,
+  foldingHighlight: true,
+  fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace',
+  fontSize: 12,
+  lineHeight: 20,
+  lineNumbers: 'on',
+  minimap: { enabled: false },
+  padding: { top: 12, bottom: 12 },
+  renderLineHighlight: 'line',
+  scrollBeyondLastLine: false,
+  smoothScrolling: false,
+  tabSize: 2,
+  insertSpaces: true,
+  wordWrap: 'off',
+  fixedOverflowWidgets: true,
+  scrollbar: {
+    verticalScrollbarSize: 10,
+    horizontalScrollbarSize: 10,
+  },
+}
+
+function defineThemes(instance: Monaco) {
+  instance.editor.defineTheme('kubecanvas-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'key', foreground: 'A9BCF5' },
+      { token: 'string', foreground: 'C3D4B0' },
+      { token: 'number', foreground: 'D7B85C' },
+      { token: 'comment', foreground: '687180' },
+      { token: 'keyword', foreground: 'B697E6' },
+    ],
+    colors: {
+      'editor.background': '#0D0F12',
+      'editor.foreground': '#D9DDE3',
+      'editor.lineHighlightBackground': '#14171C',
+      'editorLineNumber.foreground': '#525A66',
+      'editorLineNumber.activeForeground': '#9AA2AF',
+      'editorCursor.foreground': '#A9BCF5',
+      'editor.selectionBackground': '#34405E',
+      'editor.inactiveSelectionBackground': '#252D40',
+      'editorIndentGuide.background1': '#20242B',
+      'editorIndentGuide.activeBackground1': '#3B4350',
+      'editorWidget.background': '#14171C',
+      'editorWidget.border': '#30353E',
+    },
+  })
+  instance.editor.defineTheme('kubecanvas-light', {
+    base: 'vs',
+    inherit: true,
+    rules: [
+      { token: 'key', foreground: '425EAA' },
+      { token: 'string', foreground: '4E6B35' },
+      { token: 'number', foreground: '866313' },
+      { token: 'comment', foreground: '7B818B' },
+      { token: 'keyword', foreground: '76509D' },
+    ],
+    colors: {
+      'editor.background': '#FAFAF8',
+      'editor.foreground': '#24272C',
+      'editor.lineHighlightBackground': '#F0F0ED',
+      'editorLineNumber.foreground': '#9A9EA5',
+      'editorLineNumber.activeForeground': '#555D68',
+      'editorCursor.foreground': '#425EAA',
+      'editor.selectionBackground': '#D7DFF2',
+      'editor.inactiveSelectionBackground': '#E7EBF3',
+      'editorIndentGuide.background1': '#E2E2DE',
+      'editorIndentGuide.activeBackground1': '#C4C8CE',
+      'editorWidget.background': '#FAFAF8',
+      'editorWidget.border': '#D5D6D2',
+    },
+  })
+}
+
+export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
+  const [editorInstance, setEditorInstance] =
+    useState<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const source = useWorkspaceStore((state) => state.source)
+  const fileName = useWorkspaceStore((state) => state.fileName)
+  const dirty = useWorkspaceStore((state) => state.dirty)
+  const diagnostics = useWorkspaceStore(
+    (state) => state.currentAnalysis.diagnostics,
+  )
+  const revealRequest = useWorkspaceStore((state) => state.revealRequest)
+  const setSource = useWorkspaceStore((state) => state.setSource)
+
+  const beforeMount = useCallback((instance: Monaco) => {
+    defineThemes(instance)
+  }, [])
+
+  const onMount = useCallback(
+    (instance: monaco.editor.IStandaloneCodeEditor) => {
+      setEditorInstance(instance)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    const model = editorInstance?.getModel()
+    if (!model) return
+    const lineCount = model.getLineCount()
+    const markers: monaco.editor.IMarkerData[] = diagnostics.map(
+      (diagnostic) => {
+        const startLineNumber = Math.min(
+          lineCount,
+          Math.max(1, diagnostic.line ?? 1),
+        )
+        const startColumn = Math.max(1, diagnostic.column ?? 1)
+        const maxColumn = model.getLineMaxColumn(startLineNumber)
+        return {
+          severity:
+            diagnostic.severity === 'error'
+              ? monaco.MarkerSeverity.Error
+              : diagnostic.severity === 'warning'
+                ? monaco.MarkerSeverity.Warning
+                : monaco.MarkerSeverity.Info,
+          message: diagnostic.message,
+          startLineNumber,
+          startColumn: Math.min(startColumn, maxColumn),
+          endLineNumber: startLineNumber,
+          endColumn: Math.min(Math.max(startColumn + 1, 2), maxColumn),
+          source: 'KubeCanvas structural analysis',
+        }
+      },
+    )
+    monaco.editor.setModelMarkers(model, 'kubecanvas', markers)
+    return () => {
+      if (!model.isDisposed()) {
+        monaco.editor.setModelMarkers(model, 'kubecanvas', [])
+      }
+    }
+  }, [diagnostics, editorInstance, fileName])
+
+  useEffect(() => {
+    if (!editorInstance || revealRequest.sequence === 0) return
+    const model = editorInstance.getModel()
+    if (!model) return
+    const lineNumber = Math.min(
+      model.getLineCount(),
+      Math.max(1, revealRequest.line),
+    )
+    const column = Math.min(
+      model.getLineMaxColumn(lineNumber),
+      Math.max(1, revealRequest.column),
+    )
+    editorInstance.revealLineInCenter(lineNumber)
+    editorInstance.setPosition({ lineNumber, column })
+  }, [editorInstance, revealRequest])
+
+  return (
+    <section className="source-editor" aria-label="YAML source editor">
+      <div className="editor-tabbar">
+        <div className="editor-tab active" aria-current="page">
+          <Code2 size={14} aria-hidden="true" />
+          <span>{fileName}</span>
+          {dirty && <span className="unsaved-dot" aria-label="Unsaved changes" />}
+        </div>
+        <span className="editor-mode">YAML · structural diagnostics</span>
+      </div>
+      <div className="monaco-host">
+        <Editor
+          path={fileName}
+          language="yaml"
+          value={source}
+          theme={theme === 'dark' ? 'kubecanvas-dark' : 'kubecanvas-light'}
+          options={editorOptions}
+          beforeMount={beforeMount}
+          onMount={onMount}
+          onChange={(value) => setSource(value ?? '')}
+          loading={<div className="editor-loading">Loading local editor…</div>}
+        />
+      </div>
+    </section>
+  )
+}
