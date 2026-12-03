@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeManifest, parseManifest, redactResource } from './index'
+import { analyzeManifest, redactResource } from './index'
 
 const SECRET = 'm1-sensitive-sentinel'
 const REDACTED = '••••••'

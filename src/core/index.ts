@@ -1,4 +1,4 @@
-import { LineCounter, parseAllDocuments } from 'yaml'
+import { isNode, isSeq, LineCounter, parseAllDocuments, parseDocument } from 'yaml'
 
 export type ResourceCategory =
   | 'workload'
@@ -17,6 +17,8 @@ export interface SourceLocation {
   document: number
   line: number
   column: number
+  item?: number
+  path?: string
 }
 
 export interface NormalizedResource {
@@ -207,6 +209,48 @@ function categoryForKind(kind: string): ResourceCategory {
   return KIND_CATEGORIES[kind] ?? 'unknown'
 }
 
+interface ResourceCandidate {
+  value: unknown
+  location: SourceLocation
+}
+
+function resourceCandidates(
+  value: Record<string, unknown>,
+  document: ReturnType<typeof parseDocument>,
+  documentIndex: number,
+  fileName: string,
+  lineCounter: LineCounter,
+  diagnostics: Diagnostic[],
+): ResourceCandidate[] {
+  const location = documentLocation(fileName, documentIndex, document, lineCounter)
+  if (typeof value.kind !== 'string' || !(value.kind === 'List' || value.kind.endsWith('List'))) {
+    return [{ value, location }]
+  }
+  if (!Array.isArray(value.items)) {
+    diagnostics.push({
+      id: `list-items-${documentIndex}`,
+      severity: 'error',
+      message: `${value.kind} in document ${documentIndex + 1} requires an items array.`,
+      ...location,
+    })
+    return []
+  }
+
+  const itemsNode = document.get('items', true)
+  return value.items.map((item, itemIndex) => {
+    const itemNode = isSeq(itemsNode) ? itemsNode.items[itemIndex] : undefined
+    const offset = isNode(itemNode) ? itemNode.range?.[0] : undefined
+    return {
+      value: item,
+      location: {
+        ...locationAt(fileName, documentIndex, offset ?? document.contents?.range?.[0] ?? 0, lineCounter),
+        item: itemIndex,
+        path: `items[${itemIndex}]`,
+      },
+    }
+  })
+}
+
 export function parseManifest(
   source: string,
   fileName = 'manifest.yaml',
@@ -238,7 +282,7 @@ export function parseManifest(
     diagnostics.push({
       id: 'manifest-parse-failure',
       severity: 'error',
-      message: `Unable to parse manifest: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Unable to parse manifest: ${safeParserMessage(error instanceof Error ? error.message : String(error), source)}`,
       file: fileName,
       line: 1,
       column: 1,
@@ -268,7 +312,7 @@ export function parseManifest(
       diagnostics.push({
         id: `yaml-error-${documentIndex}-${errorIndex}`,
         severity: 'error',
-        message: `YAML syntax error in document ${documentIndex + 1}: ${error.message}`,
+        message: `YAML syntax error in document ${documentIndex + 1}: ${safeParserMessage(error.message, source)}`,
         file: fileName,
         line: position.line,
         column: position.col,
@@ -280,7 +324,7 @@ export function parseManifest(
       diagnostics.push({
         id: `yaml-warning-${documentIndex}-${warningIndex}`,
         severity: 'warning',
-        message: `YAML warning in document ${documentIndex + 1}: ${warning.message}`,
+        message: `YAML warning in document ${documentIndex + 1}: ${safeParserMessage(warning.message, source)}`,
         file: fileName,
         line: position.line,
         column: position.col,
@@ -296,7 +340,7 @@ export function parseManifest(
       diagnostics.push({
         id: `yaml-value-error-${documentIndex}`,
         severity: 'error',
-        message: `Unable to resolve YAML document ${documentIndex + 1}: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Unable to resolve YAML document ${documentIndex + 1}: ${safeParserMessage(error instanceof Error ? error.message : String(error), source)}`,
         ...location,
       })
       return
@@ -313,8 +357,22 @@ export function parseManifest(
       return
     }
 
-    const diagnosticCount = diagnostics.length
-    if (typeof value.apiVersion !== 'string' || value.apiVersion.trim() === '') {
+    const candidates = resourceCandidates(value, document, documentIndex, fileName, lineCounter, diagnostics)
+    for (const candidate of candidates) {
+      const value = candidate.value
+      const location = candidate.location
+      if (!isRecord(value)) {
+        diagnostics.push({
+          id: `resource-item-mapping-${documentIndex}-${location.item ?? 0}`,
+          severity: 'error',
+          message: `Document ${documentIndex + 1}${location.item !== undefined ? ` item ${location.item + 1}` : ''} must contain a Kubernetes resource mapping.`,
+          ...location,
+        })
+        continue
+      }
+
+      const diagnosticCount = diagnostics.length
+      if (typeof value.apiVersion !== 'string' || value.apiVersion.trim() === '') {
       diagnostics.push({
         id: `resource-apiVersion-${documentIndex}`,
         severity: 'error',
@@ -354,7 +412,7 @@ export function parseManifest(
         ...location,
       })
     }
-    if (diagnostics.length !== diagnosticCount) return
+      if (diagnostics.length !== diagnosticCount) continue
 
     const apiVersion = value.apiVersion as string
     const kind = value.kind as string
@@ -375,7 +433,7 @@ export function parseManifest(
       name,
       namespace,
       labels: stringRecord(metadata.labels),
-      annotations: stringRecord(metadata.annotations),
+      annotations: redactedAnnotations(metadata.annotations),
       spec,
       raw: value,
       source: location,
@@ -401,11 +459,12 @@ export function parseManifest(
         ...location,
         resourceId: id,
       })
-      return
+      continue
     }
 
     resourcesById.set(id, resource)
     resources.push(resource)
+    }
   })
 
   return { valid: !hasErrors(diagnostics), resources, diagnostics }
@@ -529,7 +588,7 @@ export function buildResourceGraph(
       source: { ...resource.source },
       labels: { ...resource.labels },
       containers: resource.kind === 'Pod' ? summarizeContainers(resource.spec) : [],
-      raw: resource.kind === 'Secret' ? redactResource(resource.raw) : resource.raw,
+      raw: redactResource(resource.raw),
       synthetic: false,
     }
 
@@ -681,6 +740,9 @@ export function analyzeManifest(source: string, fileName?: string): AnalysisResu
   }
 }
 
+const REDACTED_VALUE = '••••••'
+const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
+
 function cloneValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return value
 
@@ -706,18 +768,74 @@ function cloneValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
   return value
 }
 
-export function redactResource(raw: Record<string, unknown>): Record<string, unknown> {
-  const redacted = cloneValue(raw, new WeakMap()) as Record<string, unknown>
-  if (raw.kind !== 'Secret') return redacted
+function isManifest(value: unknown): boolean {
+  return isRecord(value) && typeof value.apiVersion === 'string' && typeof value.kind === 'string'
+}
 
+function isEmbeddedManifest(value: unknown): boolean {
+  if (typeof value !== 'string' || value.trim() === '') return false
+  try {
+    const document = parseDocument(value, { prettyErrors: false })
+    if (document.errors.length > 0) return false
+    const parsed = document.toJS({ maxAliasCount: 20 }) as unknown
+    return isManifest(parsed) || (isRecord(parsed) && Array.isArray(parsed.items) && parsed.items.some(isManifest))
+  } catch {
+    return false
+  }
+}
+
+function redactSecretFields(resource: Record<string, unknown>): void {
+  if (resource.kind !== 'Secret') return
   for (const field of ['data', 'stringData']) {
-    if (!Object.hasOwn(redacted, field)) continue
-    const values = redacted[field]
+    if (!Object.hasOwn(resource, field)) continue
+    const values = resource[field]
     if (!isRecord(values)) {
-      redacted[field] = '••••••'
+      resource[field] = REDACTED_VALUE
       continue
     }
-    for (const key of Object.keys(values)) values[key] = '••••••'
+    for (const key of Object.keys(values)) values[key] = REDACTED_VALUE
   }
+}
+
+function redactTree(value: unknown, seen: WeakSet<object>): void {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return
+  seen.add(value)
+
+  if (Array.isArray(value)) {
+    for (const entry of value) redactTree(entry, seen)
+    return
+  }
+  if (!isRecord(value)) return
+
+  redactSecretFields(value)
+  if (isRecord(value.metadata) && isRecord(value.metadata.annotations)) {
+    for (const [key, annotation] of Object.entries(value.metadata.annotations)) {
+      if (key === LAST_APPLIED_ANNOTATION || isEmbeddedManifest(annotation)) {
+        value.metadata.annotations[key] = REDACTED_VALUE
+      }
+    }
+  }
+  for (const entry of Object.values(value)) redactTree(entry, seen)
+}
+
+export function redactResource(raw: Record<string, unknown>): Record<string, unknown> {
+  const redacted = cloneValue(raw, new WeakMap()) as Record<string, unknown>
+  redactTree(redacted, new WeakSet())
   return redacted
+}
+
+function redactedAnnotations(value: unknown): Record<string, string> {
+  const annotations = stringRecord(value)
+  for (const [key, annotation] of Object.entries(annotations)) {
+    if (key === LAST_APPLIED_ANNOTATION || isEmbeddedManifest(annotation)) {
+      annotations[key] = REDACTED_VALUE
+    }
+  }
+  return annotations
+}
+
+function safeParserMessage(message: string, source: string): string {
+  return /kind:\s*Secret\b|last-applied-configuration/.test(source)
+    ? 'Details redacted because this input may contain sensitive values.'
+    : message
 }
