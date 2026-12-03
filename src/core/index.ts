@@ -79,6 +79,8 @@ export interface ResourceNode {
   synthetic: boolean
   nameIsPlaceholder?: boolean
   stale?: boolean
+  memberCount?: number
+  members?: ResourceNode[]
 }
 
 export interface ResourceRelationship {
@@ -130,6 +132,8 @@ const MAX_MANIFEST_BYTES = 1024 * 1024
 const MAX_DOCUMENTS = 200
 // shortcut: cap expected Pod expansion per Deployment; replace with grouped rendering for larger topologies.
 const MAX_EXPECTED_PODS = 100
+const POD_GROUP_THRESHOLD = 10
+const MAX_TOTAL_EXPECTED_NODES = 500
 
 export type ResourceScope = 'namespaced' | 'cluster' | 'unknown'
 
@@ -1053,6 +1057,8 @@ export function buildResourceGraph(
     nodesById.set(node.id, node)
   }
 
+  let expectedNodeCount = 0
+  let globalCapWarningEmitted = false
   for (const deployment of resources) {
     if (!isSelectorWorkload(deployment) || deployment.kind !== 'Deployment') continue
     const replicas = deploymentReplicaCounts.get(deployment.id)
@@ -1087,51 +1093,109 @@ export function buildResourceGraph(
       ),
     )
 
-    const renderedPods = Math.min(replicas, MAX_EXPECTED_PODS)
-    for (let index = 0; index < renderedPods; index += 1) {
-      const podId = `${deployment.id}/expected-pod-${index + 1}`
-      const pod: ResourceNode = {
-        id: podId,
+    const remainingBudget = Math.max(0, MAX_TOTAL_EXPECTED_NODES - expectedNodeCount - 1)
+    const renderedPods = Math.min(replicas, MAX_EXPECTED_PODS, remainingBudget)
+    if (renderedPods <= 0 && remainingBudget <= 0) {
+      nodes.pop()
+      nodesById.delete(replicaSetId)
+      edges.pop()
+      if (!globalCapWarningEmitted) {
+        diagnostics.push({
+          id: 'global-expected-node-cap',
+          severity: 'warning',
+          message: `The global expected-node cap of ${MAX_TOTAL_EXPECTED_NODES} was reached; additional expected resources are omitted.`,
+        })
+        globalCapWarningEmitted = true
+      }
+      continue
+    }
+    expectedNodeCount += renderedPods + 1
+
+    const expectedPods: ResourceNode[] = Array.from({ length: renderedPods }, (_, index) => ({
+      id: `${deployment.id}/expected-pod-${index + 1}`,
+      resourceId: deployment.id,
+      kind: 'Pod',
+      name: `${deployment.name} · expected Pod ${index + 1}`,
+      namespace: deployment.namespace,
+      scope: deployment.scope,
+      category: 'workload',
+      provenance: 'expected',
+      source: { ...deployment.source },
+      labels: { ...template.labels },
+      containers: template.containers.map((container) => ({
+        ...container,
+        ports: container.ports.map((port) => ({ ...port })),
+      })),
+      synthetic: true,
+    }))
+
+    if (renderedPods > POD_GROUP_THRESHOLD) {
+      const groupId = `${deployment.id}/expected-pod-group`
+      const group: ResourceNode = {
+        id: groupId,
         resourceId: deployment.id,
-        kind: 'Pod',
-        name: `${deployment.name} · expected Pod ${index + 1}`,
+        kind: 'PodGroup',
+        name: `${deployment.name} · ${renderedPods} expected Pods`,
         namespace: deployment.namespace,
         scope: deployment.scope,
         category: 'workload',
         provenance: 'expected',
         source: { ...deployment.source },
         labels: { ...template.labels },
-        containers: template.containers.map((container) => ({
-          ...container,
-          ports: container.ports.map((port) => ({ ...port })),
-        })),
+        replicas: renderedPods,
+        memberCount: renderedPods,
+        members: expectedPods,
+        containers: [],
         synthetic: true,
       }
-      nodes.push(pod)
-      nodesById.set(podId, pod)
+      nodes.push(group)
+      nodesById.set(groupId, group)
       edges.push(
         relationship(
           replicaSetId,
-          podId,
+          groupId,
           'inferred',
-          'expects Pod',
-          `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this Pod; it is not an observed object.`,
+          `expects ${renderedPods} Pods`,
+          `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this expandable group of ${renderedPods} expected Pods; they are not observed objects.`,
         ),
       )
+    } else {
+      for (const pod of expectedPods) {
+        nodes.push(pod)
+        nodesById.set(pod.id, pod)
+        edges.push(
+          relationship(
+            replicaSetId,
+            pod.id,
+            'inferred',
+            'expects Pod',
+            `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this Pod; it is not an observed object.`,
+          ),
+        )
+      }
     }
 
-    if (replicas > MAX_EXPECTED_PODS) {
+    if (replicas > renderedPods) {
+      const globallyCapped = renderedPods === remainingBudget && remainingBudget < Math.min(replicas, MAX_EXPECTED_PODS)
       diagnostics.push({
-        id: `deployment-pod-truncation-${deployment.id}`,
+        id: globallyCapped ? `global-expected-node-cap-${deployment.id}` : `deployment-pod-truncation-${deployment.id}`,
         severity: 'warning',
-        message: `Deployment "${displayName(deployment)}" declares ${replicas} replicas; rendering ${MAX_EXPECTED_PODS} expected Pods and omitting the additional expected Pods.`,
+        message: globallyCapped
+          ? `The global expected-node cap of ${MAX_TOTAL_EXPECTED_NODES} was reached; additional expected resources are omitted.`
+          : `Deployment "${displayName(deployment)}" declares ${replicas} replicas; rendering ${renderedPods} expected Pods and omitting the additional expected Pods.`,
         ...deployment.source,
         resourceId: deployment.id,
       })
     }
   }
 
-  const pods = nodes.filter((node) => node.kind === 'Pod')
+  const pods = nodes.flatMap((node) => node.kind === 'Pod' ? [node] : node.kind === 'PodGroup' ? node.members ?? [] : [])
+  const podTargets = new Map<string, string>()
+  for (const node of nodes) {
+    if (node.kind === 'PodGroup') {
+      for (const member of node.members ?? []) podTargets.set(member.id, node.id)
+    }
+  }
   for (const service of resources) {
     if (!isCoreService(service)) continue
 
@@ -1169,15 +1233,24 @@ export function buildResourceGraph(
 
     validateServiceTargetResolution(service, matchingPods, diagnostics)
 
+    const selectorTargets = new Map<string, ResourceNode>()
     for (const pod of matchingPods) {
+      const targetId = podTargets.get(pod.id) ?? pod.id
+      if (!selectorTargets.has(targetId)) selectorTargets.set(targetId, pod)
+    }
+
+    for (const [targetId, pod] of selectorTargets) {
       const labels = formatLabels(selector)
+      const isGroup = podTargets.get(pod.id) === targetId
       edges.push(
         relationship(
           service.id,
-          pod.id,
+          targetId,
           'selector',
           `selects ${labels}`,
-          `Service "${displayName(service)}" selects Pod "${displayName(pod)}" in the same namespace using matched labels ${labels}.`,
+          isGroup
+            ? `Service "${displayName(service)}" selects an expandable group of expected Pods using matched labels ${labels} in the same namespace.`
+            : `Service "${displayName(service)}" selects Pod "${displayName(pod)}" in the same namespace using matched labels ${labels}.`,
           { ...selector },
         ),
       )

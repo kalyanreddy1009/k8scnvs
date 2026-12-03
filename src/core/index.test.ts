@@ -281,7 +281,9 @@ describe('resource graph', () => {
     const result = analyzeManifest(deploymentDocument(105))
 
     expect(result.valid).toBe(true)
-    expect(expectedPods(result)).toHaveLength(100)
+    const group = result.graph.nodes.find((node) => node.kind === 'PodGroup')
+    expect(group?.members).toHaveLength(100)
+    expect(result.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(0)
     expect(result.graph.nodes.find((node) => node.kind === 'Deployment')?.replicas).toBe(105)
     expect(result.graph.nodes.find((node) => node.kind === 'ReplicaSet')?.replicas).toBe(105)
     expect(result.diagnostics.some((diagnostic) =>
