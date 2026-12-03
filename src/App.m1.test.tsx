@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from './App'
 import { useWorkspaceStore } from './store/workspace'
 
@@ -36,15 +36,16 @@ afterEach(() => {
 })
 
 describe('M1.14 keyboard inspection', () => {
-  it('closes the inspector with Escape and restores focus to the invoking node', () => {
+  it('closes the inspector with Escape and restores focus to the invoking node', async () => {
     render(<App />)
     const resource = screen.getByRole('button', { name: 'Focusable resource' })
+    resource.focus()
     fireEvent.click(resource)
     expect(screen.getByText('Inspector open')).toBeInTheDocument()
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText('Inspector open')).not.toBeInTheDocument()
-    expect(resource).toHaveFocus()
+    await waitFor(() => expect(resource).toHaveFocus())
   })
 })
 

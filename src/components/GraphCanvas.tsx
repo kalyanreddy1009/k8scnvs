@@ -81,6 +81,7 @@ interface ResourceNodeData extends Record<string, unknown> {
   resource: CoreResourceNode
   expanded?: boolean
   onToggleGroup?: () => void
+  onSelect?: () => void
 }
 
 interface ResourceEdgeData extends Record<string, unknown> {
@@ -142,6 +143,14 @@ function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
     <div
       className={`resource-node ${resource.category} ${resource.provenance}${selected ? ' selected' : ''}`}
       aria-label={`${resource.kind} ${resource.name}, ${resource.provenance}`}
+      role={resource.kind === 'PodGroup' ? 'group' : 'button'}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          data.onSelect?.()
+        }
+      }}
     >
       <Handle
         className="resource-handle"
@@ -198,6 +207,7 @@ function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
             event.stopPropagation()
             data.onToggleGroup?.()
           }}
+          onKeyDown={(event) => event.stopPropagation()}
         >
           {data.expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
           {data.expanded ? 'Collapse' : 'Expand'} {resource.memberCount ?? 0} Pods
@@ -332,6 +342,16 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         data: { relationship, labelOffset: labelOffsets.get(relationship.id) ?? 0 },
         selected: relationship.id === selectedEdgeId,
         interactionWidth: 24,
+        ariaRole: 'button',
+        domAttributes: {
+          tabIndex: 0,
+          onKeyDown: (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              selectEdge(relationship.id)
+            }
+          },
+        },
         markerEnd: {
           type: MarkerType.ArrowClosed,
           width: 14,
@@ -366,6 +386,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         data: {
           resource,
           expanded,
+          onSelect: () => selectNode(resource.id),
           onToggleGroup: resource.kind === 'PodGroup'
             ? () => setExpandedGroups((current) => {
                 const next = new Set(current)

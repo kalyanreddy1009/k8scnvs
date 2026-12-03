@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -151,6 +152,20 @@ function NodeInspector({
   const explanation = explanationFor(node.kind)
   const source = node.source ?? declaredResource?.source
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const currentIndex = tabs.findIndex((tab) => tab.id === activeTab)
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = tabs.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    const nextTab = tabs[nextIndex]!
+    setActiveTab(nextTab.id)
+    document.getElementById(`tab-${nextTab.id}`)?.focus()
+  }
+
   return (
     <>
       <div className="inspector-heading">
@@ -164,7 +179,7 @@ function NodeInspector({
         <h2>{node.name}</h2>
         <p>{node.scope === 'unknown' ? 'Scope unknown' : node.namespace || 'Cluster scoped'}</p>
       </div>
-      <div className="inspector-tabs" role="tablist" aria-label="Resource details">
+      <div className="inspector-tabs" role="tablist" aria-label="Resource details" aria-orientation="horizontal">
         {tabs.map((tab) => (
           <button
             id={`tab-${tab.id}`}
@@ -173,8 +188,10 @@ function NodeInspector({
             role="tab"
             aria-selected={activeTab === tab.id}
             aria-controls={`panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             className={activeTab === tab.id ? 'active' : ''}
             onClick={() => setActiveTab(tab.id)}
+            onKeyDown={handleTabKeyDown}
           >
             {tab.label}
           </button>

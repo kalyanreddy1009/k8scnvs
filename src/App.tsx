@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, PanelLeftOpen } from 'lucide-react'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -38,6 +38,9 @@ export default function App() {
   const noValidConfiguration = useWorkspaceStore(
     (state) => state.currentAnalysis !== null && !state.currentAnalysis.valid && selectDisplayedGraph(state).nodes.length === 0,
   )
+  const clearSelection = useWorkspaceStore((state) => state.clearSelection)
+  const inspectorWasOpen = useRef(false)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const hasInspector = useWorkspaceStore(
     (state) => state.selectedNodeId !== null || state.selectedEdgeId !== null,
   )
@@ -56,6 +59,29 @@ export default function App() {
     const timeout = window.setTimeout(analyzeNow, 350)
     return () => window.clearTimeout(timeout)
   }, [source, fileName, analyzeNow])
+
+  useEffect(() => {
+    if (hasInspector) {
+      if (!inspectorWasOpen.current) {
+        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      }
+      inspectorWasOpen.current = true
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        clearSelection()
+      }
+      document.addEventListener('keydown', handleEscape)
+      return () => document.removeEventListener('keydown', handleEscape)
+    }
+
+    inspectorWasOpen.current = false
+    const target = returnFocusRef.current
+    returnFocusRef.current = null
+    if (!target) return
+    const frame = window.requestAnimationFrame(() => target.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [hasInspector, clearSelection])
 
   return (
     <div className="app-shell">
