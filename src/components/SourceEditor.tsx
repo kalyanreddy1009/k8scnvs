@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import Editor, { loader } from '@monaco-editor/react'
 import type { Monaco } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 // shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
 import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'
-import { Code2 } from 'lucide-react'
+import { Code2, Plus } from 'lucide-react'
 import type { Diagnostic } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
 
@@ -97,12 +98,35 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
     useState<monaco.editor.IStandaloneCodeEditor | null>(null)
   const source = useWorkspaceStore((state) => state.source)
   const fileName = useWorkspaceStore((state) => state.fileName)
-  const dirty = useWorkspaceStore((state) => state.dirty)
+  const files = useWorkspaceStore((state) => state.files)
+  const activeFileId = useWorkspaceStore((state) => state.activeFileId)
+  const activateFile = useWorkspaceStore((state) => state.activateFile)
+  const addFile = useWorkspaceStore((state) => state.addFile)
   const diagnostics = useWorkspaceStore(
     (state) => state.currentAnalysis?.diagnostics ?? EMPTY_DIAGNOSTICS,
   )
   const revealRequest = useWorkspaceStore((state) => state.revealRequest)
   const setSource = useWorkspaceStore((state) => state.setSource)
+
+  function newFile() {
+    let suffix = 1
+    while (files.some((file) => file.name === `manifests/untitled-${suffix}.yaml`)) suffix += 1
+    addFile(`manifests/untitled-${suffix}.yaml`)
+  }
+
+  function tabKeyDown(event: KeyboardEvent<HTMLButtonElement>, fileId: string) {
+    const index = files.findIndex((file) => file.id === fileId)
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % files.length
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + files.length) % files.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = files.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    const nextId = files[nextIndex]!.id
+    activateFile(nextId)
+    document.getElementById(`file-tab-${nextId}`)?.focus()
+  }
 
   const beforeMount = useCallback((instance: Monaco) => {
     defineThemes(instance)
@@ -119,8 +143,9 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
     const model = editorInstance?.getModel()
     if (!model) return
     const lineCount = model.getLineCount()
-    const markers: monaco.editor.IMarkerData[] = diagnostics.map(
-      (diagnostic) => {
+    const markers: monaco.editor.IMarkerData[] = diagnostics
+      .filter((diagnostic) => !diagnostic.file || diagnostic.file === fileName)
+      .map((diagnostic) => {
         const startLineNumber = Math.min(
           lineCount,
           Math.max(1, diagnostic.line ?? 1),
@@ -170,19 +195,45 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
   return (
     <section className="source-editor" aria-label="YAML source editor">
       <div className="editor-tabbar">
-        <div className="editor-tab active" aria-current="page">
-          <Code2 size={14} aria-hidden="true" />
-          <span>{fileName}</span>
-          {dirty && (
-            <>
-              <span className="unsaved-dot" aria-hidden="true" />
-              <span className="visually-hidden">Unsaved changes</span>
-            </>
-          )}
+        <div className="file-tabs" role="tablist" aria-label="YAML files">
+          {files.map((file) => {
+            const selected = file.id === activeFileId
+            return (
+              <button
+                className={`editor-tab${selected ? ' active' : ''}`}
+                id={`file-tab-${file.id}`}
+                key={file.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls="yaml-editor-panel"
+                tabIndex={selected ? 0 : -1}
+                onClick={() => activateFile(file.id)}
+                onKeyDown={(event) => tabKeyDown(event, file.id)}
+              >
+                <Code2 size={14} aria-hidden="true" />
+                <span>{file.name}</span>
+                {file.source !== file.savedSource && (
+                  <>
+                    <span className="unsaved-dot" aria-hidden="true" />
+                    <span className="visually-hidden">Unsaved changes</span>
+                  </>
+                )}
+              </button>
+            )
+          })}
         </div>
+        <button className="icon-button compact" type="button" onClick={newFile} aria-label="New YAML file" title="New YAML file">
+          <Plus size={15} aria-hidden="true" />
+        </button>
         <span className="editor-mode">YAML · structural diagnostics</span>
       </div>
-      <div className="monaco-host">
+      <div
+        className="monaco-host"
+        id="yaml-editor-panel"
+        role="tabpanel"
+        aria-labelledby={`file-tab-${activeFileId}`}
+      >
         <Editor
           path={fileName}
           language="yaml"

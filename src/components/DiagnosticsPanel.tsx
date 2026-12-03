@@ -98,6 +98,7 @@ export function DiagnosticsPanel() {
                         diagnostic.line!,
                         diagnostic.column,
                         diagnostic.resourceId,
+                        diagnostic.file,
                       )
                     }
                   >

@@ -10,8 +10,9 @@ interface ProjectExplorerProps {
 
 export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
   const [query, setQuery] = useState('')
-  const fileName = useWorkspaceStore((state) => state.fileName)
-  const dirty = useWorkspaceStore((state) => state.dirty)
+  const files = useWorkspaceStore((state) => state.files)
+  const activeFileId = useWorkspaceStore((state) => state.activeFileId)
+  const activateFile = useWorkspaceStore((state) => state.activateFile)
   const graph = useWorkspaceStore(selectDisplayedGraph)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -51,15 +52,25 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
         </button>
       </div>
 
-      <div className="project-file-row">
-        <FileCode2 size={16} aria-hidden="true" />
-        <span title={fileName}>{fileName}</span>
-        {dirty && (
-          <>
-            <span className="unsaved-dot" aria-hidden="true" />
-            <span className="visually-hidden">Unsaved changes</span>
-          </>
-        )}
+      <div className="project-files" aria-label="Project files">
+        {files.map((file) => (
+          <button
+            className={`project-file-row${file.id === activeFileId ? ' active' : ''}`}
+            key={file.id}
+            type="button"
+            onClick={() => activateFile(file.id)}
+            aria-current={file.id === activeFileId ? 'page' : undefined}
+          >
+            <FileCode2 size={16} aria-hidden="true" />
+            <span title={file.name}>{file.name}</span>
+            {file.source !== file.savedSource && (
+              <>
+                <span className="unsaved-dot" aria-hidden="true" />
+                <span className="visually-hidden">Unsaved changes in {file.name}</span>
+              </>
+            )}
+          </button>
+        ))}
       </div>
 
       <label className="search-field">

@@ -214,8 +214,17 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Updated `docs/ARCHITECTURE.md` with the actual module boundaries.
 - Verification: `npm test` — 13 files, 97 tests passed; `npm run typecheck` — exit 0; `npm run lint` — exit 0; `npm run build -- --logLevel error` — exit 0; `npm run test:e2e` — 18 tests passed.
 
-**Done:** approved plan update, task 1 baseline, and task 2 core split.
+### Task 3 — multi-file model and editor tabs: done
 
-**In progress:** none; task 2 is committed.
+- Added `analyzeManifestSet` for one variant-wide graph with cross-file selectors, file+document stale tracking, and source-aware navigation. Single-file `analyzeManifest` remains as a compatibility wrapper.
+- Resource identity is now API group + kind + namespace + name; API version and path are excluded. Same-variant cross-file duplicates produce located errors naming both files/lines; separate variant analyses permit the same identity.
+- Added versioned `WorkspaceFile` records, per-file revision/saved source, project-wide dirty tracking, accessible editor tabs, project file selection, and per-file Monaco markers.
+- Full graph layout now keys off import/reset sequence, so tab switches preserve positions and viewport.
+- Failing-first evidence: 6 core + 3 store tests failed because multi-file analysis/actions were absent and IDs included API version; 2 Playwright tests failed because New YAML file was absent. All now pass without removing original coverage.
+- Verification: `npm test` — 15 files, 106 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 20 tests passed, including multi-file axe. The original inspector keyboard test now uses an exact YAML tab locator to disambiguate file tabs; its assertions are unchanged.
 
-**Exact next step:** task 3 (original plan task 3), add failing multi-file identity, cross-file selector, stale-isolation, duplicate-location, and variant tests before implementing versioned files and editor tabs.
+**Done:** approved plan update and tasks 1–3.
+
+**In progress:** none; task 3 is committed.
+
+**Exact next step:** task 4 (original plan task 2), write failing persistence tests for the settled multi-file model, Secret default-deny/not-saved behavior and revocation, migrations, quota/blocked/unavailable IndexedDB, and competing-tab revision conflicts before implementing the versioned project repository and UI.

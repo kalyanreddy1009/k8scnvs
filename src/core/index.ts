@@ -6,6 +6,7 @@ export type {
   DocumentAnalysis,
   LabelSelector,
   LabelSelectorRequirement,
+  ManifestSource,
   NormalizedResource,
   Provenance,
   RelationshipType,
@@ -16,7 +17,7 @@ export type {
   ResourceScope,
   SourceLocation,
 } from './model'
-export { analyzeManifest } from './analysis'
+export { analyzeManifest, analyzeManifestSet } from './analysis'
 export { buildResourceGraph } from './graph'
 export { parseManifest } from './parser'
 export { redactResource } from './redaction'

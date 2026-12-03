@@ -1,77 +1,140 @@
 import { buildResourceGraph } from './graph'
-
-import { hasErrors } from './model'
-
+import { displayName, hasErrors } from './model'
 import { parseManifest } from './parser'
+import type {
+  AnalysisResult,
+  Diagnostic,
+  DocumentAnalysis,
+  ManifestSource,
+  NormalizedResource,
+  ResourceNode,
+} from './model'
 
-import type { AnalysisResult, Diagnostic, DocumentAnalysis, NormalizedResource, ResourceNode } from './model'
+function documentKey(fileName: string, document: number): string {
+  return `${fileName}\0${document}`
+}
 
-export function analyzeManifest(
-  source: string,
-  fileName?: string,
+function diagnosticFile(diagnostic: Diagnostic, inputs: ManifestSource[]): string | undefined {
+  return diagnostic.file ?? (inputs.length === 1 ? inputs[0]?.fileName : undefined)
+}
+
+export function analyzeManifestSet(
+  inputs: ManifestSource[],
   previousAnalysis?: AnalysisResult,
 ): AnalysisResult {
-  const parsed = parseManifest(source, fileName)
-  const hasGlobalError = parsed.diagnostics.some(
-    (diagnostic) => diagnostic.severity === 'error' && diagnostic.document === undefined,
-  )
-  const invalidDocuments = new Set<number>()
-  if (hasGlobalError) {
-    for (let index = 0; index < parsed.documentCount; index += 1) invalidDocuments.add(index)
-  } else {
-    for (const diagnostic of parsed.diagnostics) {
-      if (diagnostic.severity === 'error' && diagnostic.document !== undefined) {
-        invalidDocuments.add(diagnostic.document)
+  const parsedFiles = inputs.map((input) => ({
+    ...input,
+    parsed: parseManifest(input.source, input.fileName),
+  }))
+  const invalidDocuments = new Set<string>()
+  const duplicateDiagnostics: Diagnostic[] = []
+  const resources: NormalizedResource[] = []
+  const resourcesById = new Map<string, NormalizedResource>()
+
+  for (const [fileIndex, file] of parsedFiles.entries()) {
+    for (const resource of file.parsed.resources) {
+      const existing = resourcesById.get(resource.id)
+      if (existing) {
+        duplicateDiagnostics.push({
+          id: `duplicate-resource-set-${fileIndex}-${resource.source.document}-${resource.source.item ?? 'doc'}`,
+          severity: 'error',
+          message: `Duplicate ${resource.kind} "${displayName(resource)}"; first declared in ${existing.source.file} at line ${existing.source.line}; duplicate declared in ${resource.source.file} at line ${resource.source.line}.`,
+          ...resource.source,
+          resourceId: resource.id,
+        })
+        invalidDocuments.add(documentKey(file.fileName, resource.source.document))
+        continue
+      }
+      resourcesById.set(resource.id, resource)
+      resources.push(resource)
+    }
+
+    const hasGlobalError = file.parsed.diagnostics.some(
+      (diagnostic) => diagnostic.severity === 'error' && diagnostic.document === undefined,
+    )
+    if (hasGlobalError) {
+      for (let document = 0; document < file.parsed.documentCount; document += 1) {
+        invalidDocuments.add(documentKey(file.fileName, document))
       }
     }
   }
 
-  let currentResources = parsed.resources.filter((resource) => !invalidDocuments.has(resource.source.document))
-  let currentGraph = buildResourceGraph(currentResources, parsed.diagnostics)
+  const parsedDiagnostics = parsedFiles.flatMap((file) => file.parsed.diagnostics)
+  const initialDiagnostics = [...parsedDiagnostics, ...duplicateDiagnostics]
+  for (const diagnostic of initialDiagnostics) {
+    const fileName = diagnosticFile(diagnostic, inputs)
+    if (diagnostic.severity === 'error' && diagnostic.document !== undefined && fileName) {
+      invalidDocuments.add(documentKey(fileName, diagnostic.document))
+    }
+  }
+
+  let currentResources = resources.filter(
+    (resource) => !invalidDocuments.has(documentKey(resource.source.file, resource.source.document)),
+  )
+  let currentGraph = buildResourceGraph(currentResources, initialDiagnostics)
   const initialInvalidCount = invalidDocuments.size
   for (const diagnostic of currentGraph.diagnostics) {
-    if (diagnostic.severity === 'error' && diagnostic.document !== undefined) {
-      invalidDocuments.add(diagnostic.document)
+    const fileName = diagnosticFile(diagnostic, inputs)
+    if (diagnostic.severity === 'error' && diagnostic.document !== undefined && fileName) {
+      invalidDocuments.add(documentKey(fileName, diagnostic.document))
     }
   }
   if (invalidDocuments.size !== initialInvalidCount) {
-    currentResources = parsed.resources.filter((resource) => !invalidDocuments.has(resource.source.document))
+    currentResources = resources.filter(
+      (resource) => !invalidDocuments.has(documentKey(resource.source.file, resource.source.document)),
+    )
     currentGraph = buildResourceGraph(currentResources, currentGraph.diagnostics)
   }
 
   const documents: DocumentAnalysis[] = []
   const staleResources: NormalizedResource[] = []
   const staleNodes: ResourceNode[] = []
-  for (let document = 0; document < parsed.documentCount; document += 1) {
-    if (!invalidDocuments.has(document)) {
-      documents.push({
-        document,
-        valid: true,
-        stale: false,
-        resourceIds: currentResources.filter((resource) => resource.source.document === document).map((resource) => resource.id),
-        diagnostics: [],
-      })
-      continue
-    }
+  for (const file of parsedFiles) {
+    for (let document = 0; document < file.parsed.documentCount; document += 1) {
+      if (!invalidDocuments.has(documentKey(file.fileName, document))) {
+        documents.push({
+          file: file.fileName,
+          document,
+          valid: true,
+          stale: false,
+          resourceIds: currentResources
+            .filter((resource) => resource.source.file === file.fileName && resource.source.document === document)
+            .map((resource) => resource.id),
+          diagnostics: [],
+        })
+        continue
+      }
 
-    const previousDocument = previousAnalysis?.documents.find((candidate) => candidate.document === document)
-    const canRestore = previousAnalysis && previousDocument && (previousDocument.valid || previousDocument.stale)
-    if (canRestore) {
-      staleResources.push(...previousAnalysis.resources
-        .filter((resource) => resource.source.document === document)
-        .map((resource) => ({ ...resource, stale: true })))
-      staleNodes.push(...previousAnalysis.graph.nodes
-        .filter((node) => node.source?.document === document)
-        .map((node) => ({ ...node, stale: true })))
-      documents.push({
-        document,
-        valid: false,
-        stale: true,
-        resourceIds: previousDocument.resourceIds,
-        diagnostics: [],
-      })
-    } else {
-      documents.push({ document, valid: false, stale: false, resourceIds: [], diagnostics: [] })
+      const previousDocument = previousAnalysis?.documents.find((candidate) =>
+        candidate.document === document &&
+        (candidate.file ?? (inputs.length === 1 ? file.fileName : undefined)) === file.fileName,
+      )
+      const canRestore = previousAnalysis && previousDocument && (previousDocument.valid || previousDocument.stale)
+      if (canRestore) {
+        staleResources.push(...previousAnalysis.resources
+          .filter((resource) => resource.source.file === file.fileName && resource.source.document === document)
+          .map((resource) => ({ ...resource, stale: true })))
+        staleNodes.push(...previousAnalysis.graph.nodes
+          .filter((node) => node.source?.file === file.fileName && node.source.document === document)
+          .map((node) => ({ ...node, stale: true })))
+        documents.push({
+          file: file.fileName,
+          document,
+          valid: false,
+          stale: true,
+          resourceIds: previousDocument.resourceIds,
+          diagnostics: [],
+        })
+      } else {
+        documents.push({
+          file: file.fileName,
+          document,
+          valid: false,
+          stale: false,
+          resourceIds: [],
+          diagnostics: [],
+        })
+      }
     }
   }
 
@@ -95,14 +158,15 @@ export function analyzeManifest(
 
   const supplementalDiagnostics = documents.flatMap((document): Diagnostic[] => {
     if (document.valid) return []
+    const prefix = inputs.length > 1 ? `${document.file} document ${document.document + 1}` : `Document ${document.document + 1}`
     return [{
-      id: document.stale ? `document-stale-${document.document}` : `document-no-valid-${document.document}`,
+      id: `${document.stale ? 'document-stale' : 'document-no-valid'}-${document.file}-${document.document}`,
       severity: 'info',
       message: document.stale
-        ? `Document ${document.document + 1} is invalid; showing its last valid configuration.`
-        : `Document ${document.document + 1} has no valid configuration yet.`,
+        ? `${prefix} is invalid; showing its last valid configuration.`
+        : `${prefix} has no valid configuration yet.`,
       document: document.document,
-      file: fileName,
+      file: document.file,
     }]
   })
   const diagnostics = [...currentGraph.diagnostics, ...supplementalDiagnostics]
@@ -114,9 +178,11 @@ export function analyzeManifest(
   }
   const documentedResults = documents.map((document) => ({
     ...document,
-    diagnostics: diagnostics.filter((diagnostic) => diagnostic.document === document.document),
+    diagnostics: diagnostics.filter(
+      (diagnostic) => diagnostic.file === document.file && diagnostic.document === document.document,
+    ),
   }))
-  const valid = !hasGlobalError && documentedResults.every((document) => document.valid) && !hasErrors(diagnostics)
+  const valid = documentedResults.every((document) => document.valid) && !hasErrors(diagnostics)
 
   return {
     valid,
@@ -125,4 +191,12 @@ export function analyzeManifest(
     diagnostics,
     documents: documentedResults,
   }
+}
+
+export function analyzeManifest(
+  source: string,
+  fileName = 'manifest.yaml',
+  previousAnalysis?: AnalysisResult,
+): AnalysisResult {
+  return analyzeManifestSet([{ fileName, source }], previousAnalysis)
 }

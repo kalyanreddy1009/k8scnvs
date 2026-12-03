@@ -504,17 +504,30 @@ pre {
   text-transform: uppercase;
 }
 
+.project-files {
+  display: grid;
+  padding-top: 8px;
+}
+
 .project-file-row {
-  min-height: 44px;
+  width: calc(100% - 24px);
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 12px 12px 8px;
+  margin: 4px 12px;
   padding: 0 10px;
   color: var(--secondary);
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-file-row.active {
+  color: var(--text-soft);
+  border-color: var(--selection);
 }
 
 .project-file-row > span:first-of-type {
@@ -1096,6 +1109,13 @@ pre {
   border-bottom: 1px solid var(--border);
 }
 
+.file-tabs {
+  min-width: 0;
+  display: flex;
+  align-self: stretch;
+  overflow-x: auto;
+}
+
 .editor-tab {
   min-width: 0;
   height: 40px;
@@ -1104,9 +1124,13 @@ pre {
   gap: 8px;
   padding: 0 12px;
   color: var(--secondary);
+  background: transparent;
+  border: 0;
   border-right: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .editor-tab.active {

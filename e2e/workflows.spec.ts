@@ -52,7 +52,7 @@ for (const theme of ['dark', 'light'] as const) {
 
       const overview = page.getByRole('tab', { name: 'Overview' })
       const relationships = page.getByRole('tab', { name: 'Relationships' })
-      const yaml = page.getByRole('tab', { name: 'YAML' })
+      const yaml = page.getByRole('tab', { name: 'YAML', exact: true })
       const explanation = page.getByRole('tab', { name: 'Explanation' })
       await overview.focus()
       await overview.press('ArrowRight')

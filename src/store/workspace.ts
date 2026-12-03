@@ -1,8 +1,9 @@
 import { create } from 'zustand'
-import { analyzeManifest } from '../core'
+import { analyzeManifestSet } from '../core'
 import type {
   AnalysisResult,
   Diagnostic,
+  ManifestSource,
   ResourceGraph,
 } from '../core'
 
@@ -79,17 +80,30 @@ export interface RevealRequest {
   sequence: number
 }
 
+export interface WorkspaceFile {
+  id: string
+  name: string
+  source: string
+  savedSource: string
+  revision: number
+}
+
 interface WorkspaceState {
+  files: WorkspaceFile[]
+  activeFileId: string
   fileName: string
   source: string
   savedSource: string
   dirty: boolean
+  layoutResetSequence: number
   currentAnalysis: AnalysisResult | null
   lastValidAnalysis: AnalysisResult | null
   selectedNodeId: string | null
   selectedEdgeId: string | null
   revealRequest: RevealRequest
   setSource: (source: string) => void
+  addFile: (fileName: string, source?: string) => void
+  activateFile: (fileId: string) => void
   importSource: (fileName: string, source: string) => void
   analyzeNow: () => void
   markSaved: () => void
@@ -100,7 +114,25 @@ interface WorkspaceState {
     line: number,
     column?: number,
     resourceId?: string,
+    fileName?: string,
   ) => void
+}
+
+let fileSequence = 0
+function createFile(name: string, source: string): WorkspaceFile {
+  fileSequence += 1
+  return { id: `file-${fileSequence}`, name, source, savedSource: source, revision: 0 }
+}
+
+function activeFields(files: WorkspaceFile[], activeFileId: string) {
+  const active = files.find((file) => file.id === activeFileId) ?? files[0]!
+  return {
+    activeFileId: active.id,
+    fileName: active.name,
+    source: active.source,
+    savedSource: active.savedSource,
+    dirty: files.some((file) => file.source !== file.savedSource),
+  }
 }
 
 function analysisFailure(error: unknown): AnalysisResult {
@@ -121,9 +153,9 @@ function analysisFailure(error: unknown): AnalysisResult {
   }
 }
 
-function runAnalysis(source: string, fileName: string, previous?: AnalysisResult): AnalysisResult {
+function runAnalysis(files: ManifestSource[], previous?: AnalysisResult): AnalysisResult {
   try {
-    return analyzeManifest(source, fileName, previous)
+    return analyzeManifestSet(files, previous)
   } catch (error) {
     return analysisFailure(error)
   }
@@ -146,13 +178,13 @@ export function createWorkspaceStore(
   initialSource = DEFAULT_SOURCE,
   initialFileName = DEFAULT_FILE_NAME,
 ) {
-  const initialAnalysis = runAnalysis(initialSource, initialFileName)
+  const initialFile = createFile(initialFileName, initialSource)
+  const initialAnalysis = runAnalysis([{ fileName: initialFileName, source: initialSource }])
 
   return create<WorkspaceState>()((set, get) => ({
-    fileName: initialFileName,
-    source: initialSource,
-    savedSource: initialSource,
-    dirty: false,
+    files: [initialFile],
+    ...activeFields([initialFile], initialFile.id),
+    layoutResetSequence: 0,
     currentAnalysis: initialAnalysis,
     lastValidAnalysis: initialAnalysis.valid ? initialAnalysis : null,
     selectedNodeId: null,
@@ -160,23 +192,43 @@ export function createWorkspaceStore(
     revealRequest: { line: 1, column: 1, sequence: 0 },
 
     setSource: (source) =>
-      set((state) => ({ source, dirty: source !== state.savedSource })),
+      set((state) => {
+        const files = state.files.map((file) => file.id === state.activeFileId
+          ? { ...file, source, revision: file.revision + 1 }
+          : file)
+        return { files, ...activeFields(files, state.activeFileId) }
+      }),
+
+    addFile: (fileName, source = '# New manifest\n') =>
+      set((state) => {
+        const existing = state.files.find((file) => file.name === fileName)
+        if (existing) return activeFields(state.files, existing.id)
+        const files = [...state.files, createFile(fileName, source)]
+        return { files, ...activeFields(files, files.at(-1)!.id) }
+      }),
+
+    activateFile: (fileId) =>
+      set((state) => state.files.some((file) => file.id === fileId)
+        ? activeFields(state.files, fileId)
+        : {}),
 
     importSource: (fileName, source) =>
-      set({
-        fileName,
-        source,
-        savedSource: source,
-        dirty: false,
-        currentAnalysis: null,
-        lastValidAnalysis: null,
-        selectedNodeId: null,
-        selectedEdgeId: null,
+      set((state) => {
+        const file = createFile(fileName, source)
+        return {
+          files: [file],
+          ...activeFields([file], file.id),
+          layoutResetSequence: state.layoutResetSequence + 1,
+          currentAnalysis: null,
+          lastValidAnalysis: null,
+          selectedNodeId: null,
+          selectedEdgeId: null,
+        }
       }),
 
     analyzeNow: () => {
-      const { source, fileName } = get()
-      const analysis = runAnalysis(source, fileName, get().lastValidAnalysis ?? undefined)
+      const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
+      const analysis = runAnalysis(files, get().lastValidAnalysis ?? undefined)
       set((state) => {
         const selectedNodeId = analysis.graph.nodes.some(
           (node) => node.id === state.selectedNodeId,
@@ -199,10 +251,12 @@ export function createWorkspaceStore(
     },
 
     markSaved: () =>
-      set((state) => ({
-        savedSource: state.source,
-        dirty: false,
-      })),
+      set((state) => {
+        const files = state.files.map((file) => file.id === state.activeFileId
+          ? { ...file, savedSource: file.source }
+          : file)
+        return { files, ...activeFields(files, state.activeFileId) }
+      }),
 
     selectNode: (nodeId) =>
       set((state) => {
@@ -212,7 +266,11 @@ export function createWorkspaceStore(
         const node = selectDisplayedGraph(state).nodes.find(
           (candidate) => candidate.id === nodeId,
         )
+        const sourceFile = node?.source
+          ? state.files.find((file) => file.name === node.source?.file)
+          : undefined
         return {
+          ...(sourceFile ? activeFields(state.files, sourceFile.id) : {}),
           selectedNodeId: nodeId,
           selectedEdgeId: null,
           revealRequest: node?.source
@@ -230,7 +288,7 @@ export function createWorkspaceStore(
 
     clearSelection: () => set({ selectedNodeId: null, selectedEdgeId: null }),
 
-    revealLocation: (line, column = 1, resourceId) =>
+    revealLocation: (line, column = 1, resourceId, fileName) =>
       set((state) => {
         const node = resourceId
           ? selectDisplayedGraph(state).nodes.find(
@@ -239,7 +297,11 @@ export function createWorkspaceStore(
                 candidate.resourceId === resourceId,
             )
           : undefined
+        const sourceFile = state.files.find(
+          (file) => file.name === (fileName ?? node?.source?.file),
+        )
         return {
+          ...(sourceFile ? activeFields(state.files, sourceFile.id) : {}),
           selectedNodeId: node?.id ?? state.selectedNodeId,
           selectedEdgeId: node ? null : state.selectedEdgeId,
           revealRequest: {

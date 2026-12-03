@@ -109,7 +109,13 @@ export interface ResourceGraph {
   diagnostics: Diagnostic[]
 }
 
+export interface ManifestSource {
+  fileName: string
+  source: string
+}
+
 export interface DocumentAnalysis {
+  file?: string
   document: number
   valid: boolean
   stale: boolean
@@ -270,7 +276,7 @@ export function isSelectorWorkload(resource: Pick<NormalizedResource, 'apiVersio
 }
 
 export function resourceId(apiVersion: string, kind: string, namespace: string, name: string): string {
-  return `${apiVersion}/${kind}/${namespace || '<cluster>'}/${name}`
+  return `${apiGroup(apiVersion)}/${kind}/${namespace || '<cluster>'}/${name}`
 }
 
 export function displayName(resource: Pick<NormalizedResource, 'namespace' | 'name'>): string {

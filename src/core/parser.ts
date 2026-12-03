@@ -349,7 +349,7 @@ export function parseManifest(
       diagnostics.push({
         id: `duplicate-resource-${documentIndex}`,
         severity: 'error',
-        message: `Duplicate ${kind} "${displayName(resource)}"; first declared in ${existing.source.file} at line ${existing.source.line}.`,
+        message: `Duplicate ${kind} "${displayName(resource)}"; first declared in ${existing.source.file} at line ${existing.source.line}; duplicate declared in ${resource.source.file} at line ${resource.source.line}.`,
         ...location,
         resourceId: id,
       })

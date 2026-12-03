@@ -278,7 +278,7 @@ function topologyFor(
 
 function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const graph = useWorkspaceStore(selectDisplayedGraph)
-  const fileName = useWorkspaceStore((state) => state.fileName)
+  const layoutResetSequence = useWorkspaceStore((state) => state.layoutResetSequence)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -322,7 +322,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const nodesRef = useRef(nodes)
   const selectedNodeRef = useRef(selectedNodeId)
   const layoutVersionRef = useRef(0)
-  const previousFileNameRef = useRef(fileName)
+  const previousResetSequenceRef = useRef(layoutResetSequence)
   const fullLayoutRef = useRef(true)
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const topologyKey = useMemo(
@@ -420,9 +420,9 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   )
 
   useEffect(() => {
-    if (previousFileNameRef.current !== fileName) {
+    if (previousResetSequenceRef.current !== layoutResetSequence) {
       fullLayoutRef.current = true
-      previousFileNameRef.current = fileName
+      previousResetSequenceRef.current = layoutResetSequence
     }
 
     const requestVersion = ++layoutVersionRef.current
@@ -546,7 +546,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       cancelled = true
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, reactFlow, fileName])
+  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
