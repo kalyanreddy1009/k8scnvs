@@ -72,7 +72,7 @@ server/                      # Not implemented; reserved for a future local help
 
 ## Resource and provenance model
 
-Every normalized resource retains API version, kind, name, namespace, labels, annotations, `spec`, source `raw`, and source location. Current resources are declared.
+Every normalized resource retains API version, kind, name, namespace, scope, labels, annotations, `spec`, source `raw`, and source location. Current resources are declared. Scope is keyed by **API group + kind**, never kind alone; unknown custom resources use `scope: unknown` rather than an invented default. Lists expand with item locations, and `generateName` produces a clearly labelled placeholder identity.
 
 Graph nodes add:
 
@@ -81,26 +81,33 @@ Graph nodes add:
 - `resourceId`: the parent Deployment for expected controllers/Pods;
 - category, labels, replica count, and container summaries as applicable.
 
-Relationships retain source/target IDs, relationship type, explanation, and selector `matchedLabels` where relevant. Deployment hierarchy edges are `inferred`; Service-to-Pod edges are `selector`. No name-similarity matching or observed edges exist.
+Relationships retain source/target IDs, relationship type, explanation, and selector `matchedLabels` where relevant. Deployment hierarchy edges are `inferred`; Service-to-Pod edges are `selector`. No name-similarity matching or observed edges exist. Workload selectors support matchLabels plus In, NotIn, Exists, and DoesNotExist, and must match their own template labels.
 
-Expected resources are dashed and labelled in every relevant view. Static `status` text in YAML is not treated as runtime evidence.
+Selectorless and ExternalName Services receive factual explanations instead of a false no-match warning. Scaled-to-zero workloads are distinguished from wrong selectors. targetPort definitions are validated, but containerPort mismatches remain warnings because containerPort is informational. Knative Services never enter core Service logic.
 
-## Editor synchronization and last-valid state
+Expected resources are dashed and labelled in every relevant view. ReplicaSets with more than 10 expected Pods collapse into one ordered expandable `PodGroup`. A global 500 expected-node cap includes group members, with a separate per-Deployment cap of 100. Static `status` text in YAML is not treated as runtime evidence.
+
+## Editor synchronization and per-document state
 
 1. Monaco updates `WorkspaceState.source` and dirty state.
 2. A 350 ms effect debounce cancels outdated scheduled analysis.
-3. `analyzeManifest` returns current diagnostics and either a valid graph or an empty graph with `valid: false`.
-4. Valid analysis replaces `currentAnalysis` and `lastValidAnalysis`; removed selections are cleared safely.
-5. Invalid analysis updates only current diagnostics. The previous `lastValidAnalysis.graph` remains displayed with an explicit stale banner.
-6. A later valid edit replaces the retained graph and clears the stale state.
+3. `analyzeManifest` validates each YAML document independently and returns per-document diagnostics and stale metadata.
+4. Good documents replace their current graph even when another document is invalid. An invalid document never contributes partial current data.
+5. When that invalid document has a previous valid version, its previous nodes/relationships are retained with `stale: true`; without history it is omitted with `stale: false`. A single invalid document without history has an empty graph.
+6. A later valid edit recomputes unaffected documents while retaining the stale document version. A valid recovery clears the stale state.
+7. Every import clears both analysis snapshots immediately, so a previous project cannot appear during analysis. A wholly invalid import shows **No valid configuration yet**.
 
-This is currently full single-file recomputation, not incremental graph patching. The core is synchronous and small; a 100-replica smoke analysis produced 103 nodes and 201 edges in about 8 ms on this machine. That is not a rendering benchmark.
+Analysis currently recomputes the single-file graph, not incremental graph patches. The core is synchronous and small; a 100-replica smoke analysis produced 103 nodes and 201 edges in about 8 ms on this machine. That is not a rendering benchmark.
 
 ## Rendering and interaction
 
 The graph is the focal region. The inspector is hidden until a resource or relationship is selected, and can be closed without leaving an empty column. Monaco docks below the graph; diagnostics collapse below the workspace.
 
-The renderer supports node dragging, Ctrl/Cmd multi-select, wheel zoom, fit, auto-layout, and minimap. Graph controls live in the graph header. Fit padding reserves space for the legend/minimap, and the minimap SVG is constrained to its container to prevent cropping.
+The renderer supports node dragging, Ctrl/Cmd multi-select, wheel zoom, fit, auto-layout, expandable Pod groups, and minimap. Existing node positions and viewport survive ordinary edits; only new nodes enter ELK. Full layout runs only on first load, import, empty-state recovery, or explicit Auto layout. Actual container resizes also fit the graph.
+
+Graph controls live in the graph header. Fit padding reserves space for the legend/minimap, and the minimap SVG is constrained to its container to prevent cropping. Parallel edge labels receive deterministic offsets, and every displayed relationship type appears in the legend.
+
+Enter/Space opens nodes or relationships. Escape closes the inspector and restores focus to the most recent invoking element. Inspector tabs implement roving tabindex with ArrowLeft/ArrowRight/Home/End. Below 680px, the explorer becomes a native modal drawer with an Escape/focus-restoration path, while Import and Download retain explicit accessible names.
 
 ## Security model
 
@@ -109,11 +116,15 @@ The renderer supports node dragging, Ctrl/Cmd multi-select, wheel zoom, fit, aut
 - No manifest is persisted in browser storage. Only the theme is stored, with unavailable-storage handling.
 - No manifest is uploaded, logged, or sent to a remote service. Monaco, workers, and fonts are served locally.
 - React text rendering is used for resource-derived values; YAML is never executed.
-- Secret graph `raw` is redacted at the core boundary. Non-mapping fields fail closed, and prototype-free clones prevent inherited-property bypasses.
+- Every resource's graph `raw` is sanitized at the core boundary. Non-mapping Secret fields fail closed, and prototype-free clones prevent inherited-property bypasses. Secrets nested in Lists, last-applied configuration, and other manifest-bearing annotations are redacted. Parser/conversion details are sanitized when input may contain Secrets.
 - Normalized source `raw` intentionally remains available for fidelity. The editor and source download operate on original user source and can contain Secret values.
 - A source download uses a local blob and revokes its object URL.
 
 Redaction is a presentation-boundary guarantee, not encryption or secure credential storage.
+
+## M1 verification
+
+The current hardening milestone is covered by 97 Vitest tests and 18 Playwright tests. The browser suite covers replica editing, broken selector repair, invalid YAML retention/recovery, invalid imports, keyboard inspection, Pod groups and incremental layout, plus 375/768/1280 px responsive layouts in both themes with axe checks. TypeScript, ESLint, and the production build pass.
 
 ## Future local Go helper
 

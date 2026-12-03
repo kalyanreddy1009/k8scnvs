@@ -14,6 +14,7 @@ function parseManifest(
   valid: boolean
   resources: NormalizedResource[]
   diagnostics: Diagnostic[]
+  documentCount: number
 }
 
 function buildResourceGraph(
@@ -24,6 +25,7 @@ function buildResourceGraph(
 function analyzeManifest(
   source: string,
   fileName?: string,
+  previousAnalysis?: AnalysisResult,
 ): AnalysisResult
 
 function matchesLabels(
@@ -42,7 +44,7 @@ Parses YAML 1.2 multi-document input, skips empty documents, normalizes valid re
 
 Required identity fields are nonempty string `apiVersion`, nonempty string `kind`, and nonempty string `metadata.name`. `metadata.namespace`, when present, must be a string. `spec`, when present, must be a mapping. Duplicate normalized IDs are errors.
 
-`valid` is false if any error diagnostic exists. The returned `resources` can contain successfully normalized documents from invalid overall input; callers must not treat that partial list as a committed valid graph. Source `document` is zero-based; `line` and `column` are one-based.
+`valid` is false if any error diagnostic exists. Successfully normalized documents can remain current while another document is invalid; an invalid document is never allowed to contribute partial current data. Source `document` is zero-based; `line` and `column` are one-based. Expanded List items also have an `item` index, and field diagnostics can include a `path`.
 
 ### `buildResourceGraph`
 
@@ -50,11 +52,15 @@ Builds declared nodes, Deployment-derived expected ReplicaSets/Pods, Service sel
 
 ### `analyzeManifest`
 
-Runs parsing and graph construction. If parsing or graph semantics produce any error, it returns `valid: false`, current diagnostics/resources, and an empty graph. Warnings do not make analysis invalid. The Zustand workspace, not this pure function, retains the previous valid `AnalysisResult` when the current result is invalid.
+Runs parsing and graph construction independently per document. `valid` is true only when every current document is valid. Good documents keep their current graph; invalid documents with a previous valid version retain that version with `stale: true`, while invalid documents without history are omitted with `stale: false`. Pass the previous result as `previousAnalysis` to preserve stale versions across edits. A single invalid document with no history has an empty graph. Warnings do not make analysis invalid. The Zustand workspace passes its last displayable analysis into this function, and imports clear it so a previous project cannot leak into a new one.
 
 ### `matchesLabels`
 
-Returns true when every selector entry has the same string value in `labels`; extra labels are allowed. As a general helper, an empty selector returns true. Service graph construction deliberately rejects empty-selector matching before calling it, so an empty Service selector matches no Pods and warns.
+Returns true when every selector entry has the same string value in `labels`; extra labels are allowed. As a general helper, an empty selector returns true. Core Service graph construction deliberately handles an empty selector separately: no selector edges are created and an informational EndpointSlice explanation is emitted instead of a no-match warning.
+
+### `matchesLabelSelector`
+
+Evaluates `matchLabels` and all four `matchExpressions` operators: `In`, `NotIn`, `Exists`, and `DoesNotExist`. All requirements are ANDed. `NotIn` also matches when the key is absent. Workload selectors must be present and match their own template labels.
 
 ### `redactResource`
 
@@ -86,6 +92,8 @@ interface SourceLocation {
   document: number
   line: number
   column: number
+  item?: number
+  path?: string
 }
 
 interface NormalizedResource {
@@ -94,12 +102,15 @@ interface NormalizedResource {
   kind: string
   name: string
   namespace: string
+  scope: 'namespaced' | 'cluster' | 'unknown'
   labels: Record<string, string>
   annotations: Record<string, string>
   spec: Record<string, unknown>
   raw: Record<string, unknown>
   source: SourceLocation
   provenance: 'declared'
+  nameIsPlaceholder?: boolean
+  stale?: boolean
 }
 
 interface ContainerPortSummary {
@@ -120,6 +131,7 @@ interface ResourceNode {
   kind: string
   name: string
   namespace: string
+  scope: 'namespaced' | 'cluster' | 'unknown'
   category: ResourceCategory
   provenance: Provenance
   source?: SourceLocation
@@ -128,6 +140,10 @@ interface ResourceNode {
   containers: ContainerSummary[]
   raw?: Record<string, unknown>
   synthetic: boolean
+  nameIsPlaceholder?: boolean
+  stale?: boolean
+  memberCount?: number
+  members?: ResourceNode[]
 }
 
 interface ResourceRelationship {
@@ -138,12 +154,15 @@ interface ResourceRelationship {
   label: string
   matchedLabels?: Record<string, string>
   explanation: string
+  stale?: boolean
 }
 
 interface Diagnostic {
   id: string
   severity: 'error' | 'warning' | 'info'
   message: string
+  document?: number
+  path?: string
   file?: string
   line?: number
   column?: number
@@ -161,10 +180,32 @@ interface AnalysisResult {
   resources: NormalizedResource[]
   graph: ResourceGraph
   diagnostics: Diagnostic[]
+  documents: DocumentAnalysis[]
+}
+
+interface DocumentAnalysis {
+  document: number
+  valid: boolean
+  stale: boolean
+  resourceIds: string[]
+  diagnostics: Diagnostic[]
+}
+
+interface LabelSelectorRequirement {
+  key: string
+  operator: 'In' | 'NotIn' | 'Exists' | 'DoesNotExist'
+  values?: unknown
+}
+
+interface LabelSelector {
+  matchLabels?: Record<string, string>
+  matchExpressions?: LabelSelectorRequirement[]
 }
 ```
 
 `ResourceNode.resourceId` links an expected node to the Deployment that implies it; `synthetic: true` marks that derived node. Current graph construction emits only `declared` and `expected` nodes and only `inferred` and `selector` relationships. It never emits observed state.
+
+ReplicaSets with more than 10 expected Pods are represented as one expandable `PodGroup`; `members` remain ordered from 1 through N. A 500-node global expected-node budget includes group members and a separate per-Deployment cap of 100. List items normalize independently with item source locations, and `generateName` produces a clearly labelled placeholder rather than a fabricated API-server name.
 
 ## Example
 
@@ -206,6 +247,6 @@ The omitted Deployment replica count defaults to 1. This example is static analy
 
 ## Redaction guarantee and remaining raw-source risk
 
-For the implemented graph path, Secret `ResourceNode.raw` is redacted before leaving `buildResourceGraph`, and the inspector applies `redactResource` before displaying raw YAML. Tests cover nested cloning, non-mapping fields, idempotence, graph-wide absence of fixture values, inspector output, and hostile own `__proto__` keys.
+For the implemented graph path, every `ResourceNode.raw` is sanitized before leaving `buildResourceGraph`, and the inspector applies `redactResource` again before displaying raw YAML. This covers Secret `data`/`stringData`, Secrets nested in List kinds, `kubectl.kubernetes.io/last-applied-configuration`, and other annotations that parse as embedded Kubernetes manifests. Parser and conversion error details are also sanitized when the input may contain Secrets. Tests cover nested cloning, non-mapping fields, idempotence, graph-wide absence of fixture values, inspector output, and hostile own `__proto__` keys.
 
 This is a bounded presentation-boundary guarantee, not a guarantee that Secret values are absent from process memory or every possible user-controlled string. `NormalizedResource.raw` intentionally remains unredacted, and the editor/download operate on the original source. Do not use this API as encryption, secure credential storage, or a general secret-scanning boundary.

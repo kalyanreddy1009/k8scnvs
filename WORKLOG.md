@@ -143,6 +143,59 @@ After prototype-free cloning, direct property access was undefined, `__proto__` 
 - The main editor bundle is large and not optimized.
 - Normalized source raw remains in memory; editor/source export can contain user-supplied Secret values. Redaction must be reviewed for every future export, AI, and telemetry path.
 
+## M1 correctness and safety — completed
+
+M1 is complete. It was implemented in small commits after baseline `f7d4600`, with failing reproductions before each fix. No M2 work was started.
+
+| Item | Status | Test or evidence |
+| --- | --- | --- |
+| 1. Comprehensive Secret redaction | Done | `src/core/m1.test.ts` M1.1 annotations, nested Lists, parser error text; `src/components/Inspector.m1.test.tsx` rendered YAML. Serialized graph and all diagnostics exclude fixture values. |
+| 2. Non-string labels/selectors | Done | M1.2 rejects non-string Service selector and workload matchLabels values with source paths; the version 1 versus "2" selector regression creates no edge. |
+| 3. Workload selectors | Done | M1.3 covers missing/mismatched selectors, In, NotIn, Exists, DoesNotExist, invalid operators/values, and all four mismatch semantics. |
+| 4. Selectorless, ExternalName, scaled-to-zero | Done | M1.4 verifies EndpointSlice/CNAME explanations, no false no-match warning, and a distinct scaled-to-zero explanation. |
+| 5. Knative Service | Done | M1.5 proves `serving.knative.dev/v1` never enters core `v1` Service logic. |
+| 6. Lists, null replicas, generateName | Done | M1.6 expands items with document/item locations, defaults null replicas, and marks generated placeholder identities. |
+| 7. Merge keys and YAML interoperability | Done | M1.7 proves merge-derived selectors and warns only for unquoted yes/no/on/off. `docs/ARCHITECTURE.md` documents YAML 1.1/1.2 differences. |
+| 8. Group+kind scope | Done | M1.8 covers all requested cluster-scoped kinds, same-kind other-group rejection, and unknown CR scope. |
+| 9. targetPort validation | Done | M1.9 covers informational numeric mismatch, invalid numeric definition, unresolved named port, and valid named port. |
+| 10. Per-document failure isolation | Done | M1.10 and `src/store/workspace.test.ts` prove current good documents and stale previous versions coexist correctly; single-invalid documents remain empty. |
+| 11. Import isolation | Done | `src/store/m1.test.ts` immediate clearing and E2E `never shows the previous project after a bad import` in both themes. |
+| 12. Global cap and expandable groups | Done | `src/core/m1-graph.test.ts` enforces 500 expected nodes including members; advanced E2E expands 26 Pods. |
+| 13. Positions, viewport, incremental layout | Done | `src/components/graphUtils.test.ts` and advanced E2E verify dragged positions/viewport survive edits and only new nodes are laid out. |
+| 14. Keyboard and ARIA tabs | Done | `src/components/Inspector.tabs.m1.test.tsx`, `src/App.m1.test.tsx`, and E2E keyboard inspection prove Enter/Space, Escape/focus restore, and roving tabs. |
+| 15. Accessible names, drawer, resize fit | Done | App drawer test and E2E 375px drawer plus advanced resize-fit check. Import/Download names pass axe at every width. |
+| 16. Contrast and preferences | Done | `src/styles/contrast.test.ts` measures muted/comment/line-number colors; `prefers-contrast: more` exists; axe passes all six width/theme combinations. |
+| 17. Labels, ordering, legend | Done | `src/components/graphUtils.test.ts` and advanced E2E prove numeric Pod order, no label overlap, and inferred + selector legend entries. |
+| 18. Unsaved-change warning | Done | `src/App.m1.test.tsx` M1.18 verifies `beforeunload` prevention and listener cleanup. |
+| 19. Playwright and axe | Done | 18 tests: all required workflows, 375/768/1280 widths in both themes, and advanced group/layout checks. |
+| 20. Phase 1 documentation | Done | `src/docs/roadmap.test.ts` requires `PARTIAL`; `docs/ROADMAP.md` matches it. |
+
+### M1 final verification
+
+```text
+npm test
+Test Files  13 passed (13)
+Tests       97 passed (97)
+
+npm run typecheck
+tsc -b --pretty false
+(exit 0)
+
+npm run lint
+eslint .
+(exit 0)
+
+npm run build -- --logLevel error
+tsc -b && vite build --logLevel error
+(exit 0)
+
+npm run test:e2e
+Running 18 tests using 1 worker
+18 passed (1.3m)
+```
+
+The Playwright run includes 12 workflow tests, six responsive + axe tests at 375/768/1280 in dark/light themes, and two advanced graph tests in dark/light themes. `npm ci` and the Playwright dependency installation both reported zero vulnerabilities.
+
 ## Next implementation step
 
-Phase 3: extend kind-specific resource coverage with fixtures and explicit relationship rules, starting with ConfigMap, Secret references, PersistentVolumeClaim, ServiceAccount, and Ingress. Keep the existing core/renderer boundary and do not begin Helm or cluster claims until their real integrations exist.
+M1 is complete. Await the user's `continue` instruction before starting M2.

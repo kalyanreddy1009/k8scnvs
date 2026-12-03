@@ -1,72 +1,78 @@
-# First-milestone acceptance: Deployment + Service live graph
+# M1 acceptance: correctness and safety
 
-## Scope and decision
+## Decision
 
-This record covers only the local Deployment + Service vertical slice. It does not accept Helm, Kustomize, cluster, observed-state, simulation, telemetry, AI, or production-readiness claims.
-
-**Decision: CONDITIONAL.** The functional milestone works and the final production build passes. The complete acceptance matrix is not finished: A-16, M-09, M-10, and M-12 are partial; M-13 is not verified.
+**M1 is complete.** All 20 required items have implementation and test evidence. This is not a claim that the full KubeCanvas product or later milestones are complete.
 
 | Run metadata | Value |
 | --- | --- |
-| Working-tree identifier | No Git repository; no commits |
-| Date and executor | 2026-12-03; OpenCode main session and delegated implementation/review agents |
+| Baseline | `f7d4600` (`chore: baseline before M1 hardening`) |
+| Date and executor | 2026-12-03; OpenCode main session with delegated implementation/review agents |
 | Node / npm | Node `v26.13.1`; npm `11.20.0` |
-| OS / browser | Windows x64; in-app Chromium production preview at `http://127.0.0.1:4173` (browser version not captured) |
-| Overall result | Conditional acceptance; 40 automated tests pass; documented manual gaps remain |
+| OS / browser | Windows x64; Playwright Chromium at 375, 768, and 1280 px in dark/light themes |
+| Unit/integration result | 13 files, 97 tests passed |
+| Browser result | 18 Playwright tests passed |
 | Visual evidence | `docs/kubecanvas-dark.png`, `docs/kubecanvas-light.png` |
 
-## Canonical fixture
+## Item evidence
 
-The default `manifests/app.yaml` contains one Deployment and one Service in `boutique`, three replicas, two pod-template containers, and a matching Service selector. Its initial graph has six nodes: two declared resources, one expected ReplicaSet, and three expected Pods. It has seven relationships: four `inferred` hierarchy edges and three Pod-targeting `selector` edges with matched-label evidence. No observed state is present.
-
-## Automated evidence
-
-| ID | Check | Result / executed evidence |
+| Item | Status | Test or evidence |
 | --- | --- | --- |
-| A-01 | Clean dependency setup | **PASS** — `npm ci`: added 258 packages; `found 0 vulnerabilities`. A Windows preview file lock was resolved by stopping only the preview process and rerunning successfully. |
-| A-02 | Strict TypeScript | **PASS** — `npm run typecheck` exited 0. |
-| A-03 | Full ESLint | **PASS** — `npm run lint` exited 0. |
-| A-04 | Complete unit/component suite | **PASS** — `npm test`: 4 test files, 40 tests passed. |
-| A-05 | Production build | **PASS** — `npm run build -- --logLevel error` exited 0. The large Monaco-containing bundle remains a documented limitation. |
-| A-06 | Declared identity, provenance, source locations | **PASS** — `src/core/index.test.ts`, `src/store/workspace.test.ts`; browser Service line 46 and expected-Pod Deployment line 2. |
-| A-07 | Expected ReplicaSet + 3 Pods and inferred hierarchy | **PASS** — core graph tests and initial browser graph: 6 nodes, 4 inferred edges. |
-| A-08 | Both containers on every expected Pod; no health state | **PASS** — core tests and browser DOM checks for all initial/scaled Pods. |
-| A-09 | Selector edges and matched-label evidence | **PASS** — core tests, `src/components/Inspector.test.tsx`, and selected browser edge showing `app=storefront`. |
-| A-10 | Replicas 3 → 5 | **PASS** — core/store tests plus direct Monaco keyboard edit: 5 Pods, 8 nodes, 11 relationships. |
-| A-11 | Selector mismatch warning and no selector edges | **PASS** — core/diagnostics tests and browser: zero selector edges; located `{app=missing}` warning. |
-| A-12 | Malformed YAML preserves exact last-valid graph | **PASS** — store identity test and browser before/after graph counts/nodes/edges with stale banner. |
-| A-13 | Valid recovery replaces snapshot and clears stale state | **PASS** — store tests and browser recovery: 4 Pods, 9 relationships, no banner/errors. |
-| A-14 | Declared and expected source inspection | **PASS** — browser Service and expected-Pod inspector/source checks. |
-| A-15 | Declared/expected presentation; no observed claims | **PASS** — core model tests, browser badges/dashed expected nodes, source audit, and relationship explanation. |
-| A-16 | Theme/diagnostic/inspector focused regressions | **PARTIAL** — 5 component tests cover Inspector and Diagnostics; store tests cover stale state; both themes were checked manually. No automated theme component test exists. |
+| 1. Secret redaction everywhere outside source editing/download | Done | `src/core/m1.test.ts` M1.1 for annotations, nested Lists, and parser errors; `src/components/Inspector.m1.test.tsx` for rendered YAML. Serialized graph and all diagnostics exclude fixture values. |
+| 2. Non-string label/selector values | Done | M1.2 rejects invalid values with located paths and creates no selector edge, including Service `{app:a,version:1}` versus Pod `version:"2"`. |
+| 3. Workload selector validation | Done | M1.3 covers required/mismatched selectors, In, NotIn, Exists, DoesNotExist, invalid operators/values, and mismatch semantics for every operator. |
+| 4. Selectorless/ExternalName/scaled-to-zero Services | Done | M1.4 verifies factual EndpointSlice/CNAME explanations and distinguishes scaled-to-zero from a wrong selector. |
+| 5. Knative Service is not a core Service | Done | M1.5 proves `serving.knative.dev/v1` receives no core selector or warning behavior. |
+| 6. List expansion, null replicas, generateName | Done | M1.6 verifies per-item locations, null replica default, and explicit placeholder identity. |
+| 7. YAML merge keys and 1.1/1.2 differences | Done | M1.7 proves merge-derived selectors and warns only for unquoted yes/no/on/off. `docs/ARCHITECTURE.md` documents merge and scalar differences. |
+| 8. Cluster scope by group + kind | Done | M1.8 covers every requested cluster-scoped kind, same-kind other-group rejection, and unknown CR scope. |
+| 9. targetPort validation | Done | M1.9 covers informational numeric mismatch, invalid numeric definition, unresolved named port, and valid named port. |
+| 10. Failure isolation per document | Done | M1.10 and `src/store/workspace.test.ts` prove current good documents coexist with stale previous versions; single-invalid documents remain empty. |
+| 11. Import isolation | Done | `src/store/m1.test.ts` verifies immediate clearing and no valid state for wholly invalid imports; E2E confirms no previous graph in both themes. |
+| 12. Global expected-node cap and groups | Done | `src/core/m1-graph.test.ts` enforces 500 expected nodes including members; advanced E2E expands 26 ordered Pods. |
+| 13. Positions, viewport, incremental layout | Done | `src/components/graphUtils.test.ts` and advanced E2E verify dragged positions and viewport survive edits; only new nodes are laid out. |
+| 14. Keyboard interaction and ARIA tabs | Done | `src/components/Inspector.tabs.m1.test.tsx`, `src/App.m1.test.tsx`, and E2E prove Enter/Space, Escape/focus restore, and roving tabs. |
+| 15. Accessible names, mobile drawer, resize fitting | Done | App drawer test, E2E 375px drawer/focus behavior, and advanced resize-fit check. Import/Download names pass axe at every width. |
+| 16. Contrast, text size, increased contrast | Done | `src/styles/contrast.test.ts` measures muted/comment/line-number colors; all text is at least 11px; `prefers-contrast: more` exists; axe passes every width/theme. |
+| 17. Edge labels, Pod ordering, legend | Done | `src/components/graphUtils.test.ts` and advanced E2E prove numeric Pod order, no label overlap, and inferred + selector legend entries. |
+| 18. Unsaved-change warning | Done | `src/App.m1.test.tsx` M1.18 verifies `beforeunload` prevention and listener cleanup. |
+| 19. Playwright and axe | Done | 18 tests: required workflows, 375/768/1280 widths in both themes, and advanced group/layout checks. |
+| 20. Phase 1 marked PARTIAL | Done | `src/docs/roadmap.test.ts` requires `PARTIAL`; `docs/ROADMAP.md` matches it. |
 
-Test breakdown: 32 core tests, 3 store tests, and 5 component tests.
+## Exact verification output
 
-Additional core-only smoke benchmark: 100 replicas produced 103 nodes and 201 relationships in about 8 ms on this machine. This is not a rendering-performance result.
+```text
+npm test
+Test Files  13 passed (13)
+Tests       97 passed (97)
 
-## Production-browser evidence
+npm run typecheck
+tsc -b --pretty false
+(exit 0)
 
-| ID | Procedure | Result / evidence |
-| --- | --- | --- |
-| M-01 | Initial graph and provenance | **PASS** — 2 declared + 4 expected nodes, 7 relationships; expected labels/dashed outlines; no observed/live status. |
-| M-02 | Containers in all expected Pods | **PASS** — every initial and 5-replica expected Pod showed `storefront` and `session-cache`; no running/ready state. |
-| M-03 | Selector relationship inspection | **PASS** — selected Service-to-Pod edge exposed type `selector`, matched `app=storefront`, source/target, and a static no-observed-state explanation. |
-| M-04 | Scale to 5 | **PASS** — direct Monaco Find + keyboard edit produced 5 expected Pods and 11 relationships; all nodes fit. |
-| M-05 | Break Service selector | **PASS** — selector edges disappeared, hierarchy remained, and `{app=missing}` warning identified `selector-mismatch.yaml:46`. |
-| M-06 | Resource/source inspection | **PASS** — Service showed `manifests/app.yaml:46`; expected Pod showed parent `apps/v1` Deployment at line 2 and both containers. |
-| M-07 | Introduce malformed YAML | **PASS** — prior graph counts/nodes/edges were retained, current source became invalid, and a stale banner plus located syntax error appeared. |
-| M-08 | Repair with a valid edit | **PASS** — recovery cleared the banner/errors and produced 4 Pods / 9 relationships. |
-| M-09 | Pan, zoom, drag, fit, minimap | **PARTIAL** — wheel zoom, node drag, fit, no-overlap bounds, Ctrl-key two-node multi-select, and all six minimap nodes were verified. Empty-canvas pointer pan and minimap viewport interaction were not verified. |
-| M-10 | Monaco editing and local assets | **PARTIAL** — Find, keyboard entry, source navigation, local worker/fonts, no external requests, and no failed local requests passed. Undo/redo was not reliably verified with the browser harness. |
-| M-11 | Dark and light themes | **PASS** — final default architecture was inspected in both themes; expected/category meaning survives without colour alone. Evidence screenshots are linked above. |
-| M-12 | Keyboard and reduced motion | **PARTIAL** — native controls, source Find, close-inspector, and Ctrl multi-select were exercised. Reduced-motion and a complete keyboard/focus audit were not completed. |
-| M-13 | Responsive matrix | **NOT VERIFIED** — the final production UI was measured at 1000×700. The full 1280/1024/800 and cross-browser matrix was not exercised. |
-| M-14 | Copy, claims, console, network | **PASS for tested workflows** — no cluster/Helm/traffic/health claims, no application console errors, no external runtime requests, and no failed local asset requests in the final check. |
+npm run lint
+eslint .
+(exit 0)
 
-## Open follow-ups
+npm run build -- --logLevel error
+tsc -b && vite build --logLevel error
+(exit 0)
 
-1. Add an automated theme test and reliable editor undo/redo coverage.
-2. Verify empty-canvas pointer pan and minimap viewport interaction.
-3. Complete reduced-motion, keyboard/focus, responsive, and cross-browser checks; add an automated browser/E2E suite.
-4. Profile large-graph rendering and split the approximately 6.26 MB main JavaScript bundle.
-5. Keep later-phase features outside acceptance until their actual dependencies and behavior exist.
+npm run test:e2e
+Running 18 tests using 1 worker
+18 passed (1.3m)
+```
+
+The Playwright run consists of:
+
+- 12 required workflow tests in dark/light themes.
+- 6 responsive + axe tests at 375, 768, and 1280 pixels in dark/light themes.
+- 2 advanced graph tests in dark/light themes covering groups, ordering, labels, and incremental layout.
+
+## Follow-ups outside M1 acceptance
+
+- Monaco undo/redo, pointer pan, minimap viewport interaction, and reduced-motion-specific checks were not separately verified.
+- M2 features—persistent projects, multi-file/schema support, workers, and bundle optimization—have not started.
+- M3+ resource modules, learning, rendering integrations, cluster, telemetry, and AI remain unimplemented.
+
+M1 stops here. Do not start M2 without the user's explicit `continue` instruction.

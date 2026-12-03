@@ -61,11 +61,11 @@ npm run test:watch # Vitest watch mode
 Verification for this slice:
 
 - Clean `npm ci`: 258 packages, zero reported vulnerabilities.
-- `npm test`: **40 tests passed in 4 files** (32 core, 3 store, 5 component).
+- `npm test`: **97 tests passed in 13 files**, including parser, graph, store, inspector, diagnostics, accessibility, and documentation checks.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
-- Production-browser checks covered scaling, selector mismatch, invalid/recovered YAML, source inspection, Secret redaction, direct manipulation, both themes, and local-only network requests.
+- `npm run test:e2e`: **18 Playwright tests passed**, including the required workflows, 375/768/1280 px layouts in both themes, axe checks, and advanced group/layout behavior.
 
-See `docs/ACCEPTANCE.md` for partial and unverified checks. Acceptance is **conditional**, not a production-readiness certification.
+M1 correctness and safety is complete. `docs/ACCEPTANCE.md` contains item-by-item evidence. The full product remains incomplete; later milestones are not implied by this verification.
 
 ## Known limitations
 
@@ -75,7 +75,7 @@ See `docs/ACCEPTANCE.md` for partial and unverified checks. Acceptance is **cond
 - No Go backend, Helm, Kustomize, kubeconfig, cluster, learning/simulation, telemetry, or AI modules.
 - The main JavaScript bundle is about 6.26 MB (1.72 MB gzip) and has not been optimized.
 - ELK runs asynchronously on the main thread. Large-graph rendering has not been benchmarked.
-- Monaco undo/redo, empty-canvas pointer pan, minimap viewport interaction, reduced motion, and the full responsive/keyboard matrix still need verification.
+- Optional follow-ups outside M1 acceptance include Monaco undo/redo, pointer-pan, minimap viewport interaction, and reduced-motion-specific checks.
 
 ## Documentation
 

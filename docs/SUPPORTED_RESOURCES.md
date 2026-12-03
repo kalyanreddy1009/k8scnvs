@@ -10,29 +10,37 @@ All parsed resources retain identity, source location, labels, annotations, `spe
 
 | Kind/input | Generic normalization and declared rendering | Implemented semantic behavior | Explicit limits |
 | --- | --- | --- | --- |
-| `apps/v1` **Deployment** | Yes | Creates one expected ReplicaSet and expected Pods from `spec.replicas` and the pod template. Missing replicas defaults to 1. Hierarchy edges are `inferred`. | No rollout, controller status, observed ReplicaSets/Pods, or health. Replicas must be a nonnegative finite integer. No Deployment-specific schema validation beyond these rules. |
-| `v1` **Service** | Yes | A nonempty string selector creates one `selector` edge to every matching declared or expected Pod in the same namespace. Every selector key/value must match; extra Pod labels are allowed. Each edge retains the selector as `matchedLabels`. No match, including an empty selector, creates a warning and no selector edges. | Never creates a Service-to-Deployment selector edge. No Endpoints/EndpointSlices, DNS, routing, traffic, ports validation, or live service state. |
-| `v1` **Pod** | Yes | Declared Pods expose declared container names, images, and numeric container ports, and participate in Service selector matching. Expected Pods copy the Deployment pod-template labels and containers. | Expected Pods are created only from Deployments. No scheduling, readiness, running state, init-container semantics, or full Pod validation. |
+| `apps/v1` **Deployment** | Yes | Creates one expected ReplicaSet and expected Pods from `spec.replicas` and the pod template. Missing or null replicas defaults to 1. Hierarchy edges are `inferred`. Selectors require matchLabels and/or all four matchExpressions operators and must match the template. | No rollout, controller status, observed ReplicaSets/Pods, or health. Replicas must be a nonnegative finite integer. More than 10 expected Pods becomes an ordered expandable `PodGroup`. |
+| `v1` **Service** | Yes | A nonempty string selector creates one `selector` edge to every matching declared or expected Pod in the same namespace. Every selector key/value must match; extra Pod labels are allowed. Each edge retains the selector as `matchedLabels`. Selectorless and ExternalName Services receive factual EndpointSlice/CNAME explanations. Scaled-to-zero workloads are distinguished from wrong selectors. Numeric and named targetPort values are validated; unresolved resolution is a warning, not a false observed failure. | Never creates a Service-to-Deployment selector edge. No Endpoints/EndpointSlices, DNS, routing, or live service state. No match creates a warning unless the workload is scaled to zero or the Service is intentionally selectorless. |
+| `v1` **Pod** | Yes | Declared Pods expose declared container names, images, and numeric container ports, and participate in Service selector matching. Expected Pods copy the Deployment pod-template labels and containers and remain ordered 1..N. | Expected Pods are created only from Deployments. Large replica sets render as one expandable `PodGroup`. No scheduling, readiness, running state, init-container semantics, or full Pod validation. |
 | **ReplicaSet** | Yes, when explicitly declared | An expected ReplicaSet is synthesized only as part of Deployment expansion. | A declared ReplicaSet receives no owner, replication, or Pod-expansion semantics. |
-| `v1` **Secret** | Yes | Generic declared node plus redaction of `data` and `stringData` at the graph/inspector raw-model boundary. | No Kubernetes Secret validation or secure storage. See the security note below. |
+| `v1` **List / SecretList** | Yes | `items` are expanded into independently normalized resources with document and item source locations. List-level `metadata.name` is not required. | Invalid items are isolated by document; no list-level runtime state is inferred. |
+| `serving.knative.dev/v1` **Service** | Generic declared node | No core `v1` Service selector, warning, or targetPort behavior is borrowed by kind name alone. | No Knative-specific semantics. |
+| `metadata.generateName` | Yes | Accepted instead of `metadata.name`; identity contains an explicit placeholder marker and a document/item suffix for uniqueness. | No fabricated API-server suffix or observed identity. |
+| `v1` **Secret** | Yes | Generic declared node plus redaction of `data` and `stringData` at the graph/inspector raw-model boundary. Nested List Secrets, last-applied configuration, other manifest-bearing annotations, and parser error details are also sanitized. | No Kubernetes Secret validation or secure storage. See the security note below. |
 | Other recognized built-in kinds, including ConfigMap, StatefulSet, DaemonSet, Job, Ingress, and Namespace | Yes | None beyond generic identity/category display and the general rules above. | Do not infer workload expansion, networking, storage, RBAC, or configuration relationships from category coloring. |
 | Unknown kinds and custom resources | Yes, when `apiVersion`, `kind`, and `metadata.name` are valid | Generic declared node with `unknown` category; raw structure remains inspectable. | No CRD discovery or custom semantic relationships. |
+
+## Scope and API identity
+
+Scope is determined by API group + kind. The cluster-scoped map includes Namespace, Node, PersistentVolume, StorageClass, VolumeAttachment, CSIDriver, CSINode, ClusterRole, ClusterRoleBinding, CustomResourceDefinition, PriorityClass, RuntimeClass, IngressClass, GatewayClass, APIService, and webhook configurations. Known namespaced resources may default to `default`; unknown custom resources instead use `scope: unknown` and never receive an assumed scope. Same-kind resources in another API group do not inherit scope or semantic rules.
 
 ## Deployment expansion and caps
 
 For each valid Deployment:
 
 1. Create one expected ReplicaSet and a Deployment → ReplicaSet `inferred` edge.
-2. Render `min(spec.replicas, 100)` expected Pods, each with a ReplicaSet → Pod `inferred` edge.
+2. Render at most 100 expected Pods per Deployment and at most 500 expected nodes globally, including group members.
 3. Preserve the declared replica count on the Deployment and expected ReplicaSet even when rendering is capped.
-4. Emit a warning when replicas exceed 100 and additional expected Pods are omitted.
-5. With zero replicas, retain the expected ReplicaSet but create no expected Pods; a Service therefore may warn that it matched no Pods.
+4. With more than 10 expected Pods, create one ordered expandable `PodGroup`; the group and its selector relationships represent real expected members, not a fabricated workload.
+5. Emit a warning when per-Deployment or global limits omit expected resources.
+6. With zero replicas, retain the expected ReplicaSet but create no expected Pods; a matching Service reports that the workload is scaled to 0 rather than claiming a wrong selector.
 
 These are static, expected objects derived from source—not observed cluster resources.
 
 ## Selector semantics
 
-The exported `matchesLabels(selector, labels)` helper implements subset matching. Service graph construction additionally requires a **nonempty** selector and identical Service/Pod namespaces. A mismatch removes selector relationships on the next valid analysis while leaving the expected controller hierarchy intact. Neither matching nor mismatching proves that endpoints or traffic exist.
+The exported `matchesLabels(selector, labels)` helper implements subset matching. `matchesLabelSelector` additionally supports In, NotIn, Exists, and DoesNotExist, with all requirements ANDed and NotIn accepting an absent key. Service graph construction requires a **nonempty** selector and identical Service/Pod namespaces. A mismatch removes selector relationships on the next valid analysis while leaving the expected controller hierarchy intact. Selectorless and ExternalName Services are explained separately, and targetPort validation never turns `containerPort` into proof of process availability. Neither matching nor mismatching proves that endpoints or traffic exist.
 
 ## Secret handling
 
