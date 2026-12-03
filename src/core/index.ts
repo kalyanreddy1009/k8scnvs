@@ -356,6 +356,7 @@ export function parseManifest(
   try {
     documents = parseAllDocuments(source, {
       version: '1.2',
+      merge: true,
       lineCounter,
       prettyErrors: false,
     })

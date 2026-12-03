@@ -41,6 +41,12 @@ YAML source
 
 **Dependency rule:** rendering depends on core models; core models never import React, Zustand, Monaco, React Flow, ELK, or browser UI APIs.
 
+## YAML 1.1 versus 1.2 behavior
+
+KubeCanvas parses with YAML 1.2 semantics and explicitly enables merge keys. YAML 1.1 commonly enables `<<` merge keys by default; YAML 1.2 implementations may require an opt-in. Aliases are document-local, and the existing `maxAliasCount: 100` guard remains in place to limit expansion attacks.
+
+YAML 1.1 treats unquoted `yes`, `no`, `on`, and `off` as booleans, while the YAML 1.2 core schema treats them as strings. This matters for labels and selectors: Kubernetes expects string values. KubeCanvas accepts those strings under YAML 1.2 but emits a located interoperability warning whenever the source scalar is unquoted, recommending explicit quotes so YAML 1.1 tools do not produce a non-string value. Quoted equivalents do not warn.
+
 ## Current repository structure
 
 ```text
