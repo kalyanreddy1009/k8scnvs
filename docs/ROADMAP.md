@@ -12,7 +12,7 @@ This roadmap uses the original **Phase 0–8** numbering. “Implemented” desc
 
 ## Phase 1 — Functioning shell and basic file handling
 
-**Status: Implemented for the local single-file slice; persistence and backend work deferred**
+**Status: PARTIAL — the local single-file shell works; persistence and backend work remain deferred**
 
 - Dark/light workbench, navigation rail, searchable resource explorer, graph/editor/inspector/diagnostics regions.
 - Local Monaco bundle and worker; YAML editing, source navigation, import up to 1 MiB, unsaved-change confirmation, and source download.
