@@ -196,6 +196,19 @@ Running 18 tests using 1 worker
 
 The Playwright run includes 12 workflow tests, six responsive + axe tests at 375/768/1280 in dark/light themes, and two advanced graph tests in dark/light themes. `npm ci` and the Playwright dependency installation both reported zero vulnerabilities.
 
-## Next implementation step
+## M2 execution
 
-M1 is complete. Await the user's `continue` instruction before starting M2.
+### Task 1 — baseline inventory and measurements: done
+
+- Added `scripts/measure-m2.mjs`, a reproducible real-Chromium benchmark for 500 rendered Pods, browser analysis, long tasks, and production gzip sizes. It asserts graph size and absence of page errors.
+- Recorded full evidence in `docs/m2-baseline.json` and `docs/M2_PERFORMANCE.md`, including machine, browser, and method.
+- Environment: Windows 10.0.26300 x64, Intel i7-8750H, 12 logical CPUs, 15.9 GiB RAM, Node v26.13.1, Chromium 159.0.8154.6.
+- Initial JavaScript: 6,280,893 bytes / 1,702,160 gzip bytes. All emitted JavaScript: 16,404,883 bytes / 4,041,262 gzip bytes.
+- Seven analysis runs: median 46.5 ms, p95/max 72.3 ms; analysis longest task 184 ms. Import/layout: 1,714 ms wall time, 498 ms longest task. Five measured tasks exceeded 100 ms. Targets were not changed.
+- Verification: `npm test` — 13 files, 97 tests passed; `npm run typecheck` — exit 0; `npm run lint` — exit 0; `npm run build` — exit 0; `npm run test:e2e` — 18 tests passed, including all six axe-responsive combinations.
+
+**Done:** approved plan update and task 1 baseline.
+
+**In progress:** none; task 1 is committed.
+
+**Exact next step:** task 2 (original plan task 5), split `src/core/index.ts` into parser/model/relationships/graph/redaction modules behind the existing public API, preserving every import and test.
