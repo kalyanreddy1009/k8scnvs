@@ -52,8 +52,14 @@ YAML 1.1 treats unquoted `yes`, `no`, `on`, and `off` as booleans, while the YAM
 ```text
 src/
   core/
-    index.ts                 # Pure public DTOs, parser, graph rules, redaction
-    index.test.ts            # Parser/graph/security behavior
+    index.ts                 # Stable public DTO and function exports
+    model.ts                 # Resource DTOs, identity, scope, categories
+    parser.ts                # YAML parsing, normalization, validation
+    relationships.ts         # Selector evaluation and relationship DTO creation
+    graph.ts                 # Declared/expected graph construction
+    redaction.ts             # Recursive Secret and parser-message redaction
+    analysis.ts              # Per-document current/stale analysis merge
+    *.test.ts                # Parser/graph/security behavior
   store/
     workspace.ts             # Zustand source/analysis/selection state
     workspace.test.ts        # Valid commit, invalid retention, recovery
@@ -68,7 +74,7 @@ docs/                        # Architecture, API, support, design, evidence
 server/                      # Not implemented; reserved for a future local helper
 ```
 
-`src/core/index.ts` is intentionally a single pure module in this slice. Parser/model/relationship/graph responsibilities are separate functions, not yet separate packages. This avoids premature abstraction while preserving the dependency boundary.
+`src/core/index.ts` is the stable public barrel. Implementation is split into pure model, parser, relationship, graph, redaction, and analysis modules; existing consumers keep their imports unchanged. Dependency direction stays UI → core barrel → implementation modules, with no React, Zustand, Monaco, or React Flow imports in core.
 
 ## Resource and provenance model
 

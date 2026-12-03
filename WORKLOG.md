@@ -207,8 +207,15 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Seven analysis runs: median 46.5 ms, p95/max 72.3 ms; analysis longest task 184 ms. Import/layout: 1,714 ms wall time, 498 ms longest task. Five measured tasks exceeded 100 ms. Targets were not changed.
 - Verification: `npm test` — 13 files, 97 tests passed; `npm run typecheck` — exit 0; `npm run lint` — exit 0; `npm run build` — exit 0; `npm run test:e2e` — 18 tests passed, including all six axe-responsive combinations.
 
-**Done:** approved plan update and task 1 baseline.
+### Task 2 — core module split: done
 
-**In progress:** none; task 1 is committed.
+- Preserved `src/core/index.ts` as the public barrel and moved implementation to `model.ts`, `parser.ts`, `relationships.ts`, `graph.ts`, `redaction.ts`, and `analysis.ts` without changing behavior or consumer imports.
+- Verified no React, Zustand, Monaco, or React Flow imports exist anywhere in `src/core`.
+- Updated `docs/ARCHITECTURE.md` with the actual module boundaries.
+- Verification: `npm test` — 13 files, 97 tests passed; `npm run typecheck` — exit 0; `npm run lint` — exit 0; `npm run build -- --logLevel error` — exit 0; `npm run test:e2e` — 18 tests passed.
 
-**Exact next step:** task 2 (original plan task 5), split `src/core/index.ts` into parser/model/relationships/graph/redaction modules behind the existing public API, preserving every import and test.
+**Done:** approved plan update, task 1 baseline, and task 2 core split.
+
+**In progress:** none; task 2 is committed.
+
+**Exact next step:** task 3 (original plan task 3), add failing multi-file identity, cross-file selector, stale-isolation, duplicate-location, and variant tests before implementing versioned files and editor tabs.
