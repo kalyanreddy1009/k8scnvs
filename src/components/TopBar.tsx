@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, RefObject } from 'react'
 import {
   Box,
   Download,
   Laptop,
   Moon,
+  PanelLeftOpen,
   Sun,
   Upload,
   X,
@@ -16,9 +17,11 @@ const MAX_FILE_SIZE = 1024 * 1024
 interface TopBarProps {
   theme: 'dark' | 'light'
   onToggleTheme: () => void
+  onOpenExplorer?: () => void
+  explorerTriggerRef?: RefObject<HTMLButtonElement | null>
 }
 
-export function TopBar({ theme, onToggleTheme }: TopBarProps) {
+export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRef }: TopBarProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
@@ -108,9 +111,22 @@ export function TopBar({ theme, onToggleTheme }: TopBarProps) {
         </span>
       </div>
       <div className="topbar-actions">
+        {onOpenExplorer && (
+          <button
+            ref={explorerTriggerRef}
+            className="icon-button mobile-explorer-trigger"
+            type="button"
+            onClick={onOpenExplorer}
+            aria-label="Open project explorer"
+            title="Open project explorer"
+          >
+            <PanelLeftOpen size={17} aria-hidden="true" />
+          </button>
+        )}
         <button
           className="button secondary import-button"
           type="button"
+          aria-label="Import YAML manifest"
           onClick={() => inputRef.current?.click()}
           disabled={importing}
         >
@@ -128,6 +144,7 @@ export function TopBar({ theme, onToggleTheme }: TopBarProps) {
         <button
           className="button secondary download-button"
           type="button"
+          aria-label="Download current YAML"
           onClick={handleDownload}
         >
           <Download size={15} aria-hidden="true" />

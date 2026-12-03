@@ -41,6 +41,10 @@ export default function App() {
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const inspectorWasOpen = useRef(false)
   const returnFocusRef = useRef<HTMLElement | null>(null)
+  const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false)
+  const explorerDialogRef = useRef<HTMLDialogElement | null>(null)
+  const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const mobileExplorerWasOpen = useRef(false)
   const hasInspector = useWorkspaceStore(
     (state) => state.selectedNodeId !== null || state.selectedEdgeId !== null,
   )
@@ -83,6 +87,50 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame)
   }, [hasInspector, clearSelection])
 
+  useEffect(() => {
+    const dialog = explorerDialogRef.current
+    if (!dialog) return
+    if (mobileExplorerOpen) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') dialog.showModal()
+        else dialog.setAttribute('open', '')
+        dialog.querySelector('input')?.focus()
+      }
+      mobileExplorerWasOpen.current = true
+      return
+    }
+    if (mobileExplorerWasOpen.current) {
+      mobileExplorerWasOpen.current = false
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') dialog.close()
+        else dialog.removeAttribute('open')
+      }
+      explorerTriggerRef.current?.focus()
+    }
+  }, [mobileExplorerOpen])
+
+  useEffect(() => {
+    const dialog = explorerDialogRef.current
+    if (!dialog) return
+    const handleCancel = (event: Event) => {
+      event.preventDefault()
+      setMobileExplorerOpen(false)
+    }
+    dialog.addEventListener('cancel', handleCancel)
+    return () => dialog.removeEventListener('cancel', handleCancel)
+  }, [])
+
+  useEffect(() => {
+    if (!mobileExplorerOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setMobileExplorerOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [mobileExplorerOpen])
+
   return (
     <div className="app-shell">
       <TopBar
@@ -90,6 +138,8 @@ export default function App() {
         onToggleTheme={() =>
           setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
         }
+        onOpenExplorer={() => setMobileExplorerOpen(true)}
+        explorerTriggerRef={explorerTriggerRef}
       />
       <div className="app-body">
         <NavigationRail />
@@ -140,6 +190,13 @@ export default function App() {
               </div>
               {hasInspector && <Inspector />}
             </div>
+            <dialog
+              ref={explorerDialogRef}
+              className="mobile-explorer-dialog"
+              aria-label="Project and resource explorer"
+            >
+              <ProjectExplorer onCollapse={() => setMobileExplorerOpen(false)} />
+            </dialog>
             <DiagnosticsPanel />
           </ErrorBoundary>
         </main>
