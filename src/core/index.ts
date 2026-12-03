@@ -33,6 +33,7 @@ export interface NormalizedResource {
   raw: Record<string, unknown>
   source: SourceLocation
   provenance: 'declared'
+  nameIsPlaceholder?: boolean
 }
 
 export interface LabelSelectorRequirement {
@@ -72,6 +73,7 @@ export interface ResourceNode {
   containers: ContainerSummary[]
   raw?: Record<string, unknown>
   synthetic: boolean
+  nameIsPlaceholder?: boolean
 }
 
 export interface ResourceRelationship {
@@ -467,15 +469,13 @@ export function parseManifest(
         ...location,
       })
     }
-    if (
-      !isRecord(value.metadata) ||
-      typeof value.metadata.name !== 'string' ||
-      value.metadata.name.trim() === ''
-    ) {
+    const hasName = isRecord(value.metadata) && typeof value.metadata.name === 'string' && value.metadata.name.trim() !== ''
+    const hasGenerateName = isRecord(value.metadata) && typeof value.metadata.generateName === 'string' && value.metadata.generateName.trim() !== ''
+    if (!hasName && !hasGenerateName) {
       diagnostics.push({
         id: `resource-name-${documentIndex}`,
         severity: 'error',
-        message: `Document ${documentIndex + 1} requires metadata.name as a non-empty string.`,
+        message: `Document ${documentIndex + 1} requires metadata.name or metadata.generateName as a non-empty string.`,
         ...location,
       })
     }
@@ -496,13 +496,15 @@ export function parseManifest(
     const apiVersion = value.apiVersion as string
     const kind = value.kind as string
     const metadata = value.metadata as Record<string, unknown>
-    const name = metadata.name as string
+    const nameIsPlaceholder = !hasName
+    const name = nameIsPlaceholder ? `${metadata.generateName as string}<placeholder>` : metadata.name as string
     const namespace = CLUSTER_SCOPED_KINDS.has(kind)
       ? ''
       : typeof metadata.namespace === 'string' && metadata.namespace !== ''
         ? metadata.namespace
         : 'default'
-    const id = resourceId(apiVersion, kind, namespace, name)
+    const baseId = resourceId(apiVersion, kind, namespace, name)
+    const id = nameIsPlaceholder ? `${baseId}#${location.document}/${location.item ?? 0}` : baseId
     const spec = isRecord(value.spec) ? value.spec : {}
 
     const resource: NormalizedResource = {
@@ -517,6 +519,7 @@ export function parseManifest(
       raw: value,
       source: location,
       provenance: 'declared',
+      ...(nameIsPlaceholder ? { nameIsPlaceholder: true } : {}),
     }
 
     resource.labels = validatedStringRecord(metadata.labels, 'metadata.labels', resource, document, diagnostics)
@@ -768,9 +771,9 @@ function validateWorkloadConfiguration(
 }
 
 function deploymentReplicas(resource: NormalizedResource, diagnostics: Diagnostic[]): number | undefined {
-  if (!Object.hasOwn(resource.spec, 'replicas')) return 1
-
   const replicas = resource.spec.replicas
+  if (replicas === null || replicas === undefined) return 1
+
   if (typeof replicas !== 'number' || !Number.isFinite(replicas) || !Number.isInteger(replicas) || replicas < 0) {
     diagnostics.push({
       id: `deployment-replicas-${resource.id}`,
@@ -844,6 +847,7 @@ export function buildResourceGraph(
       containers: resource.kind === 'Pod' ? summarizeContainers(resource.spec) : [],
       raw: redactResource(resource.raw),
       synthetic: false,
+      ...(resource.nameIsPlaceholder ? { nameIsPlaceholder: true } : {}),
     }
 
     if (isSelectorWorkload(resource) && resource.kind === 'Deployment') {

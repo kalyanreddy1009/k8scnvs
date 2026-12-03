@@ -286,7 +286,7 @@ describe('resource graph', () => {
     )).toBe(true)
   })
 
-  it.each([-1, 1.5, 'three', null, '.inf'])('rejects invalid Deployment replicas: %j', (replicas) => {
+  it.each([-1, 1.5, 'three', '.inf'])('rejects invalid Deployment replicas: %j', (replicas) => {
     const result = analyzeManifest(deploymentDocument(replicas))
 
     expect(result.valid).toBe(false)
