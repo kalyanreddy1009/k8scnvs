@@ -427,8 +427,9 @@ spec:
     expect(result.valid).toBe(true)
     expect(result.graph.edges.filter((edge) => edge.type === 'selector')).toEqual([])
     expect(result.diagnostics.some((diagnostic) =>
-      diagnostic.severity === 'warning' && diagnostic.message.includes('selector {}'),
+      diagnostic.severity === 'info' && diagnostic.message.includes('EndpointSlice'),
     )).toBe(true)
+    expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('matched no'))).toBe(false)
   })
 })
 

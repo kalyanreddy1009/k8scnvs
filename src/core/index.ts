@@ -937,7 +937,30 @@ export function buildResourceGraph(
   const pods = nodes.filter((node) => node.kind === 'Pod')
   for (const service of resources) {
     if (!isCoreService(service)) continue
+
+    if (service.spec.type === 'ExternalName') {
+      diagnostics.push({
+        id: `service-external-name-${service.id}`,
+        severity: 'info',
+        message: `ExternalName Service "${displayName(service)}" maps its cluster DNS name to ${typeof service.spec.externalName === 'string' ? service.spec.externalName : 'the configured external name'} using a CNAME record; it does not select Pods.`,
+        ...service.source,
+        resourceId: service.id,
+      })
+      continue
+    }
+
     const selector = stringRecord(service.spec.selector)
+    if (Object.keys(selector).length === 0) {
+      diagnostics.push({
+        id: `service-selectorless-${service.id}`,
+        severity: 'info',
+        message: `Service "${displayName(service)}" has no selector; EndpointSlice objects are not created automatically and must be managed separately.`,
+        ...service.source,
+        resourceId: service.id,
+      })
+      continue
+    }
+
     const matchingPods =
       Object.keys(selector).length === 0
         ? []
@@ -960,10 +983,19 @@ export function buildResourceGraph(
     }
 
     if (matchingPods.length === 0) {
+      const scaledToZero = resources.some((workload) =>
+        isSelectorWorkload(workload) &&
+        workload.kind === 'Deployment' &&
+        workload.namespace === service.namespace &&
+        workload.spec.replicas === 0 &&
+        matchesLabels(selector, deploymentTemplate(workload).labels),
+      )
       diagnostics.push({
-        id: `service-no-matching-pods-${service.id}`,
+        id: scaledToZero ? `service-scaled-zero-${service.id}` : `service-no-matching-pods-${service.id}`,
         severity: 'warning',
-        message: `Service "${displayName(service)}" selector ${formatLabels(selector)} matched no declared or expected Pods in its namespace.`,
+        message: scaledToZero
+          ? `Service "${displayName(service)}" selector ${formatLabels(selector)} matched no declared or expected Pods because the matching workload is scaled to 0.`
+          : `Service "${displayName(service)}" selector ${formatLabels(selector)} matched no declared or expected Pods in its namespace.`,
         ...service.source,
         resourceId: service.id,
       })
