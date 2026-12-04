@@ -30,6 +30,12 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - **Per-kind evidence:** `docs/m3-task1.json` records the filename, raw bytes, gzip bytes, and `initial: false` status for every new schema chunk.
 - **Registry tests:** 194 unit/component tests pass, including required-kind contracts, group+kind isolation, real expanded schema fixtures, and the existing M1/M2 suite.
 
+## M3 views, inspector, exports, and rendering
+
+- **New runtime dependencies:** none. Seven views use the existing graph and React Flow; applicable inspector tabs use the existing registry and YAML serializer.
+- SVG uses native string/XML escaping, PNG and single-page PDF use native browser Image/canvas/Blob APIs, and PDF object assembly is local code. No export, rasterization, or PDF package was added. Diagram and raster modules are lazy chunks.
+- Production measurement after all M3 implementation recorded an initial entry of **221,334 gzip bytes**, under the unchanged 350,000-byte limit. Exact raw/gzip asset evidence is in `docs/m3-performance-after.json`; rendering evidence is in `docs/M3_PERFORMANCE.md`.
+
 ## Advisory note
 
 After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.

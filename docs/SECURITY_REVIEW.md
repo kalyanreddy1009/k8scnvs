@@ -56,3 +56,18 @@ The fixes were returned to the same independent reviewer through two verificatio
 - The original stale `savedSource`, migration backup, tombstone, all-variant, and ZIP-allocation findings remain closed.
 
 The reviewer worked read-only and did not execute tests. All test results quoted in this document were executed separately in the main session.
+
+# M3 export security review
+
+An independent read-only audit inspected `src/components/ExportMenu.tsx`, `TopBar.tsx`, every `src/exporters/` production module, and their unit/browser fixtures after commit `722d49f`. The review contract required redacted diagrams/reports, exact graph relationships, safe XML/binary output, and per-action source/project Secret confirmation independently of persistence consent.
+
+**Final verdict: no critical or high findings.** The reviewer confirmed:
+
+- Project confirmation covers the exact exported object and every variant's `source` and `savedSource`; cancellation returns before download.
+- YAML cancellation prevents both download and `markSaved()`.
+- Inventory/node DTOs exclude raw manifests and specs; relationship output uses existing graph edges only.
+- SVG uses display metadata, escapes XML text/attributes, and does not serialize Secret configuration.
+- Rasterization revokes object URLs on success/failure; PDF embeds JPEG bytes with generated lengths and byte-accurate offsets.
+- Blob/JSON download helpers provide no alternate disclosure path.
+
+Residual risk: raster/download have no dedicated unit tests; their principal paths are covered by the real Playwright export workflow, including decoded nonblank PNG and PDF structure. The reviewer changed no files and ran no suites. Main-session final results were 219 unit/component tests, 61 browser tests, and 16 dedicated accessibility tests, all passing.

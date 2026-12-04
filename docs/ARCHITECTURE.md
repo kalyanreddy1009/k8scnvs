@@ -201,11 +201,11 @@ Before enabling the helper, test missing/wrong Host, Origin, and token; rebindin
 
 | Risk | Current treatment | Next decision |
 | --- | --- | --- |
-| Development main-thread rendering | Worker analysis is under 200 ms, but 8 tasks exceed 100 ms and the longest is 665 ms in the final measurement. | Preserve the target; profile production rendering and avoid hiding costs behind lazy chunks. |
+| Main-thread rendering | M2 development missed the target. M3 production now measures 0 tasks over 100 ms (maximum 81 ms) after frame-aligned large-layout commits; analysis maxima are 63.1 ms direct and 92.1 ms worker. | Preserve the unchanged benchmark and re-measure future view/rendering changes on production builds. |
 | Whole-variant graph recomputation | Correct for current projects; latest-job worker sequencing and position reuse are covered. | Add incremental parsing/relationship patches only with evidence that they preserve stale/duplicate semantics. |
-| Schema coverage is Pod/Service/Deployment only | Real v1.34.12 strict schemas; other kinds report `schema unavailable`. | Expand the registry in M3 with per-kind provenance and lazy size measurements. |
+| Schema coverage | M3 has 27 pinned v1.34.12 lazy schemas and separate kind modules. CRDs, Gateway resources, Knative, and custom resources explicitly report `schema unavailable`. | Add schema coverage only with provenance and per-kind bundle evidence; never substitute invented schemas. |
 | Offline fallback needs cached local assets | Offline behavior is verified after explicit preload; no service worker or cold-offline install claim exists. | Decide separately whether installable offline packaging is required. |
-| Secret source can be persisted by explicit opt-in | Default-deny, clear not-saved states, revocation deletion, and no encryption claim. | Review every export/AI/telemetry path; do not broaden credential storage silently. |
+| Secret source can be persisted or source-exported by explicit consent | Default-deny storage, clear not-saved states, revocation deletion, per-action source/project confirmation, redacted diagrams/reports, and no encryption claim. Independent M3 export review found no critical/high findings. | Review every future AI/telemetry path; do not broaden credential storage or export silently. |
 | Existing Monaco dependency advisories | Two moderate dompurify advisories are documented; no breaking downgrade was forced. | Reassess upstream fixes and Monaco upgrades without destabilizing editor behavior. |
 | Reduced-motion and complete keyboard audits | Existing keyboard/axe matrices pass; reduced-motion-specific checks remain limited. | Keep as an explicit follow-up rather than claiming exhaustive accessibility. |
 

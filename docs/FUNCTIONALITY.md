@@ -1,6 +1,6 @@
 # Functionality inventory
 
-This inventory was recorded before M2 and is rechecked at M2 completion. It proves the M1 feature set has not regressed and records each M2 addition with evidence. The development main-thread long-task target remains a documented miss.
+This inventory was recorded before M2 and is rechecked at each milestone. It proves the M1/M2 feature set has not regressed and records each addition with evidence. The M2 development long-task miss remains documented; the M3 production target passes.
 
 ## Current user-visible features
 
@@ -46,4 +46,19 @@ This inventory was recorded before M2 and is rechecked at M2 completion. It prov
 
 ## Inventory difference at M2 completion
 
-No M1 functionality was removed: all 97 original unit/component tests and 18 original browser tests still pass. M2 adds the capabilities above, with the stated main-thread limitation. Current exact totals and command output are recorded in `WORKLOG.md` and `docs/ACCEPTANCE.md`. No M3 feature is claimed.
+No M1 functionality was removed: all 97 original unit/component tests and 18 original browser tests still pass. M2 adds the capabilities above, with the stated main-thread limitation. Current exact totals and command output are recorded in `WORKLOG.md` and `docs/ACCEPTANCE.md`. No M3 feature is claimed in this historical M2 section.
+
+## M3 capabilities and evidence
+
+| Capability | Implementation and acceptance proof |
+| --- | --- |
+| Kind registry and expanded schemas | Separate API-group + kind modules cover section 8 resources with 27 lazy, pinned v1.34.12 schemas. CRDs, Gateway resources, Knative, and custom resources explicitly return `schema unavailable`. Registry/schema contracts retain all earlier tests. |
+| Complete resource/reference semantics | Actual-field explicit, selector, inferred, and unresolved references include grants, RBAC, storage, scaling, NetworkPolicy, and scheduling. StatefulSet ordinals/claims, ReplicaSet/Job expansion, and eligible-node DaemonSet scheduling preserve provenance; CronJobs and empty Node sets invent no Pods. Missing targets say exactly `not found in this project`. |
+| Seven views of one graph | `src/components/graphViews.ts` filters the same node/edge IDs for Application, Network, Workload, Cluster, Storage, Security, and Namespace modes. Manual positions persist across modes and reload; query filtering, relationship highlighting, and viewport-portal namespace/Node boundaries work in dark/light E2E. |
+| Applicable inspector tabs | Registry summaries/explanations, redacted annotations/configuration, source relationships, and synthetic-resource behavior determine visible tabs. Roving Arrow/Home/End navigation and axe pass every applicable tab at 375/768/1280 in both themes. |
+| Safe exports | Standalone SVG, decoded nonblank PNG, single-page PDF, allowlisted inventory/relationship JSON, exact source YAML, and full project JSON are downloaded as real browser files. Reports/diagrams exclude Secret configuration; source/project confirmation is per action and scans every variant's current/saved source. Independent export review ended with no critical/high findings. |
+| Production rendering target | Secret-hint prefiltering avoids unnecessary main-thread YAML parsing; full layouts over 200 nodes commit in frame-aligned 100-node chunks without changing final IDs/edges/positions. The unchanged 500-node production assertion passes with analysis max 63.1 ms, worker max 92.1 ms, and 0 tasks over 100 ms (maximum 81 ms). See `docs/M3_PERFORMANCE.md`. |
+
+## Inventory difference at M3 completion
+
+No `docs/FUNCTIONALITY.md` entry or earlier test was removed. The legacy `design` view mode migrates to `application`; inspector keyboard tests now include the applicable Configuration tab; migration tests explicitly prove the old value remains in the readable backup. These are intentional M3 behavior changes, not lost functionality. Exact final totals and command output are in `WORKLOG.md` and `docs/ACCEPTANCE.md`.

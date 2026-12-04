@@ -172,3 +172,86 @@ Analysis and bundle targets pass. The main-thread target fails with real numbers
 ## Proposed M3
 
 The detailed plan is in `docs/ROADMAP.md`: kind registry/schema expansion, complete resource/reference fixtures, seven views of one graph, applicable inspector tabs, redacted SVG/PNG/PDF/project exports, and production rendering/incremental-update profiling. It begins only after an explicit user instruction.
+
+# M3 acceptance: resources, views, exports, and production rendering
+
+## Decision
+
+**M3 is complete.** All six approved tasks are implemented and committed locally, all M1/M2 functionality remains, and the independent export security review ended with **no critical or high findings**. The unchanged production analysis, main-thread, accessibility, and initial-bundle targets pass. M4 is proposed but not approved or started.
+
+## Task evidence
+
+| Task | Commit and evidence |
+| --- | --- |
+| 1. Kind registry and schema expansion | `99936e7`: separate API-group + kind modules and 27 lazy pinned v1.34.12 schemas. CRDs, Gateway resources, Knative, and custom resources explicitly report `schema unavailable`. At task completion: 194 unit/component tests and 215,069 initial gzip bytes. |
+| 2. Complete resource/reference semantics | `aa4b181`: actual-field references/grants, unresolved targets, workload expansion, ordinals/claims, scheduling, storage/RBAC/scaling, and exact `not found in this project` behavior. At task completion: 204 unit/component and 48 browser tests. |
+| 3. Seven views of one graph | `c6540af`: Application, Network, Workload, Cluster, Storage, Security, and Namespace filters preserve graph IDs and real dragged positions. Query/highlight controls and viewport-portal boundaries avoid ResizeObserver loops. Seven view-model tests and two themed end-to-end mode/persistence/collapse tests pass. |
+| 4. Applicable inspector tabs | `5c09f17`: registry explanations, redacted annotations/configuration, applicable Relationships/YAML tabs, and roving keyboard order. Six width/theme tests run axe on every applicable Service tab; focused inspector/contrast tests pass. |
+| 5. Safe exports | `722d49f`: real SVG, decoded nonblank PNG, single-page PDF, allowlisted inventory/relationship JSON, byte-exact YAML, and project JSON. Cancelled exports produce no file; accepted source/project exports require explicit Secret confirmation. Independent review found no critical/high findings. |
+| 6. Production rendering | `3c768e7`: Secret-hint prefiltering and frame-aligned large-layout commits. `docs/M3_PERFORMANCE.md` records before/after method, environment, exact values, raw JSON, and CPU profiles. The unchanged `--assert-targets` run exited 0. |
+| Legacy expectation alignment | `f25dd01`: migration now explicitly starts with `design`, expects `application`, and verifies the backup retains `design`; keyboard E2E includes Configuration. All four originally failing legacy assertions passed before the final full suite. |
+
+## Exact final verification output
+
+```text
+npm test
+Test Files  28 passed (28)
+Tests       219 passed (219)
+
+npm run typecheck
+tsc -b --pretty false
+(exit 0)
+
+npm run lint
+eslint .
+(exit 0)
+
+npm run build -- --logLevel error
+tsc -b && vite build --logLevel error
+(exit 0)
+
+npm run test:bundle
+initialGzipBytes: 221334
+limit: 350000
+forbiddenLanguages: []
+forbiddenWorkers: []
+
+npm run test:e2e -- --reporter=line
+Running 61 tests using 1 worker
+61 passed (5.7m)
+
+npx playwright test e2e/responsive.spec.ts e2e/inspector.spec.ts e2e/exports.spec.ts -g "responsive layout|applicable inspector tabs|export menu accessibility" --reporter=line
+Running 16 tests using 1 worker
+16 passed (1.9m)
+```
+
+The 61 browser tests include every earlier workflow; seven views in both themes; every applicable inspector tab with axe at 375/768/1280 in both themes; responsive axe matrices; real SVG/PNG/PDF/JSON/YAML downloads and export-menu axe at 375/1280 in both themes; references/expansion; folder/ZIP safety; persistence/migrations; workers; and real Monaco Control+Space/Enter and Shift+Alt+F both online and offline. The offline worker test intentionally logs its fallback warning while passing.
+
+## Final production measurements
+
+Environment and method are unchanged between before/after runs: Windows 10.0.26300 x64, Intel i7-8750H, 12 logical CPUs, 15.9 GiB RAM, Node v26.13.1, Chromium 159.0.8154.6, 500 Pods at 1280×900 served by `vite preview`.
+
+| Measurement | Before | Final | Result |
+| --- | ---: | ---: | --- |
+| Direct analysis median / max | 49.1 / 60.1 ms | 59.5 / 63.1 ms | <200 ms target passes |
+| Worker analysis median / max | 72.2 / 80.1 ms | 63.6 / 92.1 ms | <200 ms target passes |
+| Import + layout wall time | 2257 ms | 2199 ms | Recorded, not a target |
+| Import + layout tasks | 76, 102, 94, 216 ms | 53, 81, 72 ms | No task exceeds 100 ms |
+| All measured tasks over 100 ms | **2** | **0** | Target passes |
+| Initial JavaScript gzip | 220,114 bytes | 221,334 bytes | <350,000 bytes |
+
+Command: `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m3-performance-after.json` (exit 0). This is one Chromium/machine pair, not a cross-browser guarantee.
+
+## Export security review and no-loss check
+
+- The independent read-only audit inspected consent paths, every-variant `source`/`savedSource` detection, allowlisted reports, exact graph edges, XML escaping, raster URL cleanup, PDF byte handling, and Blob downloads. Verdict: **no critical/high findings**. Its residual note is that raster/download are covered principally by real-browser tests rather than dedicated unit tests.
+- Diagrams/reports exclude raw resource configuration and Secret values. Source and project exports do not reuse persistence consent; each sensitive action asks separately, and cancellation prevents the download.
+- No functionality entry or earlier test was removed. Legacy `design` records migrate to `application`; Configuration is included in keyboard navigation; source YAML remains byte-for-byte exact after confirmed export.
+- No runtime dependency was added in M3. Diagram/raster exporters are lazy chunks and the initial bundle remains below budget.
+
+## Limitations and M4 boundary
+
+- Diagram export uses the selected view and saved layout, not transient search/highlight/boundary-collapse state. PDF is a single-page raster document, not selectable vector text.
+- CRDs, Gateway resources, Knative, and custom resources report `schema unavailable`; no live state, traffic, readiness, or exact scheduler outcome is fabricated.
+- Production performance is measured on one machine/browser. Cold-offline installation and exhaustive reduced-motion/Monaco interaction audits remain outside this acceptance.
+- M4 learning/simulation, M5 Helm/Kustomize, and M6 cluster/telemetry/AI are not implemented. The proposed six-task M4 plan is in `docs/ROADMAP.md` and requires a new explicit instruction.

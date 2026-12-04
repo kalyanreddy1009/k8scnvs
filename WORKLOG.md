@@ -324,6 +324,47 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 
 **Done:** both carry-over fixes and M3 tasks 1–2.
 
-**In progress:** M3 task 3, seven views of one graph.
+### Task 3 — seven views of one graph: done
 
-**Exact next step:** add failing view-model and seven-mode E2E tests, then implement Application architecture, Network flow, Workload hierarchy, Cluster infrastructure, Storage architecture, Security relationships, and Namespace view with shared IDs/edges and persistent positions.
+- Commit `c6540af` adds Application, Network, Workload, Cluster, Storage, Security, and Namespace modes over the same graph DTO, with query filtering, relationship highlighting, persistent view mode, and namespace/Node expand/collapse.
+- Manual positions survive real drag → mode-switch assertions in both themes. Legacy `design` state migrates to `application`; direct IndexedDB assertions verify saved view mode.
+- Boundary controls use React Flow's viewport portal rather than measured nodes, eliminating the reproduced ResizeObserver loop. A mode-switch regression test proves collapsed Cluster groups cannot hide Application resources.
+- Verification: 7 view-model tests and 2 themed seven-mode browser tests pass; typecheck/lint exit 0.
+
+### Task 4 — applicable inspector tabs and explanations: done
+
+- Commit `5c09f17` adds registry summaries/explanations, redacted annotations and Configuration, applicable Relationships/YAML tabs, and synthetic-resource behavior. Events stay absent without a cluster connection.
+- Roving keyboard order now includes Configuration. New tests cover standalone/related/synthetic kinds and Secret/embedded-annotation redaction.
+- New axe coverage exposed and fixed selected-row and Monaco YAML-key light-theme contrast plus keyboard-focusable scroll panels. Every applicable Service tab passes axe at 375/768/1280 in both themes.
+- Verification: 4 focused inspector test files plus contrast tests pass; 6 themed inspector browser tests pass.
+
+### Task 5 — safe export workflows: done
+
+- Commit `722d49f` adds standalone SVG, native-canvas PNG, single-page JPEG-backed PDF, allowlisted inventory/relationship JSON, byte-exact source YAML, and full project JSON. Diagram/raster code is lazy; no runtime dependency was added.
+- Reports/diagrams exclude raw configuration and Secret values. Source/project exports require per-action confirmation independently of storage consent; project detection covers every variant's `source` and `savedSource`.
+- Real browser downloads verify SVG metadata/legend/labels, PNG signature/decode/nonblank pixels, PDF objects/EOF, JSON DTOs, exact YAML, and cancelled/accepted Secret confirmations. PDF unit fixtures verify binary xref offsets.
+- Independent read-only export audit verdict: **no critical/high findings**. Residual note: raster/download rely principally on real-browser coverage rather than dedicated unit tests.
+- Verification: 219 unit/component tests in 28 files; 5 export browser tests (download workflow plus four themed axe cases); typecheck/lint/build/bundle exit 0.
+
+### Task 6 — production rendering follow-up: done
+
+- Commit `3c768e7` avoids full Secret classification parses for sources without Secret markers and splits full layouts above 200 nodes into 100-node, double-frame-aligned commits. Small/incremental updates remain atomic; cancellation, IDs, positions, and final graph counts are unchanged.
+- Before: direct analysis 49.1/60.1 ms, worker 72.2/80.1 ms, 2 tasks over 100 ms, longest 216 ms. After: direct 59.5/63.1 ms, worker 63.6/92.1 ms, **0 tasks over 100 ms, longest 81 ms**.
+- The unchanged `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m3-performance-after.json` command exited 0. Exact environment/method/raw JSON/CPU profiles and limitations are in `docs/M3_PERFORMANCE.md`.
+
+### Final integration and acceptance: done
+
+- Commit `f25dd01` updates three legacy browser files for intended M3 behavior: explicit `design` → `application` migration while preserving `design` in the readable backup, default `application` persistence, and Configuration in keyboard order. All four originally failing assertions passed before the full rerun.
+- `npm test` — 28 files, **219 tests passed**.
+- `npm run typecheck`, `npm run lint`, and `npm run build -- --logLevel error` — exit 0.
+- `npm run test:bundle` — **221,334 gzip bytes**, limit 350,000; `forbiddenLanguages: []`, `forbiddenWorkers: []`.
+- `npm run test:e2e -- --reporter=line` — **61 passed (5.7m)**, including real Monaco Control+Space/Enter and Shift+Alt+F online/offline.
+- Dedicated axe command — **16 passed (1.9m)** for responsive layouts, every applicable inspector tab, and export menus at required widths/themes.
+- Independent export review ended with no critical/high findings. Earlier task-3/4 agent attempts failed from provider 429/queue overload; no independent review is claimed for those tasks. Main-session diff review, failing tests, and browser evidence were used instead.
+- Updated README, architecture, API, dependencies, functionality, roadmap, acceptance, performance, and this worklog. No `docs/FUNCTIONALITY.md` entry was removed and no changes were pushed.
+
+**Done:** both carry-over fixes and all six M3 tasks, final documentation, independent export review, and final gates.
+
+**In progress:** none. M3 is complete; status is `WAITING`.
+
+**Exact next step:** wait for an explicit M4 instruction. The proposed six-task learning/analytical-simulation plan is in `docs/ROADMAP.md`; M4 is not approved and no M4 implementation has started.

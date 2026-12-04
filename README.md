@@ -1,6 +1,6 @@
 # KubeCanvas
 
-KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. This repository contains a working Phase 0–2 vertical slice: edit multi-file Kubernetes YAML, persist local projects safely, validate core resources with bundled schemas, and explore declared resources and expected workload relationships without a cluster.
+KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. This repository contains a working Phase 0–3 vertical slice: edit multi-file Kubernetes YAML, persist local projects safely, validate supported resources with bundled schemas, explore seven views of declared/expected relationships, and export redacted diagrams and reports without a cluster.
 
 It is not yet the complete eight-phase product. Helm, Kustomize, live clusters, simulation, telemetry, and AI are not implemented.
 
@@ -28,13 +28,13 @@ Open the local URL printed by Vite. No KubeCanvas backend, account, API key, or 
 - Versioned local projects and variants with create, rename, import, reopen, delete, autosave, saved layouts, revision conflicts, migration backups, and explicit quota/unavailable/blocked states.
 - Default-deny Secret persistence with direct/List/annotation detection, clear Not saved states, other-file saving, explicit opt-in, and revocation deletion. No encryption claim is made.
 - Safe folder and streamed ZIP ingestion with actual-byte size, count, depth, and compression-ratio limits. Failed imports preserve the current graph.
-- Real offline v1.34.12 Pod, Service, and Deployment schema validation and completion, plus YAML formatting. Unknown resources report `schema unavailable` and stay editable.
-- Generic nodes for unknown Kubernetes kinds; Deployment expansion into an **expected** ReplicaSet and ordered expected Pods, with groups and global caps.
-- Declared Pod summaries and exact, same-namespace Service → Pod selector relationships with matched-label evidence. Names alone never create relationships.
+- Twenty-seven lazy, pinned v1.34.12 schemas with validation and completion, plus YAML formatting. CRDs, Gateway resources, Knative, and custom resources explicitly report `schema unavailable` and stay editable.
+- Registry-driven workload expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets, and Jobs, with stable ordinals, per-ordinal claims, scheduling evidence, groups, and global caps. CronJobs and DaemonSets never receive invented replica counts.
+- Declared references, selector evidence, ReferenceGrants, unresolved targets, storage, RBAC, scaling, and scheduling relationships from actual resource fields. Missing targets say `not found in this project`; names alone never create relationships.
 - Cancellable analysis/schema and ELK workers with safe fallbacks. Invalid YAML preserves the last valid graph; valid documents/files remain current beside stale invalid ones.
 - Monaco YAML editing with local workers, syntax highlighting, folding, search/replace, schema markers, completion, and formatting. Only the editor API and required YAML assets are loaded.
-- React Flow architecture visualization with stable positions/viewport, pan/zoom, dragging, multi-select, fit, auto-layout, minimap, and resource search/focus.
-- A selection-only inspector, collapsible diagnostics, accessible dark/light themes, responsive explorer, and local source download.
+- Seven React Flow views over one graph: Application, Network, Workload, Cluster, Storage, Security, and Namespace. Stable IDs/positions, pan/zoom, dragging, multi-select, fit, auto-layout, minimap, filters, highlighting, and namespace/Node boundaries are shared across modes.
+- Applicable inspector tabs with redacted configuration, annotations, source relationships, and registry explanations. SVG, PNG, single-page PDF, inventory, relationship, YAML, and project-configuration exports are available locally.
 
 Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, with explicit warnings. Analysis recomputes the active variant graph rather than applying incremental relationship patches.
 
@@ -42,7 +42,7 @@ Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, 
 
 KubeCanvas distinguishes **declared** configuration from **expected** Kubernetes behavior. Expected controllers and Pods are dashed and labelled; they are never presented as observed cluster state. No traffic, health, readiness, endpoints, or runtime status is fabricated.
 
-Secret `data` and `stringData` values are redacted at the graph boundary and fail closed for mapping and non-mapping values. Prototype-free cloning also prevents the tested `__proto__` inherited-property disclosure bypass. Source YAML remains in memory for editing and source export, so the editor and downloaded source can intentionally contain user-supplied Secret values. Do not treat the application as encrypted credential storage.
+Secret `data` and `stringData` values are redacted at the graph boundary and fail closed for mapping and non-mapping values. Prototype-free cloning also prevents the tested `__proto__` inherited-property disclosure bypass. Diagrams and inventory/relationship reports use allowlisted DTOs without raw Secret configuration. Original YAML and full project exports require explicit per-action confirmation when any exported source may contain Secrets, independently of storage consent. Source YAML remains in memory for editing and those confirmed exports, so the editor and downloaded source can intentionally contain user-supplied Secret values. Do not treat the application as encrypted credential storage.
 
 ## Commands
 
@@ -60,22 +60,23 @@ npm run test:bundle # Initial JavaScript and Monaco asset budget
 
 Verification for this slice:
 
-- `npm test`: **149 tests passed in 21 files**, including all original M1 checks and the M2 contract/schema/persistence/ingestion suites.
+- `npm test`: **219 tests passed in 28 files**, including all original M1/M2 checks and the M3 registry/reference/view/inspector/export suites.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
-- `npm run test:e2e`: **46 Playwright tests passed**, including the original workflows and axe matrices plus persistence, ingestion, offline schemas, workers, and lazy loading.
-- `npm run test:bundle`: **212,825 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
-- Worker analysis at 500 nodes: **84 ms median / 109.3 ms maximum**. The separate main-thread long-task target is missed: **8 tasks over 100 ms, longest 665 ms**, with development React profiling evidence.
+- `npm run test:e2e`: **61 Playwright tests passed**, including the original workflows, real Monaco online/offline input, seven views, inspector/export axe matrices, persistence, ingestion, and workers.
+- `npm run test:bundle`: **221,334 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
+- Production analysis at 500 nodes: **59.5 ms median / 63.1 ms maximum** direct and **63.6 / 92.1 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 81 ms**.
 - `npm audit`: two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. See `docs/DEPENDENCIES.md`.
 
-M1 correctness/safety and M2 integration are complete except for the explicitly measured main-thread limitation. `docs/ACCEPTANCE.md` contains item-by-item evidence. The full product remains incomplete; later milestones are not implied.
+M1 correctness/safety, M2 integration, and M3 resources/views/exports are complete. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. The full product remains incomplete; M4 and later milestones are not implied.
 
 ## Known limitations
 
-- Semantic relationships and bundled schemas are limited to Deployment, Service, and Pod behavior described above. Other kinds are generic nodes with `schema unavailable`.
+- CRDs, Gateway resources, Knative, and custom resources remain editable and graphable but report `schema unavailable`; no substitute schemas or observed state are invented.
 - No Go backend, Helm, Kustomize, kubeconfig, cluster, learning/simulation, telemetry, or AI modules. The future helper is only a documented contract.
-- Worker analysis meets the under-200 ms target, but development React rendering still produces 8 long tasks over 100 ms (longest 665 ms). No performance target was changed.
+- Production analysis and main-thread targets pass in `docs/M3_PERFORMANCE.md`. This is one Chromium/machine benchmark, not a cross-browser guarantee; M2 development long-task misses remain historical evidence.
+- Diagram export captures the selected view and saved layout, not transient search/highlight/collapse state. PDF is a single-page raster document, not selectable vector text.
 - Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
-- Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, reduced-motion-specific checks, and production-rendering profiling.
+- Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, and reduced-motion-specific checks.
 
 ## Documentation
 
@@ -85,7 +86,8 @@ M1 correctness/safety and M2 integration are complete except for the explicitly 
 - [Supported resources](docs/SUPPORTED_RESOURCES.md)
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Acceptance evidence](docs/ACCEPTANCE.md)
-- [Performance evidence](docs/M2_PERFORMANCE.md)
+- [M2 performance history](docs/M2_PERFORMANCE.md)
+- [M3 production performance](docs/M3_PERFORMANCE.md)
 - [Dependency decisions](docs/DEPENDENCIES.md)
 - [Functionality inventory](docs/FUNCTIONALITY.md)
 - [Worklog](WORKLOG.md)

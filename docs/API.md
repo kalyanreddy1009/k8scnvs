@@ -285,11 +285,19 @@ class ProjectRepository {
 }
 ```
 
-A `StoredProject` uses `schemaVersion: 2` and contains `id`, `name`, `revision`, timestamps, `secretPersistenceOptIn`, `activeVariantId`, `viewMode: 'design'`, and variants. Each variant has `id`, `name`, `activeFileId`, saved `layout`, and files. Files contain `id`, `name`, optional `source`/`savedSource`, `revision`, `containsSecret`, and optional `secretSourceOmitted`.
+A `StoredProject` uses `schemaVersion: 2` and contains `id`, `name`, `revision`, timestamps, `secretPersistenceOptIn`, `activeVariantId`, `viewMode`, and variants. `viewMode` is one of `application`, `network`, `workload`, `cluster`, `storage`, `security`, or `namespace`; legacy `design` records hydrate as `application`. Each variant has `id`, `name`, `activeFileId`, saved `layout`, and files. Files contain `id`, `name`, optional `source`/`savedSource`, `revision`, `containsSecret`, and optional `secretSourceOmitted`.
 
 `saveProject` compares the stored revision inside a read/write transaction and rejects stale writers with `ProjectPersistenceError.kind === 'conflict'`. Other kinds are `unavailable`, `quota`, `blocked`, and `unknown`. Secret source is reclassified and sanitized immediately before every write. Without opt-in, Secret source and saved source are omitted while other files still persist; revocation removes previously stored Secret source. Version 1 migrations create a readable JSON record in `migrationBackups` before upgrading.
 
-`src/persistence/secrets.ts` exports `sourceMayContainSecret(source: string): boolean`. It detects direct, List-nested, and embedded-annotation Secrets and conservatively classifies unparseable suspects. It is a persistence guard, not a general-purpose Secret scanner.
+`src/persistence/secrets.ts` exports `sourceMayContainSecret(source: string): boolean`. It detects direct, List-nested, and embedded-annotation Secrets and conservatively classifies unparseable suspects. A linear hint guard avoids a second full YAML parse when no Secret marker exists. It is a persistence/export consent guard, not a general-purpose Secret scanner.
+
+## Export API
+
+`src/exporters/reports.ts` creates `kubecanvas-inventory-v1` and `kubecanvas-relationships-v1` objects with project/variant/view/export-time/stale metadata. Inventory uses declared-resource allowlists; relationship reports use the displayed graph's existing nodes and exact edge DTOs. Neither serializer accepts raw resource configuration. `projectContainsSecrets(project)` checks both `source` and `savedSource` in every file of every variant.
+
+`src/exporters/diagram.ts` exports `buildDiagramSvg(input)` and `createDiagram(input)`. They preserve supplied positions, calculate missing positions through the existing layout client, and emit standalone SVG with a title, view/stale metadata, resource labels, exact supplied edges, and a declared/expected/relationship legend. `src/exporters/raster.ts` converts that SVG to PNG or a single-page JPEG-backed PDF using native browser canvas. `src/exporters/pdf.ts` writes byte-accurate PDF object offsets; it is not a vector-text or multi-page PDF library.
+
+`src/exporters/download.ts` centralizes Blob and JSON downloads with object-URL cleanup. Diagram and raster modules are dynamically imported on first use. SVG/PNG/PDF and inventory/relationship exports never require source-Secret confirmation because their DTOs exclude Secret configuration; original YAML and full project JSON require explicit confirmation whenever their exported source may contain Secrets, independently of persistence opt-in.
 
 ## Ingestion API
 
