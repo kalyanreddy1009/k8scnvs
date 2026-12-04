@@ -13,6 +13,8 @@ const outputArgument = process.argv.indexOf('--output')
 const outputPath = outputArgument === -1
   ? join(root, 'docs', 'm2-performance-latest.json')
   : resolve(root, process.argv[outputArgument + 1])
+const assertTargets = process.argv.includes('--assert-targets')
+const captureProfile = process.argv.includes('--profile')
 const port = 5183
 const origin = `http://127.0.0.1:${port}`
 
@@ -121,6 +123,10 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll('.react-flow__node').length === 6 && !document.querySelector('.graph-state'),
   )
+  await page.waitForFunction(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().schemaStatus === 'ready'
+  })
   await page.evaluate(() => new Promise((resolveFrame) => {
     requestAnimationFrame(() => requestAnimationFrame(resolveFrame))
   }))
@@ -148,14 +154,48 @@ try {
     return { durations, longTasks }
   }, source)
 
-  await page.evaluate(() => {
+  const workerAnalysis = await page.evaluate(async (yamlSource) => {
+    const { AnalysisWorkerClient } = await import('/src/workers/analysisClient.ts')
+    const client = new AnalysisWorkerClient()
+    const files = [{ fileName: 'benchmark.yaml', source: yamlSource }]
+    const durations = []
+    const longTasks = []
+    const warmup = await client.analyze(files, undefined, false)
+    if (warmup.analysis.graph.nodes.length !== 500) throw new Error('Worker benchmark did not return 500 nodes')
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) longTasks.push(entry.duration)
+    })
+    observer.observe({ entryTypes: ['longtask'] })
+    for (let run = 0; run < 7; run += 1) {
+      const start = performance.now()
+      const result = await client.analyze(files, undefined, false)
+      durations.push(performance.now() - start)
+      if (result.analysis.graph.nodes.length !== 500) throw new Error('Worker benchmark changed size')
+      await new Promise((resolveRun) => setTimeout(resolveRun, 0))
+    }
+    observer.disconnect()
+    client.dispose()
+    return { durations, longTasks }
+  }, source)
+
+  const importStartedAt = await page.evaluate(() => {
     window.__m2LongTasks = []
+    window.__m2LongTaskDetails = []
     window.__m2Observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) window.__m2LongTasks.push(entry.duration)
+      for (const entry of list.getEntries()) {
+        window.__m2LongTasks.push(entry.duration)
+        window.__m2LongTaskDetails.push({ startTime: entry.startTime, duration: entry.duration, attribution: entry.attribution })
+      }
     })
     window.__m2Observer.observe({ entryTypes: ['longtask'] })
+    return performance.now()
   })
   const renderStarted = Date.now()
+  const profiler = captureProfile ? await page.context().newCDPSession(page) : null
+  if (profiler) {
+    await profiler.send('Profiler.enable')
+    await profiler.send('Profiler.start')
+  }
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'benchmark.yaml', mimeType: 'application/yaml', buffer: Buffer.from(source),
   })
@@ -167,14 +207,16 @@ try {
   await page.evaluate(() => new Promise((resolveFrame) => {
     requestAnimationFrame(() => requestAnimationFrame(resolveFrame))
   }))
-  const renderLongTasks = await page.evaluate(() => {
+  const renderMeasurement = await page.evaluate(() => {
     window.__m2Observer.disconnect()
-    return window.__m2LongTasks
+    return { durations: window.__m2LongTasks, details: window.__m2LongTaskDetails }
   })
+  const renderLongTasks = renderMeasurement.durations
+  const cpuProfile = profiler ? await profiler.send('Profiler.stop') : null
   assert.equal(await page.locator('.react-flow__node').count(), 500)
   assert.deepEqual(pageErrors, [])
 
-  const allLongTasks = [...analysis.longTasks, ...renderLongTasks]
+  const allLongTasks = [...analysis.longTasks, ...workerAnalysis.longTasks, ...renderLongTasks]
   const result = {
     schemaVersion: 1,
     measuredAt: new Date().toISOString(),
@@ -189,7 +231,7 @@ try {
     method: {
       server: 'Vite development server, fresh headless Chromium page, 1280x900 viewport',
       workload: '500 valid core/v1 Pods in five 100-item List documents, exactly 500 rendered graph nodes',
-      analysis: 'One warmup plus seven synchronous analyzeManifest runs in the browser; PerformanceObserver longtask entries collected',
+      analysis: 'One warmup plus seven synchronous analyzeManifest runs in the browser, then one warmup plus seven AnalysisWorkerClient round trips without schemas; PerformanceObserver longtask entries collected',
       rendering: 'Real file-input import; wait for 500 React Flow nodes and layout completion; PerformanceObserver longtask entries collected',
       bundle: 'Production dist JavaScript measured as raw bytes and zlib gzip level 9; initial scripts identified from dist/index.html',
       note: 'Baseline collection records misses; it does not assert or alter the M2 performance targets.',
@@ -200,9 +242,16 @@ try {
       longTasksOver100Ms: analysis.longTasks.filter((duration) => duration > 100).length,
       maxLongTaskMs: analysis.longTasks.length ? Math.max(...analysis.longTasks) : 0,
     },
+    workerAnalysis: {
+      ...summarize(workerAnalysis.durations),
+      longTasksOver100Ms: workerAnalysis.longTasks.filter((duration) => duration > 100).length,
+      maxLongTaskMs: workerAnalysis.longTasks.length ? Math.max(...workerAnalysis.longTasks) : 0,
+    },
     importAndLayout: {
+      startedAt: importStartedAt,
       wallTimeMs: Date.now() - renderStarted,
       longTasksMs: renderLongTasks,
+      longTaskDetails: renderMeasurement.details,
       longTasksOver100Ms: renderLongTasks.filter((duration) => duration > 100).length,
       maxLongTaskMs: renderLongTasks.length ? Math.max(...renderLongTasks) : 0,
     },
@@ -210,6 +259,9 @@ try {
   }
   await mkdir(dirname(outputPath), { recursive: true })
   await writeFile(outputPath, `${JSON.stringify(result, null, 2)}\n`)
+  if (cpuProfile) {
+    await writeFile(outputPath.replace(/\.json$/, '-cpu.json'), JSON.stringify(cpuProfile.profile))
+  }
   console.log(JSON.stringify({
     output: relative(root, outputPath),
     environment: result.environment,
@@ -217,10 +269,21 @@ try {
     totalGzipBytes: result.bundle.totalGzipBytes,
     analysisMedianMs: result.analysis.medianMs,
     analysisMaxMs: result.analysis.maxMs,
+    workerAnalysisMedianMs: result.workerAnalysis.medianMs,
+    workerAnalysisMaxMs: result.workerAnalysis.maxMs,
     importAndLayoutWallTimeMs: result.importAndLayout.wallTimeMs,
     importAndLayoutMaxLongTaskMs: result.importAndLayout.maxLongTaskMs,
     longTasksOver100Ms: result.allMeasuredLongTasksOver100Ms,
   }, null, 2))
+  if (assertTargets) {
+    assert(result.analysis.maxMs < 200, `Analysis target missed: ${result.analysis.maxMs} ms (target < 200 ms)`)
+    assert(result.workerAnalysis.maxMs < 200, `Worker analysis target missed: ${result.workerAnalysis.maxMs} ms (target < 200 ms)`)
+    assert.equal(
+      result.allMeasuredLongTasksOver100Ms,
+      0,
+      `Main-thread target missed: ${result.allMeasuredLongTasksOver100Ms} tasks over 100 ms (target 0)`,
+    )
+  }
 } finally {
   if (browser) await browser.close()
   await stopServer(server)

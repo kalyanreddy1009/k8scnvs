@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { startTransition, useRef, useState } from 'react'
 import type { ChangeEvent, RefObject } from 'react'
 import {
   Box,
@@ -63,7 +63,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
     setNotice(null)
     try {
       const text = await file.text()
-      importSource(file.name, text)
+      startTransition(() => importSource(file.name, text))
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -85,7 +85,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
     try {
       const { readFolderFiles } = await import('../ingestion/archives')
       const files = await readFolderFiles(selected)
-      importFiles(files)
+      startTransition(() => importFiles(files))
       setNotice(`Imported ${files.length} YAML files from the folder.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not import the folder.')
@@ -115,7 +115,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         file.arrayBuffer(),
       ])
       const files = await readZipArchive(new Uint8Array(bytes))
-      importFiles(files)
+      startTransition(() => importFiles(files))
       setNotice(`Imported ${files.length} YAML files from ${file.name}.`)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : `Could not import ${file.name}.`)

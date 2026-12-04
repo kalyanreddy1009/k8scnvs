@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   BackgroundVariant,
@@ -21,8 +21,7 @@ import type {
   Node,
   NodeProps,
 } from '@xyflow/react'
-import Elk from 'elkjs/lib/elk.bundled.js'
-import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
+import { runLayout } from '../workers/layoutClient'
 import {
   Box,
   ChevronDown,
@@ -52,9 +51,9 @@ import {
   planGraphLayout,
   relationshipTypes,
 } from './graphUtils'
+import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import '@xyflow/react/dist/style.css'
 
-const NODE_WIDTH = 248
 const FIT_VIEW_PADDING = { top: 24, right: 24, bottom: 80, left: 24 }
 const nodeTypes = { resource: ResourceNodeView }
 const edgeTypes = { resource: ResourceEdgeView }
@@ -123,13 +122,6 @@ function serviceSummary(resource: CoreResourceNode): string | null {
     if (selector) details.push(`selector: ${selector}`)
   }
   return details.length > 0 ? details.join(' · ') : null
-}
-
-function nodeHeight(resource: CoreResourceNode): number {
-  const containerHeight = resource.containers.length > 0
-    ? 24 + resource.containers.length * 20
-    : 0
-  return 116 + containerHeight
 }
 
 function createNode(resource: CoreResourceNode): CanvasNode {
@@ -475,40 +467,18 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       : currentGraph.nodes.filter((resource) => newIds.has(resource.id))
     setLayoutStatus('loading')
     setLayoutError(null)
-    const elk = new Elk()
-    const layoutGraph: ElkNode = {
-      id: 'kubecanvas-root',
-      layoutOptions: {
-        'elk.algorithm': 'layered',
-        'elk.direction': 'DOWN',
-        'elk.spacing.nodeNode': '36',
-        'elk.layered.spacing.nodeNodeBetweenLayers': '48',
-        'elk.spacing.edgeNode': '28',
-        'elk.layered.crossingMinimization.strategy': 'NONE',
-        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      },
-      children: resourcesToLayout.map((resource) => ({
-        id: resource.id,
-        width: NODE_WIDTH,
-        height: nodeHeight(resource),
-      })),
+    const layoutJob = runLayout({
+      nodes: resourcesToLayout,
       edges: currentGraph.edges.flatMap((relationship) => {
         if (!fullLayout && (!newIds.has(relationship.source) || !newIds.has(relationship.target))) return []
-        return [{
-          id: relationship.id,
-          sources: [relationship.source],
-          targets: [relationship.target],
-        }]
+        return [{ id: relationship.id, source: relationship.source, target: relationship.target }]
       }),
-    }
+    })
 
-    elk
-      .layout(layoutGraph)
+    layoutJob.promise
       .then((result) => {
         if (cancelled || requestVersion !== layoutVersionRef.current) return
-        const positions = new Map(
-          result.children?.map((child) => [child.id, child]) ?? [],
-        )
+        const positions = new Map(Object.entries(result))
         const nextY = fullLayout
           ? 0
           : currentGraph.nodes.reduce((maximum, resource) => {
@@ -534,9 +504,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             selected: resource.id === selectedNodeRef.current,
           }
         })
-        setNodes(laidOutNodes)
+        startTransition(() => {
+          setNodes(laidOutNodes)
+          setLayoutStatus('ready')
+        })
         saveLayout(Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])))
-        setLayoutStatus('ready')
         fullLayoutRef.current = false
         if (fullLayout || resetLayout) {
           frame = window.requestAnimationFrame(() => {
@@ -558,6 +530,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
 
     return () => {
       cancelled = true
+      layoutJob.cancel()
       if (frame) window.cancelAnimationFrame(frame)
     }
   }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout])

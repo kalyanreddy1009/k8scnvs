@@ -46,8 +46,21 @@ test('validation, completion, formatting, and unknown resources work offline', a
   await openApp(page)
   await page.evaluate(async () => {
     await import('/node_modules/.vite/deps/monaco-editor.js')
+    await import('/src/workers/layoutEngine.ts')
     const { validateManifestSchemas } = await import('/src/schema/schema.ts')
-    await validateManifestSchemas('apiVersion: v1\nkind: Pod\nmetadata:\n  name: preload\nspec:\n  containers: []\n', 'preload.yaml')
+    const source = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: preload\nspec:\n  containers: []\n'
+    await Promise.all([
+      validateManifestSchemas(source, 'preload.yaml'),
+      validateManifestSchemas('apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: preload\n', 'deployment.yaml'),
+      validateManifestSchemas('apiVersion: v1\nkind: Service\nmetadata:\n  name: preload\n', 'service.yaml'),
+    ])
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    useWorkspaceStore.getState().importSource('preload.yaml', source)
+    useWorkspaceStore.getState().analyzeNow()
+  })
+  await page.waitForFunction(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().schemaStatus === 'ready'
   })
   await page.context().setOffline(true)
 

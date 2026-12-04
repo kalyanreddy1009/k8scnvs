@@ -36,6 +36,29 @@ The harness asserts that analysis and the real file-import workflow both produce
 
 The analysis-duration target already passes in this baseline. The main-thread task target does not. Task 7 must improve and remeasure the same workload without changing either target or this method.
 
-## After M2 workers and bundle optimization
+## After M2 workers (task 7)
 
-Not measured yet. Tasks 7 and 8 will append their actual results here, including any missed targets.
+Measured with the same machine, Chromium version, workload, observer, and gzip method as baseline. Full evidence is in `m2-task7-before.json`, `m2-task7-after.json`, and `m2-task7-profile.json` / `m2-task7-profile-cpu.json`.
+
+| Measurement | Immediately before workers | After workers | Target/result |
+| --- | ---: | ---: | --- |
+| Direct core analysis median / max | 48.9 / 81.1 ms | 61.8 / 101 ms | Under 200 ms: pass |
+| Worker analysis median / max | Not available | **90.5 / 117.5 ms** | Under 200 ms: pass |
+| Initial JavaScript gzip | 1,709,402 bytes | **1,259,803 bytes** | 449,599-byte reduction |
+| Import + layout longest long task | 482 ms | **665 ms** | Over 100 ms: miss |
+| Measured tasks over 100 ms | 5 | **7** | 0: miss |
+| Import + layout wall time | 2,196 ms | 3,551 ms | Record only |
+
+Run the unchanged acceptance check with:
+
+```sh
+node scripts/measure-m2.mjs --output docs/m2-task7-after.json --assert-targets
+```
+
+The command exits with `Main-thread target missed: 7 tasks over 100 ms (target 0)`. No threshold, workload, or test was changed to obtain a different result. The V8 profile identifies development React rendering, especially `jsxDEV`, as the dominant remaining cost; parsing, Ajv validation, and ELK are off the main thread. React transitions did not remove the development-render long tasks.
+
+Worker cancellation is covered by a real rapid-replacement Playwright test. Analysis and layout both have safe main-thread fallbacks for unavailable/offline workers; the offline test preloads local modules and then verifies validation, completion, formatting, graph layout, and unknown resources with zero external HTTP(S) requests.
+
+## After M2 bundle optimization (task 8)
+
+Not measured yet. Task 8 will append actual initial non-Monaco and total sizes without hiding lazy chunks.

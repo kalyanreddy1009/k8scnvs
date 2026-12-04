@@ -1,0 +1,28 @@
+import { analyzeManifestSet } from '../core'
+import { validateManifestSchemas } from '../schema/schema'
+import { sourceMayContainSecret } from '../persistence/secrets'
+
+const scope = globalThis as unknown as {
+  onmessage: ((event: MessageEvent) => void) | null
+  postMessage: (value: unknown) => void
+}
+
+scope.onmessage = async (event) => {
+  const { id, files, previousAnalysis, includeSchemas } = event.data
+  try {
+    const analysis = analyzeManifestSet(files, previousAnalysis)
+    const schemaDiagnostics = includeSchemas
+      ? (await Promise.all(files.map((file: { fileName: string; source: string }) =>
+          validateManifestSchemas(file.source, file.fileName)))).flat()
+      : []
+    scope.postMessage({ id, analysis, schemaDiagnostics })
+  } catch (error) {
+    const sensitive = files.some((file: { source: string }) => sourceMayContainSecret(file.source))
+    scope.postMessage({
+      id,
+      error: sensitive
+        ? 'Analysis failed without exposing source details.'
+        : error instanceof Error ? error.message : 'Analysis failed for an unknown reason.',
+    })
+  }
+}

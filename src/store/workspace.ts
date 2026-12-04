@@ -4,6 +4,7 @@ import type { AnalysisResult, Diagnostic, ManifestSource, ResourceGraph } from '
 import { ProjectPersistenceError, ProjectRepository } from '../persistence/projectRepository'
 import type { ProjectSummary, StoredProject } from '../persistence/projectRepository'
 import { sourceMayContainSecret } from '../persistence/secrets'
+import { AnalysisWorkerClient } from '../workers/analysisClient'
 
 export const DEFAULT_FILE_NAME = 'manifests/app.yaml'
 export const DEFAULT_SOURCE = `# Storefront configuration. Try changing the replica count to see the expected Pods update.
@@ -148,6 +149,7 @@ interface WorkspaceState {
 interface WorkspaceOptions {
   persistence?: boolean
   schema?: boolean
+  workers?: boolean
 }
 
 let entitySequence = 0
@@ -296,6 +298,7 @@ export function createWorkspaceStore(
   }
   const initialAnalysis = runAnalysis([{ fileName: initialFileName, source: initialSource }])
   const repository = new ProjectRepository()
+  const analysisWorker = new AnalysisWorkerClient()
   let queue: Promise<unknown> = Promise.resolve()
   let schemaSequence = 0
 
@@ -442,6 +445,7 @@ export function createWorkspaceStore(
       importSource: (fileName, source) => get().importFiles([{ fileName, source }]),
 
       importFiles: (inputs) => {
+        analysisWorker.cancel()
         schemaSequence += 1
         return set((state) => {
           if (inputs.length === 0) return {}
@@ -460,13 +464,32 @@ export function createWorkspaceStore(
 
       analyzeNow: () => {
         const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
-        const analysis = runAnalysis(files, get().lastValidAnalysis ?? undefined)
-        set((state) => ({
+        const previous = get().lastValidAnalysis ?? undefined
+        const commit = (analysis: AnalysisResult, schemaDiagnostics: Diagnostic[]) => set((state) => ({
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+          schemaDiagnostics,
+          schemaStatus: options.schema ? 'ready' : 'idle',
           selectedNodeId: analysis.graph.nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null,
           selectedEdgeId: analysis.graph.edges.some((edge) => edge.id === state.selectedEdgeId) ? state.selectedEdgeId : null,
         }))
+
+        if (options.workers && typeof Worker !== 'undefined') {
+          const sequence = ++schemaSequence
+          set({ schemaStatus: options.schema ? 'loading' : 'idle' })
+          void analysisWorker.analyze(files, previous, options.schema === true).then((result) => {
+            if (sequence === schemaSequence) commit(result.analysis, result.schemaDiagnostics)
+          }).catch(() => {
+            if (sequence !== schemaSequence) return
+            const analysis = runAnalysis(files, previous)
+            commit(analysis, get().schemaDiagnostics)
+            refreshSchemas()
+          })
+          return
+        }
+
+        const analysis = runAnalysis(files, previous)
+        commit(analysis, get().schemaDiagnostics)
         refreshSchemas()
       },
 
@@ -642,4 +665,5 @@ export function createWorkspaceStore(
 export const useWorkspaceStore = createWorkspaceStore(DEFAULT_SOURCE, DEFAULT_FILE_NAME, {
   persistence: import.meta.env.MODE !== 'test',
   schema: import.meta.env.MODE !== 'test',
+  workers: import.meta.env.MODE !== 'test',
 })

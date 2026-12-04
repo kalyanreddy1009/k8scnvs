@@ -251,8 +251,18 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Failing-first evidence: 8 schema tests and 2 store tests initially had no implementation/state. Browser tests exercise real Monaco commands, offline validation/completion/formatting, and unknown resources with zero external HTTP(S) requests.
 - Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 38 tests passed, including all original checks and both schema workflows.
 
-**Done:** approved plan update and tasks 1–6.
+### Task 7 — cancellable workers and performance evidence: done, with measured limitation
 
-**In progress:** none; task 6 is committed.
+- Added `AnalysisWorkerClient` and `analysis.worker.ts` for core + schema analysis. Superseded active jobs reject and terminate; idle workers are reused, imports invalidate results, and only the newest sequence commits. Added safe main-thread fallback for unavailable/offline workers.
+- Added `layout.worker.ts`, shared ELK engine, and cancellable layout jobs. Existing saved/current positions and viewport behavior are preserved; layout failures have a safe fallback. Real rapid-replacement E2E proves the latest 1-Pod source wins over obsolete 500-Pod work.
+- Added `--assert-targets` and worker round trips to `scripts/measure-m2.mjs`; targets and 500-node workload are unchanged. Failing-before evidence recorded 5 tasks over 100 ms.
+- Final actual results in `docs/M2_PERFORMANCE.md` and `docs/m2-task7-after.json`: direct core median/max 61.8/101 ms; worker median/max **90.5/117.5 ms** (both under 200 ms). Initial JavaScript fell from 1,709,402 to 1,259,803 gzip bytes.
+- **Target miss:** 7 measured main-thread tasks exceed 100 ms; longest 665 ms. `--assert-targets` exits nonzero. V8 profiling identifies development React `jsxDEV` rendering as dominant. No target/test was changed or result hidden.
+- Offline fallback works after local assets are preloaded: validation, completion, formatting, layout, and unknown CRs pass with zero external HTTP(S) requests.
+- Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 39 tests passed. Schema store async waits allow 10 seconds for real schema compilation under load; assertions are unchanged.
 
-**Exact next step:** task 7, add failing worker-race and performance acceptance tests, then move analysis/schema work and ELK into cancellable Web Workers while preserving positions/viewport and recording real before/after metrics against unchanged targets.
+**Done:** approved plan update and tasks 1–7, with the main-thread performance limitation documented.
+
+**In progress:** none; task 7 is committed.
+
+**Exact next step:** task 8, add failing initial non-Monaco bundle-budget and offline-editor checks, then lazy-load Monaco and required YAML assets only, recording before/after sizes and any missed target honestly.
