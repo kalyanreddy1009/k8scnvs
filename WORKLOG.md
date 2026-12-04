@@ -242,8 +242,17 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - `npm audit` reports two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. Details are in `docs/DEPENDENCIES.md`.
 - Verification: `npm test` — 18 files, 128 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 36 tests passed, including valid/malicious ingestion and all original axe checks.
 
-**Done:** approved plan update and tasks 1–5.
+### Task 6 — offline schema validation and editing: done
 
-**In progress:** none; task 5 is committed.
+- Added approved `ajv@8.20.0` and bundled real Kubernetes v1.34.12 standalone-strict Pod, Service, and Deployment schemas, pinned to upstream commit `e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1` with Apache-2.0 licence and `src/schema/README.md` provenance.
+- Added located strict-schema diagnostics, List item validation, schema-driven Monaco completion, and YAML formatting. Unknown custom resources and Knative return informational `schema unavailable` without blocking core analysis. Diagnostics never include resource values.
+- Added sequenced lazy schema loading, import clearing, Monaco markers, and DiagnosticsPanel integration without changing core graph validity or stale behavior. Explicit Ajv date-time/int32/int64 formats avoid unknown-format warnings.
+- Measured lazy costs in `docs/DEPENDENCIES.md` and `docs/m2-task6.json`: Ajv/schema logic 123,125 raw / 36,945 gzip; Deployment 332,631 / 50,283; Pod 367,247 / 54,185; Service 33,873 / 9,157. None is initial-entry code.
+- Failing-first evidence: 8 schema tests and 2 store tests initially had no implementation/state. Browser tests exercise real Monaco commands, offline validation/completion/formatting, and unknown resources with zero external HTTP(S) requests.
+- Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 38 tests passed, including all original checks and both schema workflows.
 
-**Exact next step:** task 6, add approved `ajv` with measured licence/bundle cost and failing offline schema validation, autocomplete, formatting, and unknown-CR `schema unavailable` tests before implementation.
+**Done:** approved plan update and tasks 1–6.
+
+**In progress:** none; task 6 is committed.
+
+**Exact next step:** task 7, add failing worker-race and performance acceptance tests, then move analysis/schema work and ELK into cancellable Web Workers while preserving positions/viewport and recording real before/after metrics against unchanged targets.

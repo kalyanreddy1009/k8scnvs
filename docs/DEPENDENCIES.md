@@ -11,9 +11,15 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - **Initial-entry impact:** the archive chunk has `initial: false`; it is loaded only for folder/ZIP import. Initial entry JavaScript at this measurement was 6,306,795 raw bytes / 1,708,745 gzip bytes, compared with the pre-M2 baseline of 6,280,893 / 1,702,160. This entry difference includes earlier M2 features and is not attributed to fflate.
 - **Evidence:** `docs/m2-task5.json`, generated after `npm run build -- --logLevel error` with `node scripts/measure-m2.mjs --output docs/m2-task5.json`.
 
-## ajv — approved but not yet added
+## ajv — added in task 6
 
-Task 6 will record its installed version, MIT licence, isolated lazy-chunk cost, and schema asset cost before acceptance.
+- **Installed:** `ajv@8.20.0`.
+- **Licence:** MIT, from the approved package metadata and bundled package licence.
+- **Purpose:** actual JSON-schema validation for bundled Kubernetes resources; no runtime schema downloads.
+- **Measured production cost:** `dist/assets/schema-N6t3V0kl.js`, **123,125 raw bytes / 36,945 gzip bytes**, containing Ajv and KubeCanvas schema integration. It is `initial: false` and loads only for schema validation/completion.
+- **Bundled schema chunks:** Deployment **332,631 raw / 50,283 gzip bytes**; Pod **367,247 / 54,185**; Service **33,873 / 9,157**. Each is `initial: false` and loads only for its resource kind. Total task 6 lazy cost is **856,876 raw / 150,570 gzip bytes**.
+- **Schema provenance:** Kubernetes v1.34.12 standalone-strict schemas from `yannh/kubernetes-json-schema`, pinned to commit `e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1`; Apache-2.0 licence included at `src/schema/schemas/UPSTREAM-LICENSE.txt`.
+- **Evidence:** `docs/m2-task6.json` and `src/schema/README.md`.
 
 ## Advisory note
 

@@ -113,6 +113,8 @@ interface WorkspaceState {
   layoutResetSequence: number
   currentAnalysis: AnalysisResult | null
   lastValidAnalysis: AnalysisResult | null
+  schemaDiagnostics: Diagnostic[]
+  schemaStatus: 'idle' | 'loading' | 'ready' | 'error'
   selectedNodeId: string | null
   selectedEdgeId: string | null
   revealRequest: RevealRequest
@@ -145,6 +147,7 @@ interface WorkspaceState {
 
 interface WorkspaceOptions {
   persistence?: boolean
+  schema?: boolean
 }
 
 let entitySequence = 0
@@ -249,6 +252,8 @@ function hydrateProject(project: StoredProject) {
     ...activeFields(activeVariant.files, activeVariant.activeFileId),
     currentAnalysis: analysis,
     lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+    schemaDiagnostics: [],
+    schemaStatus: 'idle' as const,
     selectedNodeId: null,
     selectedEdgeId: null,
   }
@@ -292,12 +297,36 @@ export function createWorkspaceStore(
   const initialAnalysis = runAnalysis([{ fileName: initialFileName, source: initialSource }])
   const repository = new ProjectRepository()
   let queue: Promise<unknown> = Promise.resolve()
+  let schemaSequence = 0
 
   const store = create<WorkspaceState>()((set, get) => {
     const enqueue = <T,>(operation: () => Promise<T>): Promise<T> => {
       const result = queue.then(operation, operation)
       queue = result.catch(() => undefined)
       return result
+    }
+
+    const refreshSchemas = () => {
+      if (!options.schema) return
+      const sequence = ++schemaSequence
+      const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
+      set({ schemaStatus: 'loading' })
+      void Promise.all(files.map(async (file) => {
+        const { validateManifestSchemas } = await import('../schema/schema')
+        return validateManifestSchemas(file.source, file.fileName)
+      })).then((diagnostics) => {
+        if (sequence !== schemaSequence) return
+        set({ schemaDiagnostics: diagnostics.flat(), schemaStatus: 'ready' })
+      }).catch((error: unknown) => {
+        if (sequence !== schemaSequence) return
+        set({
+          schemaStatus: 'error',
+          schemaDiagnostics: [{
+            id: 'schema-loader-error', severity: 'warning',
+            message: `Schema validation could not run: ${error instanceof Error ? error.message : 'unknown error'}`,
+          }],
+        })
+      })
     }
 
     const persistNow = (): Promise<boolean> => {
@@ -375,6 +404,8 @@ export function createWorkspaceStore(
       layoutResetSequence: 0,
       currentAnalysis: initialAnalysis,
       lastValidAnalysis: initialAnalysis.valid ? initialAnalysis : null,
+      schemaDiagnostics: [],
+      schemaStatus: 'idle' as const,
       selectedNodeId: null,
       selectedEdgeId: null,
       revealRequest: { line: 1, column: 1, sequence: 0 },
@@ -410,18 +441,22 @@ export function createWorkspaceStore(
 
       importSource: (fileName, source) => get().importFiles([{ fileName, source }]),
 
-      importFiles: (inputs) => set((state) => {
-        if (inputs.length === 0) return {}
-        const files = inputs.map((input) => createFile(input.fileName, input.source))
-        const activeFileId = files[0]!.id
-        const variants = state.variants.map((variant) => variant.id === state.activeVariantId
-          ? { ...variant, files, activeFileId, layout: {} } : variant)
-        return {
-          files, variants, layout: {}, ...activeFields(files, activeFileId),
-          layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
-          currentAnalysis: null, lastValidAnalysis: null, selectedNodeId: null, selectedEdgeId: null,
-        }
-      }),
+      importFiles: (inputs) => {
+        schemaSequence += 1
+        return set((state) => {
+          if (inputs.length === 0) return {}
+          const files = inputs.map((input) => createFile(input.fileName, input.source))
+          const activeFileId = files[0]!.id
+          const variants = state.variants.map((variant) => variant.id === state.activeVariantId
+            ? { ...variant, files, activeFileId, layout: {} } : variant)
+          return {
+            files, variants, layout: {}, ...activeFields(files, activeFileId),
+            layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
+            currentAnalysis: null, lastValidAnalysis: null, selectedNodeId: null, selectedEdgeId: null,
+            schemaDiagnostics: [], schemaStatus: 'idle' as const,
+          }
+        })
+      },
 
       analyzeNow: () => {
         const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
@@ -432,6 +467,7 @@ export function createWorkspaceStore(
           selectedNodeId: analysis.graph.nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null,
           selectedEdgeId: analysis.graph.edges.some((edge) => edge.id === state.selectedEdgeId) ? state.selectedEdgeId : null,
         }))
+        refreshSchemas()
       },
 
       markSaved: () => set((state) => {
@@ -605,4 +641,5 @@ export function createWorkspaceStore(
 
 export const useWorkspaceStore = createWorkspaceStore(DEFAULT_SOURCE, DEFAULT_FILE_NAME, {
   persistence: import.meta.env.MODE !== 'test',
+  schema: import.meta.env.MODE !== 'test',
 })

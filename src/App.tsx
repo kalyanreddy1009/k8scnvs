@@ -31,6 +31,8 @@ export default function App() {
   const [explorerCollapsed, setExplorerCollapsed] = useState(false)
   const source = useWorkspaceStore((state) => state.source)
   const fileName = useWorkspaceStore((state) => state.fileName)
+  const activeVariantId = useWorkspaceStore((state) => state.activeVariantId)
+  const projectId = useWorkspaceStore((state) => state.projectId)
   const analyzeNow = useWorkspaceStore((state) => state.analyzeNow)
   const showingLastValid = useWorkspaceStore(selectShowingLastValid)
   const diagnosticCount = useWorkspaceStore(
@@ -88,7 +90,7 @@ export default function App() {
     // shortcut: recompute the active variant graph after edits; workers arrive in task 7.
     const timeout = window.setTimeout(analyzeNow, 350)
     return () => window.clearTimeout(timeout)
-  }, [source, fileName, analyzeNow])
+  }, [source, fileName, activeVariantId, projectId, analyzeNow])
 
   useEffect(() => {
     const persistenceWarning = secretNotSaved || ['error', 'conflict', 'unavailable'].includes(persistenceStatus)

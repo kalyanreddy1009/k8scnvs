@@ -93,6 +93,50 @@ function defineThemes(instance: Monaco) {
   })
 }
 
+let languageProvidersRegistered = false
+function registerLanguageFeatures(instance: Monaco) {
+  if (languageProvidersRegistered) return
+  languageProvidersRegistered = true
+  instance.languages.registerCompletionItemProvider('yaml', {
+    triggerCharacters: [' ', ':', '-'],
+    provideCompletionItems: async (model: monaco.editor.ITextModel, position: monaco.Position) => {
+      try {
+        const { schemaCompletions } = await import('../schema/schema')
+        const completions = await schemaCompletions(model.getValue(), model.getOffsetAt(position))
+        const word = model.getWordUntilPosition(position)
+        const range = {
+          startLineNumber: position.lineNumber,
+          startColumn: word.startColumn,
+          endLineNumber: position.lineNumber,
+          endColumn: word.endColumn,
+        }
+        return {
+          suggestions: completions.map((completion) => ({
+            label: completion.label,
+            kind: instance.languages.CompletionItemKind.Property,
+            insertText: completion.insertText,
+            detail: completion.detail,
+            range,
+          })),
+        }
+      } catch (error) {
+        console.warn('Schema completion failed', error)
+        return { suggestions: [] }
+      }
+    },
+  })
+  instance.languages.registerDocumentFormattingEditProvider('yaml', {
+    provideDocumentFormattingEdits: async (model: monaco.editor.ITextModel) => {
+      try {
+        const { formatManifest } = await import('../schema/schema')
+        return [{ range: model.getFullModelRange(), text: formatManifest(model.getValue()) }]
+      } catch {
+        return []
+      }
+    },
+  })
+}
+
 export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
   const [editorInstance, setEditorInstance] =
     useState<monaco.editor.IStandaloneCodeEditor | null>(null)
@@ -107,6 +151,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
   const diagnostics = useWorkspaceStore(
     (state) => state.currentAnalysis?.diagnostics ?? EMPTY_DIAGNOSTICS,
   )
+  const schemaDiagnostics = useWorkspaceStore((state) => state.schemaDiagnostics)
   const revealRequest = useWorkspaceStore((state) => state.revealRequest)
   const setSource = useWorkspaceStore((state) => state.setSource)
 
@@ -132,6 +177,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
 
   const beforeMount = useCallback((instance: Monaco) => {
     defineThemes(instance)
+    registerLanguageFeatures(instance)
   }, [])
 
   const onMount = useCallback(
@@ -145,7 +191,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
     const model = editorInstance?.getModel()
     if (!model) return
     const lineCount = model.getLineCount()
-    const markers: monaco.editor.IMarkerData[] = diagnostics
+    const markers: monaco.editor.IMarkerData[] = [...diagnostics, ...schemaDiagnostics]
       .filter((diagnostic) => !diagnostic.file || diagnostic.file === fileName)
       .map((diagnostic) => {
         const startLineNumber = Math.min(
@@ -176,7 +222,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         monaco.editor.setModelMarkers(model, 'kubecanvas', [])
       }
     }
-  }, [diagnostics, editorInstance, fileName])
+  }, [diagnostics, schemaDiagnostics, editorInstance, fileName])
 
   useEffect(() => {
     if (!editorInstance || revealRequest.sequence === 0) return

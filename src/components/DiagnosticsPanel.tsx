@@ -21,6 +21,7 @@ function DiagnosticIcon({ severity }: { severity: Diagnostic['severity'] }) {
 export function DiagnosticsPanel() {
   const [expanded, setExpanded] = useState(false)
   const analysis = useWorkspaceStore((state) => state.currentAnalysis)
+  const schemaDiagnostics = useWorkspaceStore((state) => state.schemaDiagnostics)
   const graph = useWorkspaceStore(selectDisplayedGraph)
   const revealLocation = useWorkspaceStore((state) => state.revealLocation)
   const diagnostics = useMemo(() => {
@@ -28,12 +29,13 @@ export function DiagnosticsPanel() {
     for (const diagnostic of [
       ...(analysis?.diagnostics ?? []),
       ...(analysis?.graph.diagnostics ?? []),
+      ...schemaDiagnostics,
     ]) {
       const key = `${diagnostic.id}:${diagnostic.message}:${diagnostic.line ?? ''}`
       unique.set(key, diagnostic)
     }
     return [...unique.values()]
-  }, [analysis])
+  }, [analysis, schemaDiagnostics])
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error').length
   const warnings = diagnostics.filter(
     (diagnostic) => diagnostic.severity === 'warning',

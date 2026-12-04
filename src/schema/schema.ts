@@ -1,0 +1,226 @@
+import Ajv from 'ajv'
+import type { ValidateFunction } from 'ajv'
+import { isNode, LineCounter, parseAllDocuments } from 'yaml'
+import type { Document } from 'yaml'
+import type { Diagnostic } from '../core'
+
+export const KUBERNETES_SCHEMA_VERSION = 'v1.34.12'
+type JsonSchema = Record<string, unknown>
+type ResourceKey = 'apps/v1/Deployment' | 'v1/Pod' | 'v1/Service'
+
+const loaders: Record<ResourceKey, () => Promise<{ default: JsonSchema }>> = {
+  'apps/v1/Deployment': () => import('./schemas/deployment-apps-v1.json'),
+  'v1/Pod': () => import('./schemas/pod-v1.json'),
+  'v1/Service': () => import('./schemas/service-v1.json'),
+}
+const schemas = new Map<ResourceKey, Promise<JsonSchema>>()
+const validators = new Map<ResourceKey, Promise<ValidateFunction>>()
+const ajv = new Ajv({ allErrors: true, strict: false })
+ajv.addFormat('date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+ajv.addFormat('int32', /^-?\d+$/)
+ajv.addFormat('int64', /^-?\d+$/)
+
+function resourceKey(apiVersion: unknown, kind: unknown): ResourceKey | undefined {
+  const key = `${String(apiVersion)}/${String(kind)}` as ResourceKey
+  return Object.hasOwn(loaders, key) ? key : undefined
+}
+
+function loadSchema(key: ResourceKey): Promise<JsonSchema> {
+  let schema = schemas.get(key)
+  if (!schema) {
+    schema = loaders[key]().then((module) => module.default)
+    schemas.set(key, schema)
+  }
+  return schema
+}
+
+function loadValidator(key: ResourceKey): Promise<ValidateFunction> {
+  let validator = validators.get(key)
+  if (!validator) {
+    validator = loadSchema(key).then((schema) => ajv.compile(schema))
+    validators.set(key, validator)
+  }
+  return validator
+}
+
+function errorSegments(instancePath: string): string[] {
+  return instancePath.split('/').filter(Boolean).map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'))
+}
+
+function schemaDiagnostic(
+  fileName: string,
+  documentIndex: number,
+  document: Document,
+  lineCounter: LineCounter,
+  astPath: Array<string | number>,
+  sourcePath: string,
+  error: { message?: string },
+): Diagnostic {
+  const node = document.getIn(astPath, true)
+  const offset = isNode(node) ? node.range?.[0] : document.contents?.range?.[0]
+  const position = lineCounter.linePos(offset ?? 0)
+  return {
+    id: `schema-${fileName}-${documentIndex}-${sourcePath}-${error.message}`,
+    severity: 'error',
+    message: `Kubernetes ${KUBERNETES_SCHEMA_VERSION} schema at ${sourcePath || 'resource'}: ${error.message ?? 'invalid value'}.`,
+    file: fileName,
+    document: documentIndex,
+    line: position.line,
+    column: position.col,
+    path: sourcePath || undefined,
+  }
+}
+
+function unavailableDiagnostic(
+  fileName: string,
+  documentIndex: number,
+  document: Document,
+  lineCounter: LineCounter,
+  apiVersion: string,
+  kind: string,
+): Diagnostic {
+  const position = lineCounter.linePos(document.contents?.range?.[0] ?? 0)
+  return {
+    id: `schema-unavailable-${fileName}-${documentIndex}-${apiVersion}-${kind}`,
+    severity: 'info',
+    message: `schema unavailable for ${apiVersion} ${kind}; this resource remains editable and is not blocked.`,
+    file: fileName,
+    document: documentIndex,
+    line: position.line,
+    column: position.col,
+  }
+}
+
+export async function validateManifestSchemas(source: string, fileName = 'manifest.yaml'): Promise<Diagnostic[]> {
+  const lineCounter = new LineCounter()
+  const documents = parseAllDocuments(source, {
+    version: '1.2', merge: true, lineCounter, prettyErrors: false,
+  })
+  const jobs: Array<Promise<Diagnostic[]>> = []
+
+  const validateValue = (value: unknown, document: Document, documentIndex: number, prefix: string, astPrefix: Array<string | number>) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return
+    const record = value as Record<string, unknown>
+    if (typeof record.apiVersion !== 'string' || typeof record.kind !== 'string') return
+    const key = resourceKey(record.apiVersion, record.kind)
+    if (!key) {
+      jobs.push(Promise.resolve([unavailableDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion, record.kind)]))
+      return
+    }
+    jobs.push(loadValidator(key).then((validate) => {
+      if (validate(value)) return []
+      return (validate.errors ?? []).slice(0, 50).map((error) => {
+        const segments = errorSegments(error.instancePath)
+        const path = `${prefix}${prefix && segments.length ? '.' : ''}${segments.join('.')}`
+        return schemaDiagnostic(fileName, documentIndex, document, lineCounter, [...astPrefix, ...segments], path, error)
+      })
+    }))
+  }
+
+  for (const [documentIndex, document] of documents.entries()) {
+    if (document.errors.length > 0 || document.contents == null) continue
+    let value: unknown
+    try {
+      value = document.toJS({ maxAliasCount: 100 })
+    } catch {
+      continue
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) continue
+    const record = value as Record<string, unknown>
+    if (typeof record.kind === 'string' && record.kind.endsWith('List') && Array.isArray(record.items)) {
+      record.items.forEach((item, index) => validateValue(item, document, documentIndex, `items[${index}]`, ['items', index]))
+    } else {
+      validateValue(value, document, documentIndex, '', [])
+    }
+  }
+  return (await Promise.all(jobs)).flat()
+}
+
+function dereference(root: JsonSchema, value: unknown): JsonSchema | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  let schema = value as JsonSchema
+  const visited = new Set<string>()
+  while (typeof schema.$ref === 'string' && schema.$ref.startsWith('#/') && !visited.has(schema.$ref)) {
+    visited.add(schema.$ref)
+    const target = schema.$ref.slice(2).split('/').reduce<unknown>((current, segment) =>
+      typeof current === 'object' && current !== null ? (current as JsonSchema)[segment] : undefined, root)
+    if (typeof target !== 'object' || target === null || Array.isArray(target)) return undefined
+    schema = target as JsonSchema
+  }
+  return schema
+}
+
+function schemaAtPath(root: JsonSchema, path: string[]): JsonSchema | undefined {
+  let current: JsonSchema | undefined = root
+  for (const segment of path) {
+    const properties: JsonSchema | undefined = current ? dereference(root, current.properties) : undefined
+    current = properties ? dereference(root, properties[segment]) : undefined
+  }
+  current = current && dereference(root, current)
+  if (current?.type === 'array') current = dereference(root, current.items)
+  return current
+}
+
+function parentPath(source: string, offset: number): string[] {
+  const lineStart = source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+  const lines = source.slice(0, lineStart).split('\n')
+  const stack: Array<{ indent: number; path: string[] }> = []
+  for (const line of lines) {
+    if (/^\s*(?:#|$)/.test(line)) continue
+    const indent = /^\s*/.exec(line)?.[0].length ?? 0
+    while (stack.length > 0 && stack.at(-1)!.indent >= indent) stack.pop()
+    const parent = stack.at(-1)?.path ?? []
+    if (/^\s*-\s*/.test(line)) {
+      stack.push({ indent, path: parent })
+      continue
+    }
+    const match = /^\s*([A-Za-z_][\w-]*):(?:\s|$)/.exec(line)
+    if (match) stack.push({ indent, path: [...parent, match[1]!] })
+  }
+  return stack.at(-1)?.path ?? []
+}
+
+export interface SchemaCompletion {
+  label: string
+  detail?: string
+  insertText: string
+}
+
+export async function schemaCompletions(source: string, offset: number): Promise<SchemaCompletion[]> {
+  const documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
+  const document = documents.find((candidate) => {
+    const range = candidate.contents?.range
+    return range && offset >= range[0] && offset <= range[2]
+  }) ?? documents.at(-1)
+  if (!document || document.errors.length > 0) return []
+  let value: unknown
+  try {
+    value = document.toJS({ maxAliasCount: 100 })
+  } catch {
+    return []
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
+  const record = value as Record<string, unknown>
+  const key = resourceKey(record.apiVersion, record.kind)
+  if (!key) return []
+  const root = await loadSchema(key)
+  const parent = schemaAtPath(root, parentPath(source, offset))
+  const properties = parent && dereference(root, parent.properties)
+  if (!properties) return []
+  return Object.entries(properties).map(([label, property]) => {
+    const schema = dereference(root, property)
+    return {
+      label,
+      insertText: `${label}: `,
+      ...(typeof schema?.description === 'string' ? { detail: schema.description.slice(0, 160) } : {}),
+    }
+  }).sort((left, right) => left.label.localeCompare(right.label))
+}
+
+export function formatManifest(source: string): string {
+  const documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
+  if (documents.some((document) => document.errors.length > 0)) {
+    throw new Error('Cannot format invalid YAML; fix syntax errors first.')
+  }
+  return documents.map((document) => document.toString({ indent: 2, lineWidth: 0 })).join('---\n')
+}
