@@ -98,6 +98,7 @@ input {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--selection);
   outline-offset: 2px;
@@ -249,6 +250,59 @@ pre {
 .topbar-actions {
   gap: 8px;
   flex: none;
+}
+
+.export-menu {
+  position: relative;
+  flex: none;
+}
+
+.export-menu summary {
+  list-style: none;
+}
+
+.export-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.export-menu[open] summary {
+  border-color: var(--selection);
+}
+
+.export-menu-items {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 238px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 24%);
+}
+
+.export-menu-items button {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--text-soft);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.export-menu-items button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.export-menu-items button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .button,
@@ -1910,14 +1964,16 @@ pre {
   .import-button span,
   .folder-import-button span,
   .zip-import-button span,
-  .download-button span {
+  .download-button span,
+  .export-menu summary span {
     display: none;
   }
 
   .import-button,
   .folder-import-button,
   .zip-import-button,
-  .download-button {
+  .download-button,
+  .export-menu summary {
     width: 40px;
     padding: 0;
   }

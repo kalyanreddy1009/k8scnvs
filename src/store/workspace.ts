@@ -204,7 +204,7 @@ function analysisForVariant(variant: WorkspaceVariant): AnalysisResult {
   return runAnalysis(variant.files.map((file) => ({ fileName: file.name, source: file.source })))
 }
 
-function toStoredProject(state: WorkspaceState): StoredProject {
+export function toStoredProject(state: WorkspaceState): StoredProject {
   const now = new Date().toISOString()
   return {
     schemaVersion: 2,

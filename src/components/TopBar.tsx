@@ -14,6 +14,9 @@ import {
 } from 'lucide-react'
 import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 import { ProjectDialog } from './ProjectDialog'
+import { ExportMenu } from './ExportMenu'
+import { downloadBlob } from '../exporters/download'
+import { sourceMayContainSecret } from '../persistence/secrets'
 
 const MAX_FILE_SIZE = 1024 * 1024
 
@@ -126,16 +129,14 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
 
   function handleDownload() {
     setNotice(null)
-    let objectUrl: string | null = null
+    if (sourceMayContainSecret(source) && !window.confirm(
+      'This YAML export includes the original manifest source and Secret values. Download the sensitive source?',
+    )) return
     try {
-      const blob = new Blob([source], { type: 'application/yaml;charset=utf-8' })
-      objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = fileName.split('/').pop() || 'manifest.yaml'
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
+      downloadBlob(
+        new Blob([source], { type: 'application/yaml;charset=utf-8' }),
+        fileName.split('/').pop() || 'manifest.yaml',
+      )
       markSaved()
     } catch (error) {
       setNotice(
@@ -143,8 +144,6 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           ? `Download failed: ${error.message}`
           : 'Download failed.',
       )
-    } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }
 
@@ -238,6 +237,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           <Download size={15} aria-hidden="true" />
           <span>Download YAML</span>
         </button>
+        <ExportMenu theme={theme} onNotice={setNotice} />
         <button
           className="icon-button"
           type="button"
