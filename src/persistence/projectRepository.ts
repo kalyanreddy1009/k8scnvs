@@ -19,6 +19,7 @@ export interface StoredVariant {
   name: string
   activeFileId: string
   layout: Record<string, { x: number; y: number }>
+  layoutRevision?: number
   files: StoredFile[]
 }
 

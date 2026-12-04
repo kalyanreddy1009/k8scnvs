@@ -1,6 +1,6 @@
 import { parseAllDocuments } from 'yaml'
+import { sourceHasSecretHint } from '../core/secretHints'
 
-const SECRET_HINT = /["']?kind["']?\s*:\s*(?:[^\r\n#]*\s)?["']?Secret\b|kubectl\.kubernetes\.io\/last-applied-configuration|\bstringData\s*:/i
 const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -20,7 +20,7 @@ function containsSecret(value: unknown, seen: WeakSet<object>, depth: number): b
   if (isRecord(value.metadata) && isRecord(value.metadata.annotations)) {
     for (const [key, annotation] of Object.entries(value.metadata.annotations)) {
       if (typeof annotation !== 'string') continue
-      if (key === LAST_APPLIED_ANNOTATION && SECRET_HINT.test(annotation)) return true
+      if (key === LAST_APPLIED_ANNOTATION && sourceHasSecretHint(annotation)) return true
       if (sourceMayContainSecret(annotation, depth + 1)) return true
     }
   }
@@ -29,22 +29,22 @@ function containsSecret(value: unknown, seen: WeakSet<object>, depth: number): b
 
 export function sourceMayContainSecret(source: string, depth = 0): boolean {
   if (source.trim() === '') return false
-  if (depth > 20) return SECRET_HINT.test(source)
+  if (depth > 20) return sourceHasSecretHint(source)
 
   let documents: ReturnType<typeof parseAllDocuments>
   try {
     documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
   } catch {
-    return SECRET_HINT.test(source)
+    return sourceHasSecretHint(source)
   }
 
-  if (documents.some((document) => document.errors.length > 0) && SECRET_HINT.test(source)) return true
+  if (documents.some((document) => document.errors.length > 0) && sourceHasSecretHint(source)) return true
   for (const document of documents) {
     if (document.errors.length > 0 || document.contents == null) continue
     try {
       if (containsSecret(document.toJS({ maxAliasCount: 100 }), new WeakSet(), depth)) return true
     } catch {
-      if (SECRET_HINT.test(source)) return true
+      if (sourceHasSecretHint(source)) return true
     }
   }
   return false

@@ -40,8 +40,8 @@ This inventory was recorded before M2 and is rechecked at M2 completion. It prov
 | Offline schema editing | Bundled v1.34.12 Pod/Service/Deployment strict schemas, Ajv diagnostics, completion, and formatting. Unknown resources report `schema unavailable` and stay editable. Offline E2E has zero external HTTP(S) requests. |
 | Core module split | `model`, `parser`, `relationships`, `graph`, `redaction`, and `analysis` modules behind `src/core/index.ts`; all original imports/tests pass and no UI imports exist in core. |
 | Cancellable workers | Core/schema analysis and ELK use Workers with active-job termination, latest-result commits, and safe fallbacks. Real obsolete-result E2E and existing layout/viewport tests pass. |
-| Monaco/bundle optimization | Lazy SourceEditor, YAML contribution, and required controllers only. `npm run test:bundle`: 212,709 gzip bytes, no non-YAML assets; blocked-chunk E2E proves graph-first initialization. |
-| Performance proof | Final worker analysis median/max 68.4/90.1 ms, passing <200 ms. **Main-thread target missed:** 6 tasks over 100 ms, longest 582 ms, in development React rendering. Exact evidence is in `docs/M2_PERFORMANCE.md`; no target/test was changed. |
+| Monaco/bundle optimization | Lazy SourceEditor, YAML contribution, and required controllers only. `npm run test:bundle`: 212,825 gzip bytes, no non-YAML assets; blocked-chunk E2E proves graph-first initialization. |
+| Performance proof | Final worker analysis median/max 84/109.3 ms, passing <200 ms. **Main-thread target missed:** 8 tasks over 100 ms, longest 665 ms, in development React rendering. Exact evidence is in `docs/M2_PERFORMANCE.md`; no target/test was changed. |
 | Backend boundary contract | Documentation-only Host/Origin/session/argument/timeout/cancellation/isolation contract and threat model. `src/docs/backend-contract.test.ts`; no backend or cluster capability. |
 
 ## Inventory difference at M2 completion

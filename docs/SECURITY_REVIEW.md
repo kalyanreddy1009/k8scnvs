@@ -20,7 +20,7 @@ An independent read-only reviewer inspected persistence and ingestion at commit 
 ```text
 npm test
 Test Files  21 passed (21)
-Tests       144 passed (144)
+Tests       149 passed (149)
 
 npm run typecheck
 (exit 0)
@@ -32,18 +32,27 @@ npm run build -- --logLevel error
 (exit 0)
 
 npm run test:bundle
-initialGzipBytes: 212709
+initialGzipBytes: 212825
 limit: 350000
 forbiddenLanguages: []
 forbiddenWorkers: []
 
 npm run test:e2e
-Running 45 tests using 1 worker
-45 passed (3.4m)
+Running 46 tests using 1 worker
+46 passed (3.3m)
 ```
 
 All original 97 unit/component and 18 browser tests remain in these totals. No test was removed or weakened to obtain the result.
 
 ## Independent verification
 
-The fixes were returned to the same independent reviewer. Its final assessment will be appended before M2 is marked complete.
+The fixes were returned to the same independent reviewer through two verification rounds. The second round identified folded/multiline Secret detection, regex backtracking, and layout-initialization residuals; failing-first tests were added and those issues were fixed.
+
+**Final verdict: no critical or high findings remain, with no remaining path:line finding.** The reviewer explicitly confirmed:
+
+- Folded, multiline anchored, and multiline tagged Secret detection and parser redaction are closed by the shared conservative scanner.
+- The greedy expression is gone; the linear replacement passes the 50,000-prefix case.
+- `layoutRevision` is persisted, hydrated with a legacy default, included in the initialization fingerprint, incremented for user edits, and excluded for automatic ELK output. Source and layout initialization races pass.
+- The original stale `savedSource`, migration backup, tombstone, all-variant, and ZIP-allocation findings remain closed.
+
+The reviewer worked read-only and did not execute tests. All test results quoted in this document were executed separately in the main session.

@@ -319,6 +319,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const layoutVersionRef = useRef(0)
   const previousResetSequenceRef = useRef(layoutResetSequence)
   const fullLayoutRef = useRef(true)
+  const layoutIsAutomaticRef = useRef(true)
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const topologyKey = useMemo(
     () => topologyFor(viewGraph.nodes, viewGraph.edges),
@@ -508,7 +509,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           setNodes(laidOutNodes)
           setLayoutStatus('ready')
         })
-        saveLayout(Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])))
+        saveLayout(
+          Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])),
+          { automatic: layoutIsAutomaticRef.current },
+        )
+        layoutIsAutomaticRef.current = true
         fullLayoutRef.current = false
         if (fullLayout || resetLayout) {
           frame = window.requestAnimationFrame(() => {
@@ -587,6 +592,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               type="button"
               onClick={() => {
                 fullLayoutRef.current = true
+                layoutIsAutomaticRef.current = false
                 setLayoutNonce((value) => value + 1)
               }}
               disabled={graph.nodes.length === 0}
@@ -684,6 +690,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               type="button"
               onClick={() => {
                 fullLayoutRef.current = true
+                layoutIsAutomaticRef.current = false
                 setLayoutNonce((value) => value + 1)
               }}
             >

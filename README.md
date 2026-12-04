@@ -60,11 +60,11 @@ npm run test:bundle # Initial JavaScript and Monaco asset budget
 
 Verification for this slice:
 
-- `npm test`: **144 tests passed in 21 files**, including all original M1 checks and the M2 contract/schema/persistence/ingestion suites.
+- `npm test`: **149 tests passed in 21 files**, including all original M1 checks and the M2 contract/schema/persistence/ingestion suites.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
-- `npm run test:e2e`: **45 Playwright tests passed**, including the original workflows and axe matrices plus persistence, ingestion, offline schemas, workers, and lazy loading.
-- `npm run test:bundle`: **212,709 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
-- Worker analysis at 500 nodes: **68.4 ms median / 90.1 ms maximum**. The separate main-thread long-task target is missed: **6 tasks over 100 ms, longest 582 ms**, with development React profiling evidence.
+- `npm run test:e2e`: **46 Playwright tests passed**, including the original workflows and axe matrices plus persistence, ingestion, offline schemas, workers, and lazy loading.
+- `npm run test:bundle`: **212,825 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
+- Worker analysis at 500 nodes: **84 ms median / 109.3 ms maximum**. The separate main-thread long-task target is missed: **8 tasks over 100 ms, longest 665 ms**, with development React profiling evidence.
 - `npm audit`: two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. See `docs/DEPENDENCIES.md`.
 
 M1 correctness/safety and M2 integration are complete except for the explicitly measured main-thread limitation. `docs/ACCEPTANCE.md` contains item-by-item evidence. The full product remains incomplete; later milestones are not implied.
@@ -73,7 +73,7 @@ M1 correctness/safety and M2 integration are complete except for the explicitly 
 
 - Semantic relationships and bundled schemas are limited to Deployment, Service, and Pod behavior described above. Other kinds are generic nodes with `schema unavailable`.
 - No Go backend, Helm, Kustomize, kubeconfig, cluster, learning/simulation, telemetry, or AI modules. The future helper is only a documented contract.
-- Worker analysis meets the under-200 ms target, but development React rendering still produces 6 long tasks over 100 ms (longest 582 ms). No performance target was changed.
+- Worker analysis meets the under-200 ms target, but development React rendering still produces 8 long tasks over 100 ms (longest 665 ms). No performance target was changed.
 - Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
 - Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, reduced-motion-specific checks, and production-rendering profiling.
 

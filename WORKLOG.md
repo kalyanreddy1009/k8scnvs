@@ -276,15 +276,19 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Covers literal loopback/Host checks, exact Origin allowlist, 256-bit `X-KubeCanvas-Session` pairing, strict request/argument allowlists, no shell/arbitrary filesystem, actual-byte limits, timeouts, full process-group cancellation, `0700` isolation, symlink protection, and Secret-safe errors/logs.
 - `src/docs/backend-contract.test.ts` failed before the section existed and now passes. No server code, listener, dependency, renderer, or cluster capability was added.
 
-### Task 10 — security remediation and final review: in progress
+### Task 10 — independent security review and final acceptance: done
 
-- Independent review reported two high and six medium findings. Each was reproduced with a failing test before implementation; details and exact evidence are in `docs/SECURITY_REVIEW.md`.
-- Fixed stale `savedSource` Secret storage, anchored/tagged/quoted Secret detection, migration backup scrubbing/deletion, omission tombstones, inactive-variant warning state, initialization overwrite races, and parser-error redaction.
-- Replaced synchronous ZIP inflation with `AsyncUnzipInflate`, 256-byte feeds, cooperative yields, and per-callback limits. Added a 32 MiB bomb rejection/invariant test and browser allocation check.
-- Verification after remediation: `npm test` — 21 files, 144 tests passed; typecheck/lint/build — exit 0; `npm run test:bundle` — 212,709 gzip bytes, no non-YAML assets; `npm run test:e2e` — 45 tests passed, including every finding reproduction and all original tests.
+- Independent review reported two high and six medium findings. Every issue was reproduced with failing tests before implementation; remediation and final verdict are in `docs/SECURITY_REVIEW.md`.
+- Fixed stale `savedSource`, anchored/tagged/folded/multiline/quoted Secret detection, linear hint scanning, migration backup scrubbing/deletion, tombstones, all-variant warnings, source and layout initialization races, and parser redaction.
+- Replaced synchronous ZIP inflation with bounded asynchronous feeds, yields, termination, and per-callback limits. Added 32 MiB bomb/invariant and browser allocation checks.
+- Final independent verdict: **no critical or high findings remain**. A second residual round also closed folded Secret detection, regex backtracking, and layout hydration races.
+- Updated `README.md`, `docs/ARCHITECTURE.md`, `API.md`, `SUPPORTED_RESOURCES.md`, `FUNCTIONALITY.md`, `ROADMAP.md`, `ACCEPTANCE.md`, `DEPENDENCIES.md`, `M2_PERFORMANCE.md`, and `SECURITY_REVIEW.md`. No functionality was lost and no M3 work started.
+- Final gates: `npm test` — 21 files, **149 tests passed**; typecheck/lint/build — exit 0; `npm run test:bundle` — **212,825 gzip bytes**, no non-YAML assets; `npm run test:e2e` — **46 passed (3.3m)**; dedicated axe command — **7 passed (45.7s)**.
+- Final performance: worker analysis median/max **84/109.3 ms**, passing. Main-thread target still missed: **8 tasks over 100 ms, longest 665 ms**; exact failed assertion and environment are in `docs/ACCEPTANCE.md` and `docs/m2-final-performance.json`.
+- The intentional stale-tab test helper now expects `Save conflict` for the stale write and verifies the newer stored name remains; it passes without weakening conflict detection.
 
-**Done:** tasks 1–9, security fixes, and full regression gates.
+**Done:** all M2 tasks 1–10, including independent security review, final documentation, and final gates.
 
-**In progress:** task 10 final documentation and independent verification of the fixes.
+**In progress:** none. M2 is complete with the documented main-thread rendering limitation.
 
-**Exact next step:** record the independent review verdict, finish `docs/ACCEPTANCE.md` and `docs/ROADMAP.md`, run the final acceptance/axe commands, set WAITING, and report M2 without starting M3.
+**Exact next step:** set `agent-status.local` to WAITING and present the M2 report with the proposed M3 plan. Do not start M3 without an explicit new instruction.

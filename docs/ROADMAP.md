@@ -237,4 +237,32 @@ The user approved M2 on 2026-12-03 with the order and constraints below. Every b
 
 ### Execution status
 
-M2 implementation is approved and in progress. Work only on M2, commit each coherent task, and record done/in-progress/next-step evidence in `WORKLOG.md`. Do not start M3.
+**M2 is complete with one measured limitation.** All ten tasks are committed, all original functionality remains, and independent security review ends with no critical/high findings. Final gates pass: 149 unit/component tests, 46 browser tests, typecheck, lint, build, axe, and the 350 KB bundle budget (212,825 gzip bytes). Worker analysis passes at 84 ms median / 109.3 ms maximum. The separate main-thread target is missed: 8 tasks over 100 ms, longest 665 ms, recorded in `docs/ACCEPTANCE.md` and `docs/M2_PERFORMANCE.md` without changing the test or target. No M3 implementation has started.
+
+### Proposed M3 plan (not started)
+
+1. **Kind registry and schema expansion**
+   - Add one module per kind for summary, references, expansion, diagnostics, and explanation, keyed by API group + kind. Expand bundled schemas lazily with per-kind bundle/provenance evidence.
+   - Acceptance: registry contract tests, no M1/M2 regressions, unknown custom resources still work with `schema unavailable`.
+
+2. **Complete resource and reference semantics**
+   - Cover prompt.md 8.1/8.3: StatefulSet ordinals and volumeClaimTemplates, DaemonSet without invented Pod counts, Job/CronJob, init/native sidecars, EndpointSlice, quotas/limits/security contexts, affinity/taints, CRDs, and custom resources.
+   - Acceptance: positive, missing-target, and wrong-namespace fixtures per applicable kind. Missing targets say exactly `not found in this project`; optional/built-in references remain distinct.
+
+3. **Seven views of one graph**
+   - Implement Application architecture, Network flow, Workload hierarchy, Cluster infrastructure, Storage architecture, Security relationships, and Namespace view without creating separate data models. Add namespace/Node boundaries, grouping, expand/collapse, filters, search, and relationship highlighting.
+   - Acceptance: every mode uses the same IDs/edges and preserves manual positions when switching modes; E2E covers every mode in both themes.
+
+4. **Applicable inspector tabs and explanations**
+   - Complete section 6 behavior using registry metadata, showing only tabs relevant to the selected kind and retaining source/relationship explanations.
+   - Acceptance: kind-specific inspector tests, roving keyboard tabs, and axe at all existing width/theme combinations.
+
+5. **Safe export workflows**
+   - Export SVG, PNG, and PDF with title/legend plus inventory, relationships, YAML, and project configuration. Reports and diagrams never include Secret values; source/project exports with Secrets require explicit confirmation.
+   - Acceptance: exported-file fixtures prove redaction, metadata, and confirmation behavior with no fabricated relationships.
+
+6. **Rendering and incremental-update follow-up**
+   - Profile production React rendering and introduce measured incremental graph updates/grouping where they reduce the remaining long tasks without changing the <200 ms / 100 ms targets or stale/duplicate semantics.
+   - Acceptance: before/after production measurements record machine/browser/method; any miss is reported with real numbers.
+
+M3 begins only after an explicit user instruction.

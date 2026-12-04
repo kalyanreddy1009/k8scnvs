@@ -1,6 +1,7 @@
 import { parseDocument } from 'yaml'
 
 import { isRecord, stringRecord } from './model'
+import { sourceHasSecretHint } from './secretHints'
 
 const REDACTED_VALUE = '••••••'
 const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
@@ -97,7 +98,7 @@ export function redactedAnnotations(value: unknown): Record<string, string> {
 }
 
 export function safeParserMessage(message: string, source: string): string {
-  return /["']?kind["']?\s*:\s*(?:[^\r\n#]*\s)?["']?Secret\b|last-applied-configuration/.test(source)
+  return sourceHasSecretHint(source)
     ? 'Details redacted because this input may contain sensitive values.'
     : message
 }

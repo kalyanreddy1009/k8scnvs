@@ -31,6 +31,9 @@ metadata:
     ['an unparseable embedded Secret annotation', 'kind: ConfigMap\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {"kind":"Secret", broken\n'],
     ['an anchored Secret with a syntax error', 'apiVersion: v1\nkind: &k Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
     ['a tagged Secret with a syntax error', 'apiVersion: v1\nkind: !!str Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
+    ['a folded Secret with a syntax error', 'apiVersion: v1\nkind: >-\n  Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
+    ['a multiline anchored Secret with a syntax error', 'apiVersion: v1\nkind: &k\n  Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
+    ['a multiline tagged Secret with a syntax error', 'apiVersion: v1\nkind: !!str\n  Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
   ])('blocks persistence for %s', (_name, source) => {
     expect(sourceMayContainSecret(source)).toBe(true)
   })
@@ -38,5 +41,10 @@ metadata:
   it('does not block ordinary invalid YAML or unrelated custom resources', () => {
     expect(sourceMayContainSecret('apiVersion: v1\nkind: Pod\nmetadata: [broken\n')).toBe(false)
     expect(sourceMayContainSecret('apiVersion: example.com/v1\nkind: Credential\nmetadata:\n  name: example\n')).toBe(false)
+  })
+
+  it('handles repeated kind prefixes without regex backtracking', () => {
+    const source = `metadata: [broken\nnote: |\n  ${'kind: '.repeat(50000)}x`
+    expect(sourceMayContainSecret(source)).toBe(false)
   })
 })

@@ -93,6 +93,7 @@ export interface WorkspaceVariant {
   activeFileId: string
   files: WorkspaceFile[]
   layout: LayoutPositions
+  layoutRevision: number
 }
 
 interface WorkspaceState {
@@ -135,7 +136,7 @@ interface WorkspaceState {
   revealLocation: (line: number, column?: number, resourceId?: string, fileName?: string) => void
   createVariant: (name: string) => void
   activateVariant: (variantId: string) => void
-  saveLayout: (layout: LayoutPositions) => void
+  saveLayout: (layout: LayoutPositions, options?: { automatic?: boolean }) => void
   renameProject: (name: string) => void
   setViewMode: (viewMode: 'design') => void
   initializePersistence: () => Promise<void>
@@ -219,6 +220,7 @@ function toStoredProject(state: WorkspaceState): StoredProject {
       name: variant.name,
       activeFileId: variant.activeFileId,
       layout: { ...variant.layout },
+      layoutRevision: variant.layoutRevision,
       files: variant.files.map((file) => ({ ...file })),
     })),
   }
@@ -233,6 +235,7 @@ function editingFingerprint(state: WorkspaceState): string {
     variants: state.variants.map((variant) => ({
       id: variant.id,
       activeFileId: variant.activeFileId,
+      layoutRevision: variant.layoutRevision,
       files: variant.files.map((file) => ({
         id: file.id,
         name: file.name,
@@ -247,6 +250,7 @@ function hydrateProject(project: StoredProject) {
   const variants = project.variants.map((variant) => ({
     ...variant,
     layout: { ...variant.layout },
+    layoutRevision: variant.layoutRevision ?? 0,
     files: variant.files.map((file) => {
       const source = file.source ?? ''
       return {
@@ -317,7 +321,7 @@ export function createWorkspaceStore(
 ) {
   const initialFile = createFile(initialFileName, initialSource)
   const initialVariant: WorkspaceVariant = {
-    id: 'base', name: 'Base', activeFileId: initialFile.id, files: [initialFile], layout: {},
+    id: 'base', name: 'Base', activeFileId: initialFile.id, files: [initialFile], layout: {}, layoutRevision: 0,
   }
   const initialAnalysis = runAnalysis([{ fileName: initialFileName, source: initialSource }])
   const repository = new ProjectRepository()
@@ -403,7 +407,7 @@ export function createWorkspaceStore(
 
     const freshProject = (name: string) => {
       const file = createFile(DEFAULT_FILE_NAME, '# New manifest\n')
-      const variant: WorkspaceVariant = { id: 'base', name: 'Base', activeFileId: file.id, files: [file], layout: {} }
+      const variant: WorkspaceVariant = { id: 'base', name: 'Base', activeFileId: file.id, files: [file], layout: {}, layoutRevision: 0 }
       const analysis = analysisForVariant(variant)
       set((state) => ({
         projectId: createId('project'), projectName: name.trim() || 'Untitled project', projectRevision: 0,
@@ -557,6 +561,7 @@ export function createWorkspaceStore(
           activeFileId: state.activeFileId,
           files: state.files.map((file) => ({ ...file })),
           layout: { ...state.layout },
+          layoutRevision: state.variants.find((variant) => variant.id === state.activeVariantId)?.layoutRevision ?? 0,
         }
         return {
           variants: [...state.variants, variant], activeVariantId: id,
@@ -579,7 +584,7 @@ export function createWorkspaceStore(
         }
       }),
 
-      saveLayout: (layout) => set((state) => {
+      saveLayout: (layout, options) => set((state) => {
         const currentKeys = Object.keys(state.layout)
         const nextKeys = Object.keys(layout)
         const unchanged = currentKeys.length === nextKeys.length && nextKeys.every((id) => {
@@ -590,7 +595,11 @@ export function createWorkspaceStore(
         if (unchanged) return {}
         return {
           layout,
-          variants: state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, layout } : variant),
+          variants: state.variants.map((variant) => variant.id === state.activeVariantId ? {
+            ...variant,
+            layout,
+            layoutRevision: (variant.layoutRevision ?? 0) + (options?.automatic ? 0 : 1),
+          } : variant),
           workspaceRevision: state.workspaceRevision + 1,
         }
       }),

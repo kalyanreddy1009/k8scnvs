@@ -24,13 +24,13 @@ async function closeProjects(page: Page) {
   await page.getByRole('button', { name: 'Close saved projects' }).click()
 }
 
-async function renameCurrent(page: Page, name: string) {
+async function renameCurrent(page: Page, name: string, expectedStatus = 'Saved locally') {
   await openProjects(page)
   await page.getByLabel('Project name').fill(name)
   await page.getByRole('button', { name: 'Rename current project' }).click()
   await closeProjects(page)
   await expect(page.locator('.project-name')).toHaveText(name)
-  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+  await expect(page.locator('.persistence-status')).toHaveText(expectedStatus)
 }
 
 async function storedProject(page: Page) {
@@ -194,6 +194,27 @@ test('edits made during initialization are not replaced by the loaded project', 
   expect(['saved', 'not-saved']).toContain(result.status)
 })
 
+test('layout edits made during initialization are not replaced by hydration', async ({ page }) => {
+  await freshProject(page)
+  const result = await page.evaluate(async () => {
+    const { createWorkspaceStore } = await import('/src/store/workspace.ts')
+    const store = createWorkspaceStore('apiVersion: v1\nkind: Pod\nmetadata:\n  name: initial\n', 'initial.yaml', { persistence: true })
+    const pending = store.getState().initializePersistence()
+    store.getState().saveLayout({ '/Pod/default/initial': { x: 987, y: 654 } })
+    await pending
+    const state = store.getState()
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const saved = await new ProjectRepository().getProject(state.projectId)
+    return {
+      layout: state.layout,
+      savedLayout: saved.variants[0].layout,
+    }
+  })
+
+  expect(result.layout['/Pod/default/initial']).toEqual({ x: 987, y: 654 })
+  expect(result.savedLayout['/Pod/default/initial']).toEqual({ x: 987, y: 654 })
+})
+
 test('a second tab cannot silently overwrite a newer saved revision', async ({ page }) => {
   await freshProject(page)
   const second = await page.context().newPage()
@@ -201,7 +222,7 @@ test('a second tab cannot silently overwrite a newer saved revision', async ({ p
   await expect(second.locator('.persistence-status')).toHaveText('Saved locally')
   await renameCurrent(page, 'Newer name')
   await expect.poll(async () => (await storedProject(page)).name).toBe('Newer name')
-  await renameCurrent(second, 'Stale name')
+  await renameCurrent(second, 'Stale name', 'Save conflict')
   await expect(second.locator('.persistence-status')).toHaveText('Save conflict')
   expect((await storedProject(page)).name).toBe('Newer name')
 })

@@ -15,7 +15,7 @@ The application distinguishes declared configuration from expected Kubernetes be
 | `yaml` + Ajv | Multi-document AST, source offsets, alias limits, and real JSON-schema semantics. | Structural analysis remains distinct from the bundled v1.34.12 Pod/Service/Deployment schemas. |
 | Zustand | One shared store for active project/variant/files, analysis, selection, and snapshots. | There is one active resource graph, not one graph per file or persisted store. |
 | React Flow 13 + ELK workers | Interactive rendering and cancellable directed layout without Kubernetes rules in the renderer. | ELK runs in a Worker with a main-thread fallback; positions and viewport remain stable. |
-| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; initial non-Monaco JavaScript is 212,709 gzip bytes. |
+| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; initial non-Monaco JavaScript is 212,825 gzip bytes. |
 | Native IndexedDB | Versioned local projects without a storage dependency or migration abstraction. | Revisions, migration backups, conflict detection, and failure states are explicit. |
 | Plain semantic CSS tokens | Precise dark/light design without a component-framework dependency. | Components must use the established tokens and provenance patterns. |
 | No backend yet | Go, Helm, Kustomize, kubectl, and Docker are absent; browser-only YAML visualization does not need them. | Only the future helper contract is documented; no listener or cluster capability exists. |
@@ -201,7 +201,7 @@ Before enabling the helper, test missing/wrong Host, Origin, and token; rebindin
 
 | Risk | Current treatment | Next decision |
 | --- | --- | --- |
-| Development main-thread rendering | Worker analysis is under 200 ms, but 6 tasks exceed 100 ms and the longest is 582 ms in the final measurement. | Preserve the target; profile production rendering and avoid hiding costs behind lazy chunks. |
+| Development main-thread rendering | Worker analysis is under 200 ms, but 8 tasks exceed 100 ms and the longest is 665 ms in the final measurement. | Preserve the target; profile production rendering and avoid hiding costs behind lazy chunks. |
 | Whole-variant graph recomputation | Correct for current projects; latest-job worker sequencing and position reuse are covered. | Add incremental parsing/relationship patches only with evidence that they preserve stale/duplicate semantics. |
 | Schema coverage is Pod/Service/Deployment only | Real v1.34.12 strict schemas; other kinds report `schema unavailable`. | Expand the registry in M3 with per-kind provenance and lazy size measurements. |
 | Offline fallback needs cached local assets | Offline behavior is verified after explicit preload; no service worker or cold-offline install claim exists. | Decide separately whether installable offline packaging is required. |

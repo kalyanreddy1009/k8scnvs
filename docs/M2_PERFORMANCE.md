@@ -78,6 +78,16 @@ The same measurement harness and environment produced `m2-task8.json`. The dedic
 
 The main-thread long-task target remains missed in development React rendering. The assertion was not relaxed and the real count is reported.
 
-## Final security-remediation build
+## Final acceptance sample
 
-After the independent persistence/ZIP fixes, `npm run test:bundle` passes at **212,709 gzip bytes** (676,392 raw bytes), still below the unchanged 350,000-byte limit. `forbiddenLanguages` and `forbiddenWorkers` remain empty. Full remediation evidence is in `SECURITY_REVIEW.md`.
+After all independent security fixes, `npm run test:bundle` passes at **212,825 gzip bytes** (676,704 raw bytes), still below the unchanged 350,000-byte limit. `forbiddenLanguages` and `forbiddenWorkers` remain empty. Full remediation evidence is in `SECURITY_REVIEW.md`.
+
+`m2-final-performance.json` records the last sample on the same machine/browser/workload:
+
+- Direct core analysis median/max: **64.6 / 88.4 ms**.
+- Worker analysis median/max: **84 / 109.3 ms**, passing the unchanged under-200 ms target.
+- All emitted JavaScript: **2,355,968 gzip bytes**.
+- Import + layout wall time: **3,559 ms**; longest task **665 ms**.
+- **8 tasks over 100 ms**. `--assert-targets` exits with `Main-thread target missed: 8 tasks over 100 ms (target 0)`.
+
+This final sample is the acceptance result; earlier task snapshots remain useful for comparison but are not substituted for it.
