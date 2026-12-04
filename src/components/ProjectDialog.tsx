@@ -11,6 +11,7 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
   const secretPersistenceOptIn = useWorkspaceStore((state) => state.secretPersistenceOptIn)
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
   const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
+  const viewMode = useWorkspaceStore((state) => state.viewMode)
   const dirty = useWorkspaceStore((state) => state.dirty)
   const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
   const renameProject = useWorkspaceStore((state) => state.renameProject)
@@ -161,7 +162,7 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
           <button className="button secondary compact-button" type="button" onClick={() => void persistNow()}>Retry save</button>
         </div>
       )}
-      <p className="dialog-status">Storage status: {persistenceStatus}. View mode: design.</p>
+      <p className="dialog-status">Storage status: {persistenceStatus}. View mode: {viewMode}.</p>
     </dialog>
   )
 }

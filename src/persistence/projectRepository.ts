@@ -1,4 +1,5 @@
 import { sourceMayContainSecret } from './secrets'
+import type { GraphViewMode } from '../core/viewModes'
 
 export const PERSISTENCE_DATABASE_NAME = 'kubecanvas-projects'
 export const PROJECT_SCHEMA_VERSION = 2
@@ -33,7 +34,7 @@ export interface StoredProject {
   lastOpenedAt: string
   secretPersistenceOptIn: boolean
   activeVariantId: string
-  viewMode: 'design'
+  viewMode: GraphViewMode
   variants: StoredVariant[]
 }
 
@@ -122,7 +123,7 @@ async function openDatabase(): Promise<IDBDatabase> {
           cursor.update({
             ...sanitized,
             schemaVersion: PROJECT_SCHEMA_VERSION,
-            viewMode: original.viewMode ?? 'design',
+            viewMode: (original.viewMode as string) === 'design' ? 'application' : original.viewMode ?? 'application',
             variants: (sanitized.variants ?? []).map((variant) => ({
               ...variant,
               layout: variant.layout ?? {},

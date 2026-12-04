@@ -5,6 +5,8 @@ import { ProjectPersistenceError, ProjectRepository } from '../persistence/proje
 import type { ProjectSummary, StoredProject } from '../persistence/projectRepository'
 import { sourceMayContainSecret } from '../persistence/secrets'
 import { AnalysisWorkerClient } from '../workers/analysisClient'
+import { DEFAULT_VIEW_MODE } from '../core/viewModes'
+import type { GraphViewMode } from '../core/viewModes'
 
 export const DEFAULT_FILE_NAME = 'manifests/app.yaml'
 export const DEFAULT_SOURCE = `# Storefront configuration. Try changing the replica count to see the expected Pods update.
@@ -102,7 +104,7 @@ interface WorkspaceState {
   projectRevision: number
   workspaceRevision: number
   secretPersistenceOptIn: boolean
-  viewMode: 'design'
+  viewMode: GraphViewMode
   variants: WorkspaceVariant[]
   activeVariantId: string
   files: WorkspaceFile[]
@@ -138,7 +140,7 @@ interface WorkspaceState {
   activateVariant: (variantId: string) => void
   saveLayout: (layout: LayoutPositions, options?: { automatic?: boolean }) => void
   renameProject: (name: string) => void
-  setViewMode: (viewMode: 'design') => void
+  setViewMode: (viewMode: GraphViewMode) => void
   initializePersistence: () => Promise<void>
   persistNow: () => Promise<boolean>
   createProject: (name: string) => Promise<void>
@@ -232,6 +234,7 @@ function editingFingerprint(state: WorkspaceState): string {
     projectName: state.projectName,
     activeVariantId: state.activeVariantId,
     secretPersistenceOptIn: state.secretPersistenceOptIn,
+    viewMode: state.viewMode,
     variants: state.variants.map((variant) => ({
       id: variant.id,
       activeFileId: variant.activeFileId,
@@ -270,7 +273,7 @@ function hydrateProject(project: StoredProject) {
     projectRevision: project.revision,
     workspaceRevision: 0,
     secretPersistenceOptIn: project.secretPersistenceOptIn,
-    viewMode: project.viewMode,
+    viewMode: (project.viewMode as string) === 'design' ? 'application' : project.viewMode,
     variants,
     activeVariantId: activeVariant.id,
     files: activeVariant.files,
@@ -411,7 +414,7 @@ export function createWorkspaceStore(
       const analysis = analysisForVariant(variant)
       set((state) => ({
         projectId: createId('project'), projectName: name.trim() || 'Untitled project', projectRevision: 0,
-        workspaceRevision: 0, secretPersistenceOptIn: false, viewMode: 'design',
+        workspaceRevision: 0, secretPersistenceOptIn: false, viewMode: DEFAULT_VIEW_MODE,
         variants: [variant], activeVariantId: 'base', files: variant.files, layout: {},
         ...activeFields(variant.files, file.id, [variant]), layoutResetSequence: state.layoutResetSequence + 1,
         currentAnalysis: analysis, lastValidAnalysis: null,
@@ -425,7 +428,7 @@ export function createWorkspaceStore(
       projectRevision: 0,
       workspaceRevision: 0,
       secretPersistenceOptIn: false,
-      viewMode: 'design',
+      viewMode: DEFAULT_VIEW_MODE,
       variants: [initialVariant],
       activeVariantId: 'base',
       files: [initialFile],

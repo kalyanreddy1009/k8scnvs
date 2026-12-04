@@ -14,6 +14,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  ViewportPortal,
 } from '@xyflow/react'
 import type {
   Edge,
@@ -40,6 +41,7 @@ import type {
   ResourceCategory,
   ResourceNode as CoreResourceNode,
   ResourceRelationship,
+  RelationshipType,
 } from '../core'
 import {
   selectDisplayedGraph,
@@ -51,6 +53,8 @@ import {
   planGraphLayout,
   relationshipTypes,
 } from './graphUtils'
+import { boundaryGroups, filterGraphByView, GRAPH_VIEW_MODES } from './graphViews'
+import type { GraphViewMode } from './graphViews'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import '@xyflow/react/dist/style.css'
 
@@ -94,9 +98,25 @@ interface ResourceNodeData extends Record<string, unknown> {
 interface ResourceEdgeData extends Record<string, unknown> {
   relationship: ResourceRelationship
   labelOffset: number
+  highlightType?: RelationshipType
+}
+
+interface NamespaceBoundaryData extends Record<string, unknown> {
+  label: string
+  collapsed: boolean
+  onToggle: () => void
 }
 
 type CanvasNode = Node<ResourceNodeData, 'resource'>
+type CanvasResourceNode = CanvasNode
+
+interface BoundaryProjection {
+  id: string
+  position: { x: number; y: number }
+  width: number
+  height: number
+  data: NamespaceBoundaryData
+}
 type CanvasEdge = Edge<ResourceEdgeData, 'resource'>
 type LayoutStatus = 'loading' | 'ready' | 'empty' | 'error'
 
@@ -124,7 +144,7 @@ function serviceSummary(resource: CoreResourceNode): string | null {
   return details.length > 0 ? details.join(' · ') : null
 }
 
-function createNode(resource: CoreResourceNode): CanvasNode {
+function createNode(resource: CoreResourceNode): CanvasResourceNode {
   return {
     id: resource.id,
     type: 'resource',
@@ -136,7 +156,17 @@ function createNode(resource: CoreResourceNode): CanvasNode {
   }
 }
 
-function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
+function NamespaceBoundaryView({ data }: { data: NamespaceBoundaryData }) {
+  return (
+    <div className="namespace-boundary">
+      <button type="button" onClick={data.onToggle} aria-expanded={!data.collapsed}>
+        {data.collapsed ? 'Expand' : 'Collapse'} {data.label}
+      </button>
+    </div>
+  )
+}
+
+function ResourceNodeView({ data, selected }: NodeProps<CanvasResourceNode>) {
   const { resource } = data
   const Icon = categoryIcons[resource.category]
   return (
@@ -237,6 +267,7 @@ function ResourceEdgeView({
   const mostlyVertical = Math.abs(targetY - sourceY) >= Math.abs(targetX - sourceX)
   const adjustedLabelX = labelX + (mostlyVertical ? data.labelOffset : 0)
   const adjustedLabelY = labelY + (mostlyVertical ? 0 : data.labelOffset)
+  const dimmed = data.highlightType !== undefined && data.highlightType !== data.relationship.type
 
   return (
     <>
@@ -244,11 +275,11 @@ function ResourceEdgeView({
         id={id}
         path={path}
         markerEnd={markerEnd}
-        className={`resource-edge ${data.relationship.type}${selected ? ' selected' : ''}`}
+        className={`resource-edge ${data.relationship.type}${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}`}
       />
       <EdgeLabelRenderer>
         <span
-          className={`resource-edge-label ${data.relationship.type}${selected ? ' selected' : ''}`}
+          className={`resource-edge-label ${data.relationship.type}${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}`}
           style={{ transform: `translate(-50%, -50%) translate(${adjustedLabelX}px, ${adjustedLabelY}px)` }}
         >
           {label}
@@ -268,8 +299,23 @@ function topologyFor(
   })
 }
 
+function collapsedResourceIds(
+  resources: CoreResourceNode[],
+  mode: GraphViewMode,
+  collapsed: ReadonlySet<string>,
+): Set<string> {
+  const ids = new Set<string>()
+  if (mode !== 'namespace' && mode !== 'cluster') return ids
+  for (const [label, nodes] of boundaryGroups(resources, mode)) {
+    if (collapsed.has(label)) for (const node of nodes) ids.add(node.id)
+  }
+  return ids
+}
+
 function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const graph = useWorkspaceStore(selectDisplayedGraph)
+  const viewMode = useWorkspaceStore((state) => state.viewMode)
+  const setViewMode = useWorkspaceStore((state) => state.setViewMode)
   const layoutResetSequence = useWorkspaceStore((state) => state.layoutResetSequence)
   const savedLayout = useWorkspaceStore((state) => state.layout)
   const saveLayout = useWorkspaceStore((state) => state.saveLayout)
@@ -279,11 +325,14 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const selectEdge = useWorkspaceStore((state) => state.selectEdge)
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
-  const [nodes, setNodes] = useState<CanvasNode[]>([])
+  const [nodes, setNodes] = useState<CanvasResourceNode[]>([])
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
   const [layoutStatus, setLayoutStatus] = useState<LayoutStatus>('loading')
   const [layoutError, setLayoutError] = useState<string | null>(null)
   const [layoutNonce, setLayoutNonce] = useState(0)
+  const [query, setQuery] = useState('')
+  const [highlightType, setHighlightType] = useState<RelationshipType | 'all'>('all')
+  const [collapsedBoundaries, setCollapsedBoundaries] = useState<ReadonlySet<string>>(new Set())
   const viewGraph = useMemo(() => {
     const expanded = new Map(
       graph.nodes
@@ -310,8 +359,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       }
       return [relationship]
     })
-    return { ...graph, nodes, edges }
-  }, [graph, expandedGroups])
+    return filterGraphByView({ ...graph, nodes, edges }, viewMode, query)
+  }, [graph, expandedGroups, viewMode, query])
   const graphRef = useRef(viewGraph)
   const savedLayoutRef = useRef(savedLayout)
   const nodesRef = useRef(nodes)
@@ -328,14 +377,16 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
 
   const minimapColors = theme === 'light' ? lightCategoryColors : categoryColors
   const labelOffsets = useMemo(() => edgeLabelOffsets(viewGraph.edges), [viewGraph.edges])
-  const edges = useMemo<CanvasEdge[]>(
-    () =>
-      viewGraph.edges.map((relationship) => ({
+  const edges = useMemo<CanvasEdge[]>(() => {
+    const collapsedIds = collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries)
+    return viewGraph.edges.flatMap((relationship) => {
+      if (collapsedIds.has(relationship.source) || collapsedIds.has(relationship.target)) return []
+      return [{
         id: relationship.id,
         source: relationship.source,
         target: relationship.target,
         type: 'resource',
-        data: { relationship, labelOffset: labelOffsets.get(relationship.id) ?? 0 },
+        data: { relationship, labelOffset: labelOffsets.get(relationship.id) ?? 0, highlightType: highlightType === 'all' ? undefined : highlightType },
         selected: relationship.id === selectedEdgeId,
         interactionWidth: 24,
         ariaRole: 'button',
@@ -357,9 +408,9 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               ? theme === 'light' ? '#087788' : '#55c4d8'
               : theme === 'light' ? '#5f6875' : '#687180',
         },
-      })),
-    [viewGraph.edges, selectedEdgeId, labelOffsets, selectEdge, theme],
-  )
+      }]
+    })
+  }, [viewGraph.nodes, viewGraph.edges, viewMode, collapsedBoundaries, selectedEdgeId, labelOffsets, selectEdge, theme, highlightType])
 
   useEffect(() => {
     graphRef.current = viewGraph
@@ -377,11 +428,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     selectedNodeRef.current = selectedNodeId
   }, [selectedNodeId])
 
-  const displayNodes = useMemo(() => {
+  const displayNodes = useMemo<CanvasNode[]>(() => {
     const resources = new Map(viewGraph.nodes.map((resource) => [resource.id, resource]))
+    const collapsedIds = collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries)
     return nodes.flatMap((node) => {
       const resource = resources.get(node.id)
-      if (!resource) return []
+      if (!resource || collapsedIds.has(node.id)) return []
       const expanded = expandedGroups.has(resource.id)
       return [{
         ...node,
@@ -400,7 +452,41 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         },
       }]
     })
-  }, [viewGraph.nodes, nodes, expandedGroups])
+  }, [viewGraph.nodes, nodes, expandedGroups, viewMode, collapsedBoundaries])
+
+  const boundaries = useMemo<BoundaryProjection[]>(() => {
+    if (viewMode !== 'namespace' && viewMode !== 'cluster') return []
+    const positioned = new Map(nodes.map((node) => [node.id, node]))
+    const result: BoundaryProjection[] = []
+    for (const [label, members] of boundaryGroups(viewGraph.nodes, viewMode)) {
+      const positions = members.flatMap((member) => {
+        const positionedNode = positioned.get(member.id)
+        return positionedNode ? [{ ...positionedNode.position, height: nodeHeight(member) }] : []
+      })
+      if (positions.length === 0) continue
+      const minX = Math.min(...positions.map((position) => position.x))
+      const minY = Math.min(...positions.map((position) => position.y))
+      const maxX = Math.max(...positions.map((position) => position.x))
+      const maxY = Math.max(...positions.map((position) => position.y + position.height))
+      result.push({
+        id: `boundary-${label}`,
+        position: { x: minX - 18, y: minY - 32 },
+        width: maxX - minX + NODE_WIDTH + 36,
+        height: maxY - minY + 48,
+        data: {
+          label,
+          collapsed: collapsedBoundaries.has(label),
+          onToggle: () => setCollapsedBoundaries((current) => {
+            const next = new Set(current)
+            if (next.has(label)) next.delete(label)
+            else next.add(label)
+            return next
+          }),
+        },
+      })
+    }
+    return result
+  }, [viewGraph.nodes, nodes, viewMode, collapsedBoundaries])
 
   useEffect(
     () =>
@@ -578,6 +664,27 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         </div>
         <div className="graph-heading-actions">
           <span className="graph-source-label">Derived from local YAML</span>
+          <div className="graph-view-controls">
+            <label>
+              <span className="visually-hidden">Graph view</span>
+              <select value={viewMode} onChange={(event) => setViewMode(event.target.value as GraphViewMode)} aria-label="Graph view">
+                {GRAPH_VIEW_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="visually-hidden">Filter graph resources</span>
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter resources" aria-label="Filter graph resources" />
+            </label>
+            <label>
+              <span className="visually-hidden">Highlight relationship type</span>
+              <select value={highlightType} onChange={(event) => setHighlightType(event.target.value as RelationshipType | 'all')} aria-label="Highlight relationship type">
+                <option value="all">All relationships</option>
+                {(['explicit', 'selector', 'inferred', 'unresolved', 'observed'] as const).map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="graph-controls">
             <button
               className="button secondary compact-button"
@@ -649,6 +756,21 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             size={1}
             className="graph-background"
           />
+          <ViewportPortal>
+            {boundaries.map((boundary) => (
+              <div
+                key={boundary.id}
+                className="namespace-boundary-node"
+                style={{
+                  transform: `translate(${boundary.position.x}px, ${boundary.position.y}px)`,
+                  width: boundary.width,
+                  height: boundary.height,
+                }}
+              >
+                <NamespaceBoundaryView data={boundary.data} />
+              </div>
+            ))}
+          </ViewportPortal>
           <Panel position="bottom-left" className="graph-legend">
             <span><i className="legend-node declared" />Declared</span>
             <span><i className="legend-node expected" />Expected</span>
