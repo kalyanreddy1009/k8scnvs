@@ -1,6 +1,6 @@
 # Core API
 
-The public browser-local analysis boundary is `src/core/index.ts`. It contains the pure parser, normalized model, relationship rules, graph construction, and redaction helper. It does not import React, Zustand, Monaco, React Flow, ELK, or browser UI APIs.
+The public browser-local analysis boundary is `src/core/index.ts`, a stable barrel over pure model, parser, relationship, graph, redaction, and analysis modules. It does not import React, Zustand, Monaco, React Flow, ELK, or browser UI APIs.
 
 This API describes the current vertical slice. Enum members reserved for later provenance/relationship types do not imply that a runtime source exists.
 
@@ -28,6 +28,16 @@ function analyzeManifest(
   previousAnalysis?: AnalysisResult,
 ): AnalysisResult
 
+function analyzeManifestSet(
+  inputs: ManifestSource[],
+  previousAnalysis?: AnalysisResult,
+): AnalysisResult
+
+function matchesLabelSelector(
+  selector: LabelSelector,
+  labels: Record<string, string>,
+): boolean
+
 function matchesLabels(
   selector: Record<string, string>,
   labels: Record<string, string>,
@@ -42,17 +52,21 @@ function redactResource(
 
 Parses YAML 1.2 multi-document input, skips empty documents, normalizes valid resource mappings, and reports syntax/structural diagnostics. Limits are 1 MiB of UTF-8 input, 200 documents, and the YAML library's `maxAliasCount: 100` conversion guard.
 
-Required identity fields are nonempty string `apiVersion`, nonempty string `kind`, and nonempty string `metadata.name`. `metadata.namespace`, when present, must be a string. `spec`, when present, must be a mapping. Duplicate normalized IDs are errors.
+Required identity fields are nonempty string `apiVersion`, nonempty string `kind`, and nonempty string `metadata.name` or `metadata.generateName`. `metadata.namespace`, when present, must be a string. `spec`, when present, must be a mapping. Resource identity is exactly API group + kind + namespace + name; API version and file path are excluded. Duplicate identities in one variant are errors naming both source locations. Different variants are independent.
 
 `valid` is false if any error diagnostic exists. Successfully normalized documents can remain current while another document is invalid; an invalid document is never allowed to contribute partial current data. Source `document` is zero-based; `line` and `column` are one-based. Expanded List items also have an `item` index, and field diagnostics can include a `path`.
 
 ### `buildResourceGraph`
 
-Builds declared nodes, Deployment-derived expected ReplicaSets/Pods, Service selector relationships, and graph diagnostics. It does not mutate `initialDiagnostics`. Invalid Deployment replicas add an error diagnostic. This lower-level function can return a graph alongside diagnostics; application code normally uses `analyzeManifest`, which suppresses the graph when errors exist.
+Builds declared nodes, Deployment-derived expected ReplicaSets/Pods, Service selector relationships, and graph diagnostics. It does not mutate `initialDiagnostics`. Invalid Deployment replicas add an error diagnostic. This lower-level function can return a graph alongside diagnostics; application code normally uses `analyzeManifest` or `analyzeManifestSet` to filter invalid documents and preserve stale versions correctly.
 
 ### `analyzeManifest`
 
 Runs parsing and graph construction independently per document. `valid` is true only when every current document is valid. Good documents keep their current graph; invalid documents with a previous valid version retain that version with `stale: true`, while invalid documents without history are omitted with `stale: false`. Pass the previous result as `previousAnalysis` to preserve stale versions across edits. A single invalid document with no history has an empty graph. Warnings do not make analysis invalid. The Zustand workspace passes its last displayable analysis into this function, and imports clear it so a previous project cannot leak into a new one.
+
+### `analyzeManifestSet`
+
+Analyzes one variant from multiple `{ fileName, source }` inputs and returns one graph, including cross-file selectors and duplicates. File + document is used only for source/stale tracking. Good files stay current when another file is invalid; invalid files restore their own previous valid resources with `stale: true` where available. `analyzeManifest` is the single-file compatibility wrapper and defaults `fileName` to `manifest.yaml`. Schema validation is a separate asynchronous service and does not change core `AnalysisResult.valid`.
 
 ### `matchesLabels`
 
@@ -183,7 +197,13 @@ interface AnalysisResult {
   documents: DocumentAnalysis[]
 }
 
+interface ManifestSource {
+  fileName: string
+  source: string
+}
+
 interface DocumentAnalysis {
+  file?: string
   document: number
   valid: boolean
   stale: boolean
@@ -250,3 +270,50 @@ The omitted Deployment replica count defaults to 1. This example is static analy
 For the implemented graph path, every `ResourceNode.raw` is sanitized before leaving `buildResourceGraph`, and the inspector applies `redactResource` again before displaying raw YAML. This covers Secret `data`/`stringData`, Secrets nested in List kinds, `kubectl.kubernetes.io/last-applied-configuration`, and other annotations that parse as embedded Kubernetes manifests. Parser and conversion error details are also sanitized when the input may contain Secrets. Tests cover nested cloning, non-mapping fields, idempotence, graph-wide absence of fixture values, inspector output, and hostile own `__proto__` keys.
 
 This is a bounded presentation-boundary guarantee, not a guarantee that Secret values are absent from process memory or every possible user-controlled string. `NormalizedResource.raw` intentionally remains unredacted, and the editor/download operate on the original source. Do not use this API as encryption, secure credential storage, or a general secret-scanning boundary.
+
+## Persistence API
+
+`src/persistence/projectRepository.ts` provides the native IndexedDB adapter:
+
+```ts
+class ProjectRepository {
+  listProjects(): Promise<ProjectSummary[]>
+  getProject(id: string): Promise<StoredProject | null>
+  saveProject(project: StoredProject, expectedRevision: number): Promise<StoredProject>
+  touchProject(id: string): Promise<void>
+  deleteProject(id: string): Promise<void>
+}
+```
+
+A `StoredProject` uses `schemaVersion: 2` and contains `id`, `name`, `revision`, timestamps, `secretPersistenceOptIn`, `activeVariantId`, `viewMode: 'design'`, and variants. Each variant has `id`, `name`, `activeFileId`, saved `layout`, and files. Files contain `id`, `name`, optional `source`/`savedSource`, `revision`, `containsSecret`, and optional `secretSourceOmitted`.
+
+`saveProject` compares the stored revision inside a read/write transaction and rejects stale writers with `ProjectPersistenceError.kind === 'conflict'`. Other kinds are `unavailable`, `quota`, `blocked`, and `unknown`. Secret source is reclassified and sanitized immediately before every write. Without opt-in, Secret source and saved source are omitted while other files still persist; revocation removes previously stored Secret source. Version 1 migrations create a readable JSON record in `migrationBackups` before upgrading.
+
+`src/persistence/secrets.ts` exports `sourceMayContainSecret(source: string): boolean`. It detects direct, List-nested, and embedded-annotation Secrets and conservatively classifies unparseable suspects. It is a persistence guard, not a general-purpose Secret scanner.
+
+## Ingestion API
+
+`src/ingestion/archives.ts` exports:
+
+```ts
+readZipArchive(data: Uint8Array): Promise<ManifestSource[]>
+readFolderFiles(input: File[]): Promise<ManifestSource[]>
+```
+
+Both return exact source text with validated relative paths or reject the whole import. ZIP checks run during streamed decompression using actual bytes: at most 200 entries, 1 MiB per YAML file, 8 MiB total output, 200:1 ratio, 10 path segments, and 10 MiB compressed input. Traversal, absolute/drive paths, duplicate paths, invalid UTF-8, and excessive nesting are errors. Non-YAML entries are skipped without decompression.
+
+## Schema API
+
+`src/schema/schema.ts` exports:
+
+```ts
+validateManifestSchemas(source: string, fileName?: string): Promise<Diagnostic[]>
+schemaCompletions(source: string, offset: number): Promise<SchemaCompletion[]>
+formatManifest(source: string): string
+```
+
+Validation and completion lazily load Ajv plus the pinned v1.34.12 Pod, Service, or Deployment schema. Other resources produce informational `schema unavailable` or no completions and never block core analysis. Formatting uses the existing YAML AST and throws on invalid YAML instead of replacing it. `KUBERNETES_SCHEMA_VERSION` records the active pin.
+
+## Worker clients
+
+`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas)` returns the newest core analysis and schema diagnostics. `cancel()` terminates only an active superseded job; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions.

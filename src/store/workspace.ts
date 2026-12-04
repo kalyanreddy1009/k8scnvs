@@ -165,14 +165,15 @@ function createFile(name: string, source: string): WorkspaceFile {
   }
 }
 
-function activeFields(files: WorkspaceFile[], activeFileId: string) {
+function activeFields(files: WorkspaceFile[], activeFileId: string, variants?: WorkspaceVariant[]) {
   const active = files.find((file) => file.id === activeFileId) ?? files[0]!
+  const dirtyFiles = variants ? variants.flatMap((variant) => variant.files) : files
   return {
     activeFileId: active.id,
     fileName: active.name,
     source: active.source,
     savedSource: active.savedSource,
-    dirty: files.some((file) => file.source !== file.savedSource),
+    dirty: dirtyFiles.some((file) => file.source !== file.savedSource),
   }
 }
 
@@ -223,6 +224,25 @@ function toStoredProject(state: WorkspaceState): StoredProject {
   }
 }
 
+function editingFingerprint(state: WorkspaceState): string {
+  return JSON.stringify({
+    projectId: state.projectId,
+    projectName: state.projectName,
+    activeVariantId: state.activeVariantId,
+    secretPersistenceOptIn: state.secretPersistenceOptIn,
+    variants: state.variants.map((variant) => ({
+      id: variant.id,
+      activeFileId: variant.activeFileId,
+      files: variant.files.map((file) => ({
+        id: file.id,
+        name: file.name,
+        source: file.source,
+        revision: file.revision,
+      })),
+    })),
+  })
+}
+
 function hydrateProject(project: StoredProject) {
   const variants = project.variants.map((variant) => ({
     ...variant,
@@ -251,7 +271,7 @@ function hydrateProject(project: StoredProject) {
     activeVariantId: activeVariant.id,
     files: activeVariant.files,
     layout: { ...activeVariant.layout },
-    ...activeFields(activeVariant.files, activeVariant.activeFileId),
+    ...activeFields(activeVariant.files, activeVariant.activeFileId, variants),
     currentAnalysis: analysis,
     lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
     schemaDiagnostics: [],
@@ -274,9 +294,12 @@ export function selectShowingLastValid(state: {
 
 export function selectNotSavedSecretFiles(state: {
   files: WorkspaceFile[]
+  variants?: WorkspaceVariant[]
   secretPersistenceOptIn: boolean
 }): WorkspaceFile[] {
-  return state.secretPersistenceOptIn ? [] : state.files.filter((file) => file.containsSecret)
+  if (state.secretPersistenceOptIn) return []
+  const files = state.variants ? state.variants.flatMap((variant) => variant.files) : state.files
+  return files.filter((file) => file.containsSecret)
 }
 
 function errorStatus(error: unknown): Pick<WorkspaceState, 'persistenceStatus' | 'persistenceError'> {
@@ -361,7 +384,7 @@ export function createWorkspaceStore(
             return {
               variants,
               files,
-              ...(cleanSave ? activeFields(files, state.activeFileId) : {}),
+              ...(cleanSave ? activeFields(files, state.activeFileId, variants) : {}),
               projectRevision: saved.revision,
               persistenceStatus: cleanSave ? notSaved ? 'not-saved' : 'saved' : 'saving',
               availableProjects: [
@@ -386,7 +409,7 @@ export function createWorkspaceStore(
         projectId: createId('project'), projectName: name.trim() || 'Untitled project', projectRevision: 0,
         workspaceRevision: 0, secretPersistenceOptIn: false, viewMode: 'design',
         variants: [variant], activeVariantId: 'base', files: variant.files, layout: {},
-        ...activeFields(variant.files, file.id), layoutResetSequence: state.layoutResetSequence + 1,
+        ...activeFields(variant.files, file.id, [variant]), layoutResetSequence: state.layoutResetSequence + 1,
         currentAnalysis: analysis, lastValidAnalysis: null,
         selectedNodeId: null, selectedEdgeId: null, persistenceStatus: 'saving', persistenceError: null,
       }))
@@ -403,7 +426,7 @@ export function createWorkspaceStore(
       activeVariantId: 'base',
       files: [initialFile],
       layout: {},
-      ...activeFields([initialFile], initialFile.id),
+      ...activeFields([initialFile], initialFile.id, [initialVariant]),
       layoutResetSequence: 0,
       currentAnalysis: initialAnalysis,
       lastValidAnalysis: initialAnalysis.valid ? initialAnalysis : null,
@@ -422,24 +445,24 @@ export function createWorkspaceStore(
           containsSecret: sourceMayContainSecret(source), secretSourceOmitted: false,
         } : file)
         const variants = state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, files } : variant)
-        return { files, variants, ...activeFields(files, state.activeFileId), workspaceRevision: state.workspaceRevision + 1 }
+        return { files, variants, ...activeFields(files, state.activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
       }),
 
       addFile: (fileName, source = '# New manifest\n') => set((state) => {
         const existing = state.files.find((file) => file.name === fileName)
-        if (existing) return { ...activeFields(state.files, existing.id), workspaceRevision: state.workspaceRevision + 1 }
+        if (existing) return { ...activeFields(state.files, existing.id, state.variants), workspaceRevision: state.workspaceRevision + 1 }
         const files = [...state.files, createFile(fileName, source)]
         const activeFileId = files.at(-1)!.id
         const variants = state.variants.map((variant) => variant.id === state.activeVariantId
           ? { ...variant, files, activeFileId } : variant)
-        return { files, variants, ...activeFields(files, activeFileId), workspaceRevision: state.workspaceRevision + 1 }
+        return { files, variants, ...activeFields(files, activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
       }),
 
       activateFile: (fileId) => set((state) => {
         if (!state.files.some((file) => file.id === fileId)) return {}
         const variants = state.variants.map((variant) => variant.id === state.activeVariantId
           ? { ...variant, activeFileId: fileId } : variant)
-        return { variants, ...activeFields(state.files, fileId), workspaceRevision: state.workspaceRevision + 1 }
+        return { variants, ...activeFields(state.files, fileId, variants), workspaceRevision: state.workspaceRevision + 1 }
       }),
 
       importSource: (fileName, source) => get().importFiles([{ fileName, source }]),
@@ -454,7 +477,7 @@ export function createWorkspaceStore(
           const variants = state.variants.map((variant) => variant.id === state.activeVariantId
             ? { ...variant, files, activeFileId, layout: {} } : variant)
           return {
-            files, variants, layout: {}, ...activeFields(files, activeFileId),
+            files, variants, layout: {}, ...activeFields(files, activeFileId, variants),
             layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
             currentAnalysis: null, lastValidAnalysis: null, selectedNodeId: null, selectedEdgeId: null,
             schemaDiagnostics: [], schemaStatus: 'idle' as const,
@@ -496,7 +519,7 @@ export function createWorkspaceStore(
       markSaved: () => set((state) => {
         const files = state.files.map((file) => file.id === state.activeFileId ? { ...file, savedSource: file.source } : file)
         const variants = state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, files } : variant)
-        return { files, variants, ...activeFields(files, state.activeFileId), workspaceRevision: state.workspaceRevision + 1 }
+        return { files, variants, ...activeFields(files, state.activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
       }),
 
       selectNode: (nodeId) => set((state) => {
@@ -504,7 +527,7 @@ export function createWorkspaceStore(
         const node = selectDisplayedGraph(state).nodes.find((candidate) => candidate.id === nodeId)
         const sourceFile = node?.source ? state.files.find((file) => file.name === node.source?.file) : undefined
         return {
-          ...(sourceFile ? activeFields(state.files, sourceFile.id) : {}),
+          ...(sourceFile ? activeFields(state.files, sourceFile.id, state.variants) : {}),
           selectedNodeId: nodeId, selectedEdgeId: null,
           revealRequest: node?.source ? {
             line: node.source.line, column: node.source.column, sequence: state.revealRequest.sequence + 1,
@@ -520,7 +543,7 @@ export function createWorkspaceStore(
           candidate.id === resourceId || candidate.resourceId === resourceId) : undefined
         const sourceFile = state.files.find((file) => file.name === (fileName ?? node?.source?.file))
         return {
-          ...(sourceFile ? activeFields(state.files, sourceFile.id) : {}),
+          ...(sourceFile ? activeFields(state.files, sourceFile.id, state.variants) : {}),
           selectedNodeId: node?.id ?? state.selectedNodeId,
           selectedEdgeId: node ? null : state.selectedEdgeId,
           revealRequest: { line: Math.max(1, line), column: Math.max(1, column), sequence: state.revealRequest.sequence + 1 },
@@ -548,7 +571,7 @@ export function createWorkspaceStore(
         const analysis = analysisForVariant(variant)
         return {
           activeVariantId: variant.id, files: variant.files, layout: { ...variant.layout },
-          ...activeFields(variant.files, variant.activeFileId),
+          ...activeFields(variant.files, variant.activeFileId, state.variants),
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
           layoutResetSequence: state.layoutResetSequence + 1,
@@ -579,6 +602,7 @@ export function createWorkspaceStore(
 
       initializePersistence: async () => {
         if (!options.persistence) return
+        const initializationFingerprint = editingFingerprint(get())
         set({ persistenceStatus: 'loading', persistenceError: null })
         try {
           const projects = await repository.listProjects()
@@ -590,6 +614,11 @@ export function createWorkspaceStore(
           }
           const project = await repository.getProject(latest.id)
           if (!project) throw new Error('The latest saved project could not be read.')
+          if (editingFingerprint(get()) !== initializationFingerprint) {
+            set({ availableProjects: projects, persistenceStatus: 'not-saved' })
+            await persistNow()
+            return
+          }
           set((state) => ({
             ...hydrateProject(project),
             layoutResetSequence: state.layoutResetSequence + 1,

@@ -29,6 +29,8 @@ metadata:
 `],
     ['unparseable content that may contain a Secret', 'apiVersion: v1\nkind: Secret\nmetadata: [broken\nstringData:\n  password: private\n'],
     ['an unparseable embedded Secret annotation', 'kind: ConfigMap\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {"kind":"Secret", broken\n'],
+    ['an anchored Secret with a syntax error', 'apiVersion: v1\nkind: &k Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
+    ['a tagged Secret with a syntax error', 'apiVersion: v1\nkind: !!str Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
   ])('blocks persistence for %s', (_name, source) => {
     expect(sourceMayContainSecret(source)).toBe(true)
   })

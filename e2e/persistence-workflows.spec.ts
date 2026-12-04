@@ -167,6 +167,33 @@ test('cancelling a project switch preserves blocked Secret source in memory', as
   await expect(page.locator('.persistence-status')).toHaveText('Not saved')
 })
 
+test('edits made during initialization are not replaced by the loaded project', async ({ page }) => {
+  await freshProject(page)
+  const seeded = await storedProject(page)
+  const result = await page.evaluate(async () => {
+    const { createWorkspaceStore } = await import('/src/store/workspace.ts')
+    const store = createWorkspaceStore('apiVersion: v1\nkind: Pod\nmetadata:\n  name: initial\n', 'initial.yaml', { persistence: true })
+    const pending = store.getState().initializePersistence()
+    store.getState().setSource('apiVersion: v1\nkind: Pod\nmetadata:\n  name: edited-during-load\n')
+    await pending
+    const state = store.getState()
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const saved = await new ProjectRepository().getProject(state.projectId)
+    return {
+      projectId: state.projectId,
+      source: state.source,
+      savedSource: saved.variants[0].files[0].source,
+      status: state.persistenceStatus,
+    }
+  })
+
+  expect(result.projectId).not.toBe(seeded.id)
+  expect(result.source).toContain('edited-during-load')
+  expect(result.savedSource).toContain('edited-during-load')
+  expect(result.source).not.toContain('Storefront configuration')
+  expect(['saved', 'not-saved']).toContain(result.status)
+})
+
 test('a second tab cannot silently overwrite a newer saved revision', async ({ page }) => {
   await freshProject(page)
   const second = await page.context().newPage()

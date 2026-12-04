@@ -71,6 +71,33 @@ test('rejects traversal without replacing the current project graph', async ({ p
   await expect(page.getByRole('tab', { name: /app\.yaml/ })).toBeVisible()
 })
 
+test('bounds fflate allocations while rejecting a 32 MiB bomb', async ({ page }) => {
+  await openApp(page)
+  const archive = zipSync({ 'bomb.yaml': new Uint8Array(32 * 1024 * 1024) })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('HeapProfiler.enable')
+  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 1024 })
+  const message = await page.evaluate(async (bytes) => {
+    const { readZipArchive } = await import('/src/ingestion/archives.ts')
+    try {
+      await readZipArchive(new Uint8Array(bytes))
+      return ''
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }, Array.from(archive))
+  const { profile } = await cdp.send('HeapProfiler.stopSampling')
+  let fflateAllocations = 0
+  function visit(node) {
+    if (node.callFrame.url.includes('fflate')) fflateAllocations += node.selfSize
+    for (const child of node.children) visit(child)
+  }
+  visit(profile.head)
+
+  expect(message).toMatch(/compression ratio|individual file size/)
+  expect(fflateAllocations).toBeLessThan(4 * 1024 * 1024)
+})
+
 test('rejects a streamed zip bomb without replacing the graph', async ({ page }) => {
   await openApp(page)
   const archive = zipSync({ 'bomb.yaml': new Uint8Array(512 * 1024) })

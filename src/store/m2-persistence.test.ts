@@ -30,6 +30,20 @@ describe('M2 project variants and persistence state', () => {
     expect(store.getState().secretPersistenceOptIn).toBe(false)
   })
 
+  it('keeps not-saved and dirty protection for inactive variants', () => {
+    const store = createWorkspaceStore(secret, 'secret.yaml')
+    store.getState().createVariant('Safe variant')
+    store.getState().importFiles([{ fileName: 'pod.yaml', source: pod }])
+
+    expect(selectNotSavedSecretFiles(store.getState()).map((file) => file.name)).toEqual(['secret.yaml'])
+
+    const other = createWorkspaceStore(pod, 'pod.yaml')
+    other.getState().setSource(pod.replace('name: shared', 'name: edited'))
+    other.getState().createVariant('Clean variant')
+    other.getState().importFiles([{ fileName: 'clean.yaml', source: pod }])
+    expect(other.getState().dirty).toBe(true)
+  })
+
   it('stores layout with its variant and restores it on variant switches', () => {
     const store = createWorkspaceStore(pod, 'pod.yaml')
     store.getState().saveLayout({ '/Pod/default/shared': { x: 123, y: 456 } })

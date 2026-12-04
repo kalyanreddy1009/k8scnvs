@@ -121,6 +121,20 @@ data:
     expect(result.diagnostics.length).toBeGreaterThan(0)
     expect(result.diagnostics.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(SECRET)
   })
+
+  it('redacts parser errors for quoted Secret kinds', () => {
+    const result = analyzeManifest(`apiVersion: v1
+"kind": "Secret"
+metadata:
+  name: credentials
+data:
+  password: *${SECRET}
+`)
+
+    expect(result.valid).toBe(false)
+    expect(result.diagnostics.length).toBeGreaterThan(0)
+    expect(result.diagnostics.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(SECRET)
+  })
 })
 
 describe('M1.2 string label and selector values', () => {

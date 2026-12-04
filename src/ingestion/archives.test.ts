@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
 import { readFolderFiles, readZipArchive } from './archives'
@@ -45,6 +46,15 @@ describe('M2 safe ZIP ingestion', () => {
     expect(archive.byteLength).toBeLessThan(10 * 1024)
     await expect(readZipArchive(archive)).rejects.toThrow(/compression ratio/i)
   })
+
+  it('uses bounded asynchronous inflation and rejects a 32 MiB bomb', async () => {
+    const implementation = await readFile('src/ingestion/archives.ts', 'utf8')
+    expect(implementation).toContain('register(AsyncUnzipInflate)')
+    expect(implementation).not.toContain('register(UnzipInflate)')
+    expect(implementation).toMatch(/CHUNK_BYTES = 256/)
+    const archive = zipSync({ 'bomb.yaml': new Uint8Array(32 * 1024 * 1024) })
+    await expect(readZipArchive(archive)).rejects.toThrow(/compression ratio|individual file size/i)
+  }, 20000)
 
   it('rejects actual output over the individual size limit', async () => {
     const archive = zipSync({ 'large.yaml': randomBytes(1024 * 1024 + 1) })

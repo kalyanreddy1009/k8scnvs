@@ -2,7 +2,7 @@
 
 ## Support means two different things
 
-KubeCanvas currently accepts multi-document Kubernetes-style YAML and gives every valid resource a declared graph node. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below are implemented; unknown fields are not validated against the Kubernetes API schema.
+KubeCanvas currently accepts multi-file, multi-document Kubernetes-style YAML and gives every valid resource a declared graph node in the active variant. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below are implemented. Real bundled v1.34.12 schema validation is limited to Pod, Service, and Deployment; other kinds return informational `schema unavailable` and remain editable.
 
 All parsed resources retain identity, source location, labels, annotations, `spec`, and normalized source `raw`. Namespaced resources default to the `default` namespace when no namespace is supplied; the core's known cluster-scoped kinds use an empty namespace. Input is limited to 1 MiB and 200 YAML documents.
 
@@ -10,20 +10,22 @@ All parsed resources retain identity, source location, labels, annotations, `spe
 
 | Kind/input | Generic normalization and declared rendering | Implemented semantic behavior | Explicit limits |
 | --- | --- | --- | --- |
-| `apps/v1` **Deployment** | Yes | Creates one expected ReplicaSet and expected Pods from `spec.replicas` and the pod template. Missing or null replicas defaults to 1. Hierarchy edges are `inferred`. Selectors require matchLabels and/or all four matchExpressions operators and must match the template. | No rollout, controller status, observed ReplicaSets/Pods, or health. Replicas must be a nonnegative finite integer. More than 10 expected Pods becomes an ordered expandable `PodGroup`. |
-| `v1` **Service** | Yes | A nonempty string selector creates one `selector` edge to every matching declared or expected Pod in the same namespace. Every selector key/value must match; extra Pod labels are allowed. Each edge retains the selector as `matchedLabels`. Selectorless and ExternalName Services receive factual EndpointSlice/CNAME explanations. Scaled-to-zero workloads are distinguished from wrong selectors. Numeric and named targetPort values are validated; unresolved resolution is a warning, not a false observed failure. | Never creates a Service-to-Deployment selector edge. No Endpoints/EndpointSlices, DNS, routing, or live service state. No match creates a warning unless the workload is scaled to zero or the Service is intentionally selectorless. |
-| `v1` **Pod** | Yes | Declared Pods expose declared container names, images, and numeric container ports, and participate in Service selector matching. Expected Pods copy the Deployment pod-template labels and containers and remain ordered 1..N. | Expected Pods are created only from Deployments. Large replica sets render as one expandable `PodGroup`. No scheduling, readiness, running state, init-container semantics, or full Pod validation. |
+| `apps/v1` **Deployment** | Yes | Creates one expected ReplicaSet and expected Pods from `spec.replicas` and the pod template. Missing or null replicas defaults to 1. Hierarchy edges are `inferred`. Selectors require matchLabels and/or all four matchExpressions operators and must match the template. Bundled v1.34.12 strict-schema validation and completion are available. | No rollout, controller status, observed ReplicaSets/Pods, or health. Replicas must be a nonnegative finite integer. More than 10 expected Pods becomes an ordered expandable `PodGroup`. |
+| `v1` **Service** | Yes | A nonempty string selector creates one `selector` edge to every matching declared or expected Pod in the same namespace, including across files. Every selector key/value must match; extra Pod labels are allowed. Each edge retains the selector as `matchedLabels`. Selectorless and ExternalName Services receive factual EndpointSlice/CNAME explanations. Scaled-to-zero workloads are distinguished from wrong selectors. Numeric and named targetPort values are validated; unresolved resolution is a warning, not a false observed failure. Bundled v1.34.12 strict-schema validation and completion are available. | Never creates a Service-to-Deployment selector edge. No Endpoints/EndpointSlices, DNS, routing, or live service state. No match creates a warning unless the workload is scaled to zero or the Service is intentionally selectorless. |
+| `v1` **Pod** | Yes | Declared Pods expose declared container names, images, and numeric container ports, and participate in Service selector matching. Expected Pods copy the Deployment pod-template labels and containers and remain ordered 1..N. Bundled v1.34.12 strict-schema validation and completion are available. | Expected Pods are created only from Deployments. Large replica sets render as one expandable `PodGroup`. No scheduling, readiness, running state, or init-container semantics. |
 | **ReplicaSet** | Yes, when explicitly declared | An expected ReplicaSet is synthesized only as part of Deployment expansion. | A declared ReplicaSet receives no owner, replication, or Pod-expansion semantics. |
 | `v1` **List / SecretList** | Yes | `items` are expanded into independently normalized resources with document and item source locations. List-level `metadata.name` is not required. | Invalid items are isolated by document; no list-level runtime state is inferred. |
 | `serving.knative.dev/v1` **Service** | Generic declared node | No core `v1` Service selector, warning, or targetPort behavior is borrowed by kind name alone. | No Knative-specific semantics. |
 | `metadata.generateName` | Yes | Accepted instead of `metadata.name`; identity contains an explicit placeholder marker and a document/item suffix for uniqueness. | No fabricated API-server suffix or observed identity. |
 | `v1` **Secret** | Yes | Generic declared node plus redaction of `data` and `stringData` at the graph/inspector raw-model boundary. Nested List Secrets, last-applied configuration, other manifest-bearing annotations, and parser error details are also sanitized. | No Kubernetes Secret validation or secure storage. See the security note below. |
-| Other recognized built-in kinds, including ConfigMap, StatefulSet, DaemonSet, Job, Ingress, and Namespace | Yes | None beyond generic identity/category display and the general rules above. | Do not infer workload expansion, networking, storage, RBAC, or configuration relationships from category coloring. |
-| Unknown kinds and custom resources | Yes, when `apiVersion`, `kind`, and `metadata.name` are valid | Generic declared node with `unknown` category; raw structure remains inspectable. | No CRD discovery or custom semantic relationships. |
+| Other recognized built-in kinds, including ConfigMap, StatefulSet, DaemonSet, Job, Ingress, and Namespace | Yes | None beyond generic identity/category display and the general rules above. Schema service reports `schema unavailable`. | Do not infer workload expansion, networking, storage, RBAC, or configuration relationships from category coloring. |
+| Unknown kinds and custom resources | Yes, when `apiVersion`, `kind`, and `metadata.name` are valid | Generic declared node with `unknown` category; raw structure remains inspectable and `schema unavailable` is informational. | No CRD discovery, schema download, custom schema validation, or custom semantic relationships. |
 
 ## Scope and API identity
 
 Scope is determined by API group + kind. The cluster-scoped map includes Namespace, Node, PersistentVolume, StorageClass, VolumeAttachment, CSIDriver, CSINode, ClusterRole, ClusterRoleBinding, CustomResourceDefinition, PriorityClass, RuntimeClass, IngressClass, GatewayClass, APIService, and webhook configurations. Known namespaced resources may default to `default`; unknown custom resources instead use `scope: unknown` and never receive an assumed scope. Same-kind resources in another API group do not inherit scope or semantic rules.
+
+Resource identity is API group + kind + namespace + name, excluding API version and path. Duplicates in one variant produce located diagnostics naming both declarations, including across files and versions. Path and document remain source metadata only. Different variants may contain the same identity.
 
 ## Deployment expansion and caps
 
@@ -48,9 +50,11 @@ The exported `matchesLabels(selector, labels)` helper implements subset matching
 
 Normalized `AnalysisResult.resources[].raw` deliberately retains the source value for fidelity. The source editor and downloaded YAML can therefore contain user-supplied Secret values. Redaction covers the documented graph/inspector path; it is not encryption, access control, a general-purpose secret scanner, or secure credential storage.
 
+Secret persistence is separately default-deny. Direct, List-nested, embedded-annotation, and unparseable suspect Secrets are not stored unless the user explicitly opts in for that project. The file and project remain **Not saved**, leave-page warnings remain, and other files still save. Revoking opt-in deletes stored Secret source across variants. IndexedDB opt-in is not encrypted credential storage.
+
 ## Not implemented
 
-- Full Kubernetes OpenAPI/schema validation, schema autocomplete, admission checks, or cluster-version negotiation.
+- Schema validation/completion for kinds other than Pod, Service, and Deployment; admission checks or cluster-version negotiation.
 - Semantic relationships for kinds other than the Deployment/Service/Pod behavior listed above.
 - Helm charts, Kustomize overlays, kubeconfig, live cluster input, or any optional Go helper.
 - Observed status, metrics, logs, events, endpoints, rollout health, or traffic.

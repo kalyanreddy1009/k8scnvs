@@ -77,3 +77,7 @@ The same measurement harness and environment produced `m2-task8.json`. The dedic
 `npm run test:bundle` prints `initialGzipBytes: 212436`, `limit: 350000`, and empty `forbiddenLanguages` / `forbiddenWorkers` arrays. Only Monaco's editor API, YAML contribution, required editing controllers, and editor worker are emitted. A blocked-chunk Playwright test proves the six-node graph initializes while SourceEditor is still loading. Existing offline tests then validate completion, formatting, and graph behavior after local assets are cached.
 
 The main-thread long-task target remains missed in development React rendering. The assertion was not relaxed and the real count is reported.
+
+## Final security-remediation build
+
+After the independent persistence/ZIP fixes, `npm run test:bundle` passes at **212,709 gzip bytes** (676,392 raw bytes), still below the unchanged 350,000-byte limit. `forbiddenLanguages` and `forbiddenWorkers` remain empty. Full remediation evidence is in `SECURITY_REVIEW.md`.

@@ -111,17 +111,18 @@ async function openDatabase(): Promise<IDBDatabase> {
           const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result
           if (!cursor) return
           const original = cursor.value as StoredProject
+          const sanitized = sanitizeProject(original)
           backups.put({
             projectId: original.id,
             fromVersion: original.schemaVersion ?? oldVersion,
             migratedAt: new Date().toISOString(),
-            json: JSON.stringify(original),
+            json: JSON.stringify({ ...sanitized, schemaVersion: original.schemaVersion ?? oldVersion }),
           })
           cursor.update({
-            ...original,
+            ...sanitized,
             schemaVersion: PROJECT_SCHEMA_VERSION,
             viewMode: original.viewMode ?? 'design',
-            variants: (original.variants ?? []).map((variant) => ({
+            variants: (sanitized.variants ?? []).map((variant) => ({
               ...variant,
               layout: variant.layout ?? {},
             })),
@@ -155,19 +156,28 @@ function sanitizeProject(project: StoredProject): StoredProject {
       ...variant,
       layout: { ...variant.layout },
       files: variant.files.map((file) => {
-        const containsSecret = file.source === undefined
-          ? file.containsSecret
-          : sourceMayContainSecret(file.source)
+        const omittedSecret = file.secretSourceOmitted === true && (file.source === undefined || file.source === '')
+        const sourceSecret = omittedSecret || (file.source !== undefined && sourceMayContainSecret(file.source))
+        const savedSourceSecret = file.savedSource !== undefined && sourceMayContainSecret(file.savedSource)
+        const containsSecret = sourceSecret || savedSourceSecret || (file.source === undefined && file.containsSecret)
         if (containsSecret && !project.secretPersistenceOptIn) {
-          const omitted = { ...file, containsSecret: true, secretSourceOmitted: true }
-          delete omitted.source
-          delete omitted.savedSource
+          const omitted = {
+            ...file,
+            containsSecret: true,
+            secretSourceOmitted: omittedSecret || sourceSecret,
+          }
+          if (sourceSecret) {
+            delete omitted.source
+            delete omitted.savedSource
+          } else if (savedSourceSecret) {
+            delete omitted.savedSource
+          }
           return omitted
         }
         return {
           ...file,
           containsSecret,
-          secretSourceOmitted: file.source === undefined ? file.secretSourceOmitted : false,
+          secretSourceOmitted: omittedSecret,
         }
       }),
     })),
@@ -206,7 +216,7 @@ export class ProjectRepository {
 
   async saveProject(project: StoredProject, expectedRevision: number): Promise<StoredProject> {
     const database = await openDatabase()
-    const transaction = database.transaction('projects', 'readwrite')
+    const transaction = database.transaction(['projects', 'migrationBackups'], 'readwrite')
     try {
       const store = transaction.objectStore('projects')
       const current = await requestResult(store.get(project.id)) as StoredProject | undefined
@@ -224,6 +234,18 @@ export class ProjectRepository {
         revision: actualRevision + 1,
         updatedAt: now,
       })
+      if (!project.secretPersistenceOptIn) {
+        const backupStore = transaction.objectStore('migrationBackups')
+        const backup = await requestResult(backupStore.get(project.id)) as { json: string } | undefined
+        if (backup) {
+          const original = JSON.parse(backup.json) as StoredProject
+          const sanitizedBackup = sanitizeProject({ ...original, secretPersistenceOptIn: false })
+          backupStore.put({
+            ...backup,
+            json: JSON.stringify({ ...sanitizedBackup, schemaVersion: original.schemaVersion }),
+          })
+        }
+      }
       store.put(saved)
       await transactionDone(transaction)
       return saved
@@ -261,9 +283,10 @@ export class ProjectRepository {
 
   async deleteProject(id: string): Promise<void> {
     const database = await openDatabase()
-    const transaction = database.transaction('projects', 'readwrite')
+    const transaction = database.transaction(['projects', 'migrationBackups'], 'readwrite')
     try {
       transaction.objectStore('projects').delete(id)
+      transaction.objectStore('migrationBackups').delete(id)
       await transactionDone(transaction)
     } catch (error) {
       try {

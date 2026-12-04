@@ -1,6 +1,6 @@
 import { parseAllDocuments } from 'yaml'
 
-const SECRET_HINT = /["']?kind["']?\s*:\s*["']?Secret\b|kubectl\.kubernetes\.io\/last-applied-configuration|\bstringData\s*:/i
+const SECRET_HINT = /["']?kind["']?\s*:\s*(?:[^\r\n#]*\s)?["']?Secret\b|kubectl\.kubernetes\.io\/last-applied-configuration|\bstringData\s*:/i
 const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
 
 function isRecord(value: unknown): value is Record<string, unknown> {

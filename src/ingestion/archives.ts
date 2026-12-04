@@ -1,4 +1,4 @@
-import { Unzip, UnzipInflate } from 'fflate'
+import { AsyncUnzipInflate, Unzip } from 'fflate'
 import type { UnzipFile } from 'fflate'
 import type { ManifestSource } from '../core'
 
@@ -8,7 +8,7 @@ const MAX_FILE_BYTES = 1024 * 1024
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024
 const MAX_COMPRESSION_RATIO = 200
 const MAX_PATH_DEPTH = 10
-const CHUNK_BYTES = 64 * 1024
+const CHUNK_BYTES = 256
 
 function validatedPath(name: string): string {
   if (name.includes('\0')) throw new Error(`${name}: path contains a null byte.`)
@@ -47,92 +47,117 @@ function decode(chunks: Uint8Array[], length: number, path: string): string {
 
 export async function readZipArchive(data: Uint8Array): Promise<ManifestSource[]> {
   if (data.byteLength > MAX_ARCHIVE_BYTES) throw new Error('ZIP archive: compressed input exceeds 10 MiB.')
-  const files: ManifestSource[] = []
-  const names = new Set<string>()
-  let activeFile: UnzipFile | undefined
-  let failure: Error | undefined
-  let entries = 0
-  let totalOutput = 0
-  let archiveBytesFed = 0
+  return new Promise<ManifestSource[]>((resolve, reject) => {
+    const files: ManifestSource[] = []
+    const names = new Set<string>()
+    let activeFile: UnzipFile | undefined
+    let entries = 0
+    let yamlEntries = 0
+    let completedYaml = 0
+    let totalOutput = 0
+    let archiveBytesFed = 0
+    let allInputFed = false
+    let settled = false
+    const timeout = setTimeout(() => fail(new Error('ZIP archive: decompression timed out.')), 30000)
 
-  const fail = (error: unknown, path?: string) => {
-    if (failure) return
-    failure = error instanceof Error ? error : new Error(String(error))
-    if (path && !failure.message.includes(path)) failure = new Error(`${path}: ${failure.message}`)
-    activeFile?.terminate()
-  }
-
-  const unzip = new Unzip()
-  unzip.register(UnzipInflate)
-  unzip.onfile = (file) => {
-    if (failure) return
-    activeFile = file
-    entries += 1
-    if (entries > MAX_ENTRIES) {
-      fail(new Error(`ZIP archive: entry count exceeds ${MAX_ENTRIES}.`))
-      return
+    const finishIfReady = () => {
+      if (settled || !allInputFed || completedYaml !== yamlEntries) return
+      settled = true
+      clearTimeout(timeout)
+      if (files.length === 0) reject(new Error('ZIP archive: no .yaml or .yml files found.'))
+      else resolve(files)
     }
 
-    let path: string
-    try {
-      path = validatedPath(file.name)
-      if (names.has(path) && isYaml(path)) throw new Error(`${path}: duplicate archive path.`)
-      names.add(path)
-    } catch (error) {
-      fail(error)
-      return
+    const fail = (error: unknown, path?: string) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      let failure = error instanceof Error ? error : new Error(String(error))
+      if (path && !failure.message.includes(path)) failure = new Error(`${path}: ${failure.message}`)
+      activeFile?.terminate()
+      reject(failure)
     }
-    if (!isYaml(path)) return
 
-    const chunks: Uint8Array[] = []
-    let fileOutput = 0
-    file.ondata = (error, chunk, final) => {
-      if (failure) return
-      if (error) {
-        fail(new Error(`${path}: decompression failed: ${error.message}`))
+    const unzip = new Unzip()
+    unzip.register(AsyncUnzipInflate)
+    unzip.onfile = (file) => {
+      if (settled) return
+      activeFile = file
+      entries += 1
+      if (entries > MAX_ENTRIES) {
+        fail(new Error(`ZIP archive: entry count exceeds ${MAX_ENTRIES}.`))
         return
       }
-      fileOutput += chunk.byteLength
-      totalOutput += chunk.byteLength
-      if (fileOutput > MAX_FILE_BYTES) {
-        fail(new Error(`${path}: individual file size exceeds 1 MiB during decompression.`))
-        return
-      }
-      if (totalOutput > MAX_TOTAL_BYTES) {
-        fail(new Error(`${path}: total uncompressed size exceeds 8 MiB during decompression.`))
-        return
-      }
-      if (totalOutput > Math.max(1, archiveBytesFed) * MAX_COMPRESSION_RATIO) {
-        fail(new Error(`${path}: compression ratio exceeds ${MAX_COMPRESSION_RATIO}:1 during decompression.`))
-        return
-      }
-      chunks.push(chunk)
-      if (!final) return
+
+      let path: string
       try {
-        files.push({ fileName: path, source: decode(chunks, fileOutput, path) })
-      } catch (decodeError) {
-        fail(decodeError)
+        path = validatedPath(file.name)
+        if (names.has(path) && isYaml(path)) throw new Error(`${path}: duplicate archive path.`)
+        names.add(path)
+      } catch (error) {
+        fail(error)
+        return
+      }
+      if (!isYaml(path)) return
+      yamlEntries += 1
+
+      const chunks: Uint8Array[] = []
+      let fileOutput = 0
+      file.ondata = (error, chunk, final) => {
+        if (settled) return
+        if (error) {
+          fail(new Error(`${path}: decompression failed: ${error.message}`))
+          return
+        }
+        fileOutput += chunk.byteLength
+        totalOutput += chunk.byteLength
+        if (fileOutput > MAX_FILE_BYTES) {
+          fail(new Error(`${path}: individual file size exceeds 1 MiB during decompression.`))
+          return
+        }
+        if (totalOutput > MAX_TOTAL_BYTES) {
+          fail(new Error(`${path}: total uncompressed size exceeds 8 MiB during decompression.`))
+          return
+        }
+        if (totalOutput > Math.max(1, archiveBytesFed) * MAX_COMPRESSION_RATIO) {
+          fail(new Error(`${path}: compression ratio exceeds ${MAX_COMPRESSION_RATIO}:1 during decompression.`))
+          return
+        }
+        chunks.push(chunk)
+        if (!final) return
+        try {
+          files.push({ fileName: path, source: decode(chunks, fileOutput, path) })
+          completedYaml += 1
+          file.terminate()
+          finishIfReady()
+        } catch (decodeError) {
+          fail(decodeError)
+        }
+      }
+      try {
+        file.start()
+      } catch (error) {
+        fail(error, path)
       }
     }
-    try {
-      file.start()
-    } catch (error) {
-      fail(error, path)
-    }
-  }
 
-  try {
-    for (let offset = 0; offset < data.byteLength && !failure; offset += CHUNK_BYTES) {
-      const end = Math.min(data.byteLength, offset + CHUNK_BYTES)
-      archiveBytesFed = end
-      unzip.push(data.subarray(offset, end), end === data.byteLength)
-    }
-  } catch (error) {
-    fail(error)
-  }
-  if (failure) throw failure
-  if (files.length === 0) throw new Error('ZIP archive: no .yaml or .yml files found.')
-  return files
+    void (async () => {
+      try {
+        for (let offset = 0; offset < data.byteLength && !settled; offset += CHUNK_BYTES) {
+          const end = Math.min(data.byteLength, offset + CHUNK_BYTES)
+          archiveBytesFed = end
+          unzip.push(data.subarray(offset, end), end === data.byteLength)
+          if ((offset / CHUNK_BYTES) % 16 === 0) {
+            await new Promise((resolveYield) => setTimeout(resolveYield, 0))
+          }
+        }
+        allInputFed = true
+        finishIfReady()
+      } catch (error) {
+        fail(error)
+      }
+    })()
+  })
 }
 
 export async function readFolderFiles(input: File[]): Promise<ManifestSource[]> {

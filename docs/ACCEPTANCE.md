@@ -72,7 +72,7 @@ The Playwright run consists of:
 ## Follow-ups outside M1 acceptance
 
 - Monaco undo/redo, pointer pan, minimap viewport interaction, and reduced-motion-specific checks were not separately verified.
-- M2 features—persistent projects, multi-file/schema support, workers, and bundle optimization—have not started.
+- At M1 completion, M2 features—persistent projects, multi-file/schema support, workers, and bundle optimization—had not started. Their later status is recorded below.
 - M3+ resource modules, learning, rendering integrations, cluster, telemetry, and AI remain unimplemented.
 
 M1 stops here. Do not start M2 without the user's explicit `continue` instruction.

@@ -1,0 +1,49 @@
+# M2 persistence and ZIP security review
+
+## Independent review and reproduction
+
+An independent read-only reviewer inspected persistence and ingestion at commit `359719a`. It reported no critical findings, two high findings, and six medium findings. The reviewer then received the fixes for verification. All remediation tests below were executed in this session; the independent verification result is recorded at the end.
+
+| Finding | Severity | Remediation and executed evidence |
+| --- | --- | --- |
+| Stale `savedSource` bypassed default-deny after a Secret-to-safe edit | High | Repository independently classifies `source` and `savedSource`; stale saved source is removed even when current source is safe. `repository scrubs stale savedSource after a Secret-to-safe edit` passes and checks the full stored record for the sentinel. |
+| Anchored or tagged malformed Secrets evaded classification | High | Conservative Secret-kind pattern now accepts YAML anchors, tags, and quotes before `Secret`. Anchored/tagged malformed fixtures fail the pre-fix test and now pass in `src/persistence/secrets.test.ts`. |
+| Version 1 migration backups retained unsanitized Secrets and survived revocation/deletion | Medium | Migration sanitizes both the main record and readable backup. Non-opt-in saves sanitize an existing backup, and project deletion removes both records. Migration, revocation, and deletion E2E pass. |
+| A later save erased omitted-Secret tombstones and falsely showed Saved | Medium | Sanitization preserves omission markers for hydrated empty files. `repository preserves an omitted-Secret tombstone after a hydrated empty file is saved again` passes. |
+| Inactive-variant Secrets and edits lost unsaved-change protection | Medium | Secret/not-saved and dirty selectors now cover every variant, not only active files. `keeps not-saved and dirty protection for inactive variants` passes. |
+| Initialization could overwrite edits made while storage loaded | Medium | Initialization compares a project/source fingerprint before hydration and saves the changed in-memory project under its own ID instead of replacing it. Real IndexedDB race E2E passes. |
+| Synchronous inflation could allocate a full bomb output before the app limit callback | Medium | ZIP ingestion now uses `AsyncUnzipInflate`, 256-byte feeds, cooperative yields, per-callback actual-byte limits, and termination. The implementation invariant and 32 MiB rejection test pass; the browser allocation check also passes. |
+| Quoted Secret kinds bypassed parser-error redaction | Medium | Parser-error detection now recognizes quoted/anchored/tagged Secret kinds. `redacts parser errors for quoted Secret kinds` proves the unresolved-alias value is absent from diagnostics. |
+
+## Regression result after remediation
+
+```text
+npm test
+Test Files  21 passed (21)
+Tests       144 passed (144)
+
+npm run typecheck
+(exit 0)
+
+npm run lint
+(exit 0)
+
+npm run build -- --logLevel error
+(exit 0)
+
+npm run test:bundle
+initialGzipBytes: 212709
+limit: 350000
+forbiddenLanguages: []
+forbiddenWorkers: []
+
+npm run test:e2e
+Running 45 tests using 1 worker
+45 passed (3.4m)
+```
+
+All original 97 unit/component and 18 browser tests remain in these totals. No test was removed or weakened to obtain the result.
+
+## Independent verification
+
+The fixes were returned to the same independent reviewer. Its final assessment will be appended before M2 is marked complete.

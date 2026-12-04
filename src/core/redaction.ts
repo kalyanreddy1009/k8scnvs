@@ -97,7 +97,7 @@ export function redactedAnnotations(value: unknown): Record<string, string> {
 }
 
 export function safeParserMessage(message: string, source: string): string {
-  return /kind:\s*Secret\b|last-applied-configuration/.test(source)
+  return /["']?kind["']?\s*:\s*(?:[^\r\n#]*\s)?["']?Secret\b|last-applied-configuration/.test(source)
     ? 'Details redacted because this input may contain sensitive values.'
     : message
 }

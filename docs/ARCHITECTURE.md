@@ -12,32 +12,37 @@ The application distinguishes declared configuration from expected Kubernetes be
 | --- | --- | --- |
 | React 19 + strict TypeScript + Vite | Available Node 26 toolchain and strong editor/graph ecosystem. | Browser-only delivery for the current slice. |
 | Pure TypeScript analysis core | Keeps local YAML functionality usable without Go or a cluster. | The same DTOs can later cross a local-helper API boundary. |
-| `yaml` package | Multi-document AST, source offsets, alias limits, browser support. | This is structural parsing, not Kubernetes OpenAPI validation. |
-| Zustand | Small shared workspace store for source, analysis, selection, and last-valid snapshots. | Current source remains distinct from the last successfully analyzed graph. |
-| React Flow 13 + ELK | Interactive rendering and automatic directed layout without Kubernetes rules in the renderer. | ELK currently runs asynchronously on the main thread. |
-| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Large initial JavaScript bundle remains an optimization target. |
+| `yaml` + Ajv | Multi-document AST, source offsets, alias limits, and real JSON-schema semantics. | Structural analysis remains distinct from the bundled v1.34.12 Pod/Service/Deployment schemas. |
+| Zustand | One shared store for active project/variant/files, analysis, selection, and snapshots. | There is one active resource graph, not one graph per file or persisted store. |
+| React Flow 13 + ELK workers | Interactive rendering and cancellable directed layout without Kubernetes rules in the renderer. | ELK runs in a Worker with a main-thread fallback; positions and viewport remain stable. |
+| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; initial non-Monaco JavaScript is 212,709 gzip bytes. |
+| Native IndexedDB | Versioned local projects without a storage dependency or migration abstraction. | Revisions, migration backups, conflict detection, and failure states are explicit. |
 | Plain semantic CSS tokens | Precise dark/light design without a component-framework dependency. | Components must use the established tokens and provenance patterns. |
-| No backend yet | Go, Helm, Kustomize, kubectl, and Docker are absent; browser-only YAML visualization does not need them. | Phase 4+ capabilities require an explicitly designed local helper. |
+| No backend yet | Go, Helm, Kustomize, kubectl, and Docker are absent; browser-only YAML visualization does not need them. | Only the future helper contract is documented; no listener or cluster capability exists. |
 
 These choices are reversible. They do not prevent a future Go implementation for Helm, Kustomize, and read-only client-go access.
 
 ## Processing pipeline
 
 ```text
-YAML source
-  → parseManifest
-  → NormalizedResource[]
-  → buildResourceGraph
-  → ResourceGraph
-  → React Flow adapter + ELK layout
-  → interactive renderer
+YAML/folder/ZIP files
+  → safe ingestion (original sources preserved)
+  → active variant file collection
+  → analysis worker: parse + normalize + optional bundled schemas
+  → one ResourceGraph
+  → layout worker: ELK positions
+  → React Flow, explorer, inspector, diagnostics
+                    ↕
+       versioned IndexedDB project adapter
 ```
 
-1. **Parser:** applies input limits, parses YAML 1.2 documents, reports syntax/structural diagnostics, and records source locations.
-2. **Normalized model:** preserves identity, labels, annotations, `spec`, source `raw`, and declared provenance. Duplicate identities are errors.
-3. **Relationship/graph engine:** derives expected Deployment controllers/Pods and exact Service selector relationships from actual fields.
-4. **Renderer adapter:** converts renderer-independent DTOs into React Flow nodes/edges. Kubernetes parsing and selector rules never enter React components.
-5. **Layout:** ELK computes top-down positions. Layout races are ignored using cancellation/version checks; manual positions remain until graph topology changes or auto-layout is requested.
+1. **Ingestion:** validates real file/archive bytes and paths during streaming decompression, then imports exact source text without replacing the current graph on failure.
+2. **Parser:** applies per-file input limits, parses YAML 1.2 documents, reports located diagnostics, and keeps file/document source metadata separate from resource identity.
+3. **Schema service:** lazily validates Pod, Service, and Deployment against bundled v1.34.12 strict schemas. Unknown resources return informational `schema unavailable` and are never blocked.
+4. **Relationship/graph engine:** derives one variant-wide graph with cross-file selectors, expected Deployment controllers/Pods, per-file failure isolation, and duplicate diagnostics.
+5. **Renderer adapter:** converts renderer-independent DTOs into React Flow nodes/edges. Kubernetes parsing and selector rules never enter React components.
+6. **Workers and layout:** analysis and ELK jobs are sequenced and cancellable, with safe main-thread fallbacks. Only the newest result commits; manual positions and viewport are preserved.
+7. **Persistence:** serializes the settled project/variant/file model into IndexedDB with revision checks, migrations, saved layouts, and explicit storage failures. It is an adapter, not a second source of truth.
 
 **Dependency rule:** rendering depends on core models; core models never import React, Zustand, Monaco, React Flow, ELK, or browser UI APIs.
 
@@ -61,8 +66,22 @@ src/
     analysis.ts              # Per-document current/stale analysis merge
     *.test.ts                # Parser/graph/security behavior
   store/
-    workspace.ts             # Zustand source/analysis/selection state
-    workspace.test.ts        # Valid commit, invalid retention, recovery
+    workspace.ts             # Project/variant/files, analysis, selection, autosave
+    *.test.ts                # Multi-file, stale, variant, schema, and persistence state
+  persistence/
+    projectRepository.ts     # Native IndexedDB migrations/revisions/sanitization
+    secrets.ts               # Conservative Secret-source classification
+  ingestion/
+    archives.ts              # Streamed folder/ZIP validation and extraction
+  schema/
+    schema.ts                # Ajv validation, completion, and formatting
+    schemas/                 # Pinned v1.34.12 Pod/Service/Deployment schemas
+  workers/
+    analysisClient.ts        # Latest-job sequencing and cancellation
+    analysis.worker.ts       # Off-thread core and schema analysis
+    layoutClient.ts          # Cancellable layout with safe fallback
+    layoutEngine.ts          # Shared ELK implementation
+    layout.worker.ts         # Off-thread layout
   components/
     App-level views           # Explorer, graph, editor, inspector, diagnostics
     *.test.tsx               # Rendered inspector/diagnostics regressions
@@ -80,6 +99,8 @@ server/                      # Not implemented; reserved for a future local help
 
 Every normalized resource retains API version, kind, name, namespace, scope, labels, annotations, `spec`, source `raw`, and source location. Current resources are declared. Scope is keyed by **API group + kind**, never kind alone; unknown custom resources use `scope: unknown` rather than an invented default. Lists expand with item locations, and `generateName` produces a clearly labelled placeholder identity.
 
+Resource identity is exactly **API group + kind + namespace + name**. API version and file path are not identity; path and document are source metadata. Declaring the same identity twice in one variant produces an error naming both locations, including across files and API versions. Different variants may declare the same resource without a duplicate conflict.
+
 Graph nodes add:
 
 - `provenance`: `declared` or `expected` in the current implementation;
@@ -95,15 +116,15 @@ Expected resources are dashed and labelled in every relevant view. ReplicaSets w
 
 ## Editor synchronization and per-document state
 
-1. Monaco updates `WorkspaceState.source` and dirty state.
-2. A 350 ms effect debounce cancels outdated scheduled analysis.
-3. `analyzeManifest` validates each YAML document independently and returns per-document diagnostics and stale metadata.
-4. Good documents replace their current graph even when another document is invalid. An invalid document never contributes partial current data.
-5. When that invalid document has a previous valid version, its previous nodes/relationships are retained with `stale: true`; without history it is omitted with `stale: false`. A single invalid document without history has an empty graph.
-6. A later valid edit recomputes unaffected documents while retaining the stale document version. A valid recovery clears the stale state.
-7. Every import clears both analysis snapshots immediately, so a previous project cannot appear during analysis. A wholly invalid import shows **No valid configuration yet**.
+1. Monaco updates the active `WorkspaceFile` source, revision, Secret classification, and project dirty state. Every file has an accessible tab and independent saved-source state.
+2. A 350 ms effect debounce schedules `analyzeManifestSet` in the analysis worker. Superseded active jobs terminate; only the newest result commits.
+3. Each file's YAML documents are analyzed independently and merged into one variant graph. Good documents/files replace their current graph even when another file or document is invalid. Invalid input never contributes partial current data.
+4. When an invalid file/document has a previous valid version at the same source location, its previous nodes/relationships remain with `stale: true`; otherwise they are omitted with `stale: false`. Other valid files stay current.
+5. A later valid edit recomputes unaffected sources and clears stale state on recovery. Cross-file selector edges are evaluated against the combined current/stale graph rather than stitched per-file graphs.
+6. Every import clears analysis and schema snapshots immediately, so a previous project cannot appear during analysis. A wholly invalid import shows **No valid configuration yet**.
+7. Autosave uses a separate workspace revision. Revision-checked IndexedDB writes never silently overwrite newer data; safe saved files clear their leave-page warning, while blocked Secrets and storage failures retain it.
 
-Analysis currently recomputes the single-file graph, not incremental graph patches. The core is synchronous and small; a 100-replica smoke analysis produced 103 nodes and 201 edges in about 8 ms on this machine. That is not a rendering benchmark.
+The whole active variant graph is recomputed for correctness. Analysis and ELK run in workers, and layout reuses existing positions rather than resetting the viewport. `analyzeManifest` remains as the single-file compatibility wrapper.
 
 ## Rendering and interaction
 
@@ -117,20 +138,22 @@ Enter/Space opens nodes or relationships. Escape closes the inspector and restor
 
 ## Security model
 
-- Input is limited to 1 MiB and 200 documents; YAML aliases use `maxAliasCount: 100`.
-- Imported files are local user-selected `.yaml`/`.yml` files up to 1 MiB. Unsaved changes require confirmation before replacement.
-- No manifest is persisted in browser storage. Only the theme is stored, with unavailable-storage handling.
-- No manifest is uploaded, logged, or sent to a remote service. Monaco, workers, and fonts are served locally.
-- React text rendering is used for resource-derived values; YAML is never executed.
+- YAML input is limited to 1 MiB and 200 documents per file; YAML aliases use `maxAliasCount: 100`.
+- Folder/ZIP ingestion enforces entry count, path traversal/depth, individual/total actual bytes, UTF-8, and compression ratio during streaming. Archive-declared sizes are not used. Non-YAML entries are not decompressed, and failed imports do not replace the graph.
+- Unsaved or Secret-blocked work requires confirmation before replacement or project switching. Leave-page warnings remain for blocked Secrets and storage errors.
+- Secret persistence is default-deny. Direct, List-nested, embedded-annotation, and unparseable suspect Secrets keep file/project **Not saved** states while other files save. Opt-in is explicit and informed; revocation sanitizes the stored project and deletes Secret source across variants.
+- IndexedDB is not secure credential storage. Schema version 2 migrations keep readable backups; revision-checked writes prevent stale-tab overwrites. Quota, unavailable storage, and blocked upgrades are explicit states.
+- No manifest is uploaded, logged, or sent to a remote service. Monaco, schemas, workers, and fonts are served locally; the future helper is not implemented.
+- React text rendering is used for resource-derived values; YAML is never executed. Schema and worker diagnostics do not serialize resource values into messages.
 - Every resource's graph `raw` is sanitized at the core boundary. Non-mapping Secret fields fail closed, and prototype-free clones prevent inherited-property bypasses. Secrets nested in Lists, last-applied configuration, and other manifest-bearing annotations are redacted. Parser/conversion details are sanitized when input may contain Secrets.
-- Normalized source `raw` intentionally remains available for fidelity. The editor and source download operate on original user source and can contain Secret values.
+- Normalized source `raw` intentionally remains available for fidelity. Only the source editor and source download operate on original user source and can contain Secret values.
 - A source download uses a local blob and revokes its object URL.
 
 Redaction is a presentation-boundary guarantee, not encryption or secure credential storage.
 
-## M1 verification
+## M1 and M2 verification
 
-The current hardening milestone is covered by 97 Vitest tests and 18 Playwright tests. The browser suite covers replica editing, broken selector repair, invalid YAML retention/recovery, invalid imports, keyboard inspection, Pod groups and incremental layout, plus 375/768/1280 px responsive layouts in both themes with axe checks. TypeScript, ESLint, and the production build pass.
+All original M1 tests remain: 97 unit/component tests and 18 Playwright tests, including adversarial Secret cases, keyboard inspection, Pod groups, incremental layout, both themes, and responsive axe checks. M2 adds multi-file identity, real IndexedDB/migration/conflict workflows, streamed malicious archives, offline schemas, worker races, lazy editor loading, and the bundle-budget gate. Current counts and exact output are maintained in `WORKLOG.md` and `docs/ACCEPTANCE.md`.
 
 ## Future local helper contract (documentation only)
 
@@ -178,11 +201,12 @@ Before enabling the helper, test missing/wrong Host, Origin, and token; rebindin
 
 | Risk | Current treatment | Next decision |
 | --- | --- | --- |
-| Large initial bundle (~6.26 MB / 1.72 MB gzip) | Build succeeds; warning documented. | Profile and split Monaco/editor contributions and graph code. |
-| Large graph rendering | Expected Pods capped at 100 per Deployment; async stale-layout results ignored. | Benchmark representative projects, then consider workers, grouping, and virtualization. |
-| Full graph recomputation | Correct for the single-file milestone and documented in code. | Introduce incremental parsing/relationship patches only after profiling. |
-| Structural validation only | The UI says structural diagnostics; no schema-validation claim. | Add versioned Kubernetes schemas without conflating validation with observed state. |
-| Secret source remains in memory | Graph/inspector redaction and hostile-input tests; no source persistence. | Review every new export/AI/telemetry path before adding it. |
-| Responsive and accessibility coverage | Basic keyboard controls and both themes checked at 1000×700. | Complete the viewport, reduced-motion, keyboard, and automated E2E matrices. |
+| Development main-thread rendering | Worker analysis is under 200 ms, but 6 tasks exceed 100 ms and the longest is 582 ms in the final measurement. | Preserve the target; profile production rendering and avoid hiding costs behind lazy chunks. |
+| Whole-variant graph recomputation | Correct for current projects; latest-job worker sequencing and position reuse are covered. | Add incremental parsing/relationship patches only with evidence that they preserve stale/duplicate semantics. |
+| Schema coverage is Pod/Service/Deployment only | Real v1.34.12 strict schemas; other kinds report `schema unavailable`. | Expand the registry in M3 with per-kind provenance and lazy size measurements. |
+| Offline fallback needs cached local assets | Offline behavior is verified after explicit preload; no service worker or cold-offline install claim exists. | Decide separately whether installable offline packaging is required. |
+| Secret source can be persisted by explicit opt-in | Default-deny, clear not-saved states, revocation deletion, and no encryption claim. | Review every export/AI/telemetry path; do not broaden credential storage silently. |
+| Existing Monaco dependency advisories | Two moderate dompurify advisories are documented; no breaking downgrade was forced. | Reassess upstream fixes and Monaco upgrades without destabilizing editor behavior. |
+| Reduced-motion and complete keyboard audits | Existing keyboard/axe matrices pass; reduced-motion-specific checks remain limited. | Keep as an explicit follow-up rather than claiming exhaustive accessibility. |
 
-The next functional phase is broader Kubernetes resource semantics and fixtures, not a claim that later-phase infrastructure already exists.
+M3 should broaden resource semantics and graph modes only. M4–M6 infrastructure does not exist and is not claimed.

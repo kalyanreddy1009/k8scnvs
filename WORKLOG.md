@@ -276,8 +276,15 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Covers literal loopback/Host checks, exact Origin allowlist, 256-bit `X-KubeCanvas-Session` pairing, strict request/argument allowlists, no shell/arbitrary filesystem, actual-byte limits, timeouts, full process-group cancellation, `0700` isolation, symlink protection, and Secret-safe errors/logs.
 - `src/docs/backend-contract.test.ts` failed before the section existed and now passes. No server code, listener, dependency, renderer, or cluster capability was added.
 
-**Done:** approved plan update and tasks 1–9, with the main-thread performance limitation documented.
+### Task 10 — security remediation and final review: in progress
 
-**In progress:** none; task 9 is committed.
+- Independent review reported two high and six medium findings. Each was reproduced with a failing test before implementation; details and exact evidence are in `docs/SECURITY_REVIEW.md`.
+- Fixed stale `savedSource` Secret storage, anchored/tagged/quoted Secret detection, migration backup scrubbing/deletion, omission tombstones, inactive-variant warning state, initialization overwrite races, and parser-error redaction.
+- Replaced synchronous ZIP inflation with `AsyncUnzipInflate`, 256-byte feeds, cooperative yields, and per-callback limits. Added a 32 MiB bomb rejection/invariant test and browser allocation check.
+- Verification after remediation: `npm test` — 21 files, 144 tests passed; typecheck/lint/build — exit 0; `npm run test:bundle` — 212,709 gzip bytes, no non-YAML assets; `npm run test:e2e` — 45 tests passed, including every finding reproduction and all original tests.
 
-**Exact next step:** task 10, run a separate persistence/ZIP security review, resolve confirmed findings with failing tests first, update architecture/API/support/functionality/acceptance/roadmap documents, then run final gates and report M2 without starting M3.
+**Done:** tasks 1–9, security fixes, and full regression gates.
+
+**In progress:** task 10 final documentation and independent verification of the fixes.
+
+**Exact next step:** record the independent review verdict, finish `docs/ACCEPTANCE.md` and `docs/ROADMAP.md`, run the final acceptance/axe commands, set WAITING, and report M2 without starting M3.

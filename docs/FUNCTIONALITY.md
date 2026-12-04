@@ -1,6 +1,6 @@
 # Functionality inventory
 
-This inventory is recorded before M2. It proves the M1 feature set that must not regress. M2 is planned, not implemented.
+This inventory was recorded before M2 and is rechecked at M2 completion. It proves the M1 feature set has not regressed and records each M2 addition with evidence. The development main-thread long-task target remains a documented miss.
 
 ## Current user-visible features
 
@@ -22,26 +22,28 @@ This inventory is recorded before M2. It proves the M1 feature set that must not
 | Accessible mobile explorer and resize fitting | `src/components/TopBar.tsx`, native dialog in `src/App.tsx`, GraphCanvas ResizeObserver | App drawer test, 375px E2E, advanced resize-fit check |
 | Accessible dark/light themes and increased contrast | `src/index.css`, Monaco themes, category tokens | `src/styles/contrast.test.ts`; axe at 375/768/1280 in both themes |
 | Ordered Pods, non-overlapping labels, complete legend | `src/components/graphUtils.ts` and GraphCanvas adapters | `src/components/graphUtils.test.ts`; advanced label/order/legend E2E |
-| Unsaved-change warning | `src/App.tsx` dirty-only `beforeunload` listener | `src/App.m1.test.tsx` M1.18 |
+| Unsaved-change and not-saved warning | `src/App.tsx` `beforeunload` listener plus Secret/storage states | `src/App.m1.test.tsx` M1.18; persistence workflow tests for safe-save, blocked-Secret, and storage-failure warnings |
 | Automated unit/component validation | `src/core`, `src/store`, `src/components`, `src/styles`, `src/docs` tests | `npm test`: 13 files, 97 tests passed |
 | Browser and accessibility validation | `e2e/workflows.spec.ts`, `responsive.spec.ts`, `graph-advanced.spec.ts` | `npm run test:e2e`: 18 tests passed |
 | Phase 1 marked partial | `docs/ROADMAP.md` | `src/docs/roadmap.test.ts` |
 
-## Planned M2 capabilities (not implemented)
+## M2 capabilities and evidence
 
-| Capability | Planned implementation and acceptance proof |
+| Capability | Implementation and acceptance proof |
 | --- | --- |
-| Versioned local projects | IndexedDB repository with create, rename, import, reopen, delete, autosave, variants, saved layouts, and view mode. Migration and reload E2E must prove no data loss. |
-| Secret persistence consent | Default blocks persistence of Secret-containing files and explains the consequence. Explicit opt-in is required before raw Secret source is stored; no encryption claim. |
-| Multiple files and tabs | One versioned file model with editor tabs, dirty tracking, and cross-file selector/reference resolution. |
-| Folder and ZIP import | Safe extraction with traversal, entry count, total/individual size, and compression-ratio limits plus preserved originals. |
-| Offline schema editing | Bundled versioned Kubernetes schemas, validation, autocomplete, and formatting with no network calls. |
-| Core module split | Parser, model, relationships, graph, and redaction modules behind the existing public API, proven by the existing suite. |
-| Cancellable incremental workers | Parsing and ELK move into Web Workers with obsolete-job cancellation and position/viewport preservation. |
-| Monaco/bundle optimization | Lazy-load only required YAML editor assets; initial non-Monaco JavaScript is measured under 350 KB gzip. |
-| Performance proof | Before/after metrics at 500 rendered nodes: analysis under 200 ms and no main-thread task over 100 ms. |
-| Backend boundary contract | Documentation-only loopback/origin/session-token/argument/timeout/isolation contract for the helper that will be built in M5. |
+| Versioned local projects | Native IndexedDB schema v2 with create, rename, import, reopen, delete, autosave, variants, saved layouts, and design view mode. Real migration/reload/reopen/delete E2E proves preservation and stale-revision rejection. |
+| Secret persistence consent | `src/persistence/secrets.ts` and repository sanitization cover direct, List, annotation, and unparseable suspects. File/project Not saved states and leave warnings persist without opt-in; other files save; revocation deletes stored source. Persistence workflow E2E and 7 classification tests. |
+| Storage failure/concurrency handling | Explicit quota, blocked upgrade, unavailable IndexedDB, and conflict states. Real two-tab E2E proves no stale overwrite; migration backup and no-loss project-switch tests. |
+| Multiple files and tabs | Versioned files, accessible tabs, dirty tracking, source-aware navigation, and one variant-wide graph with cross-file selectors. `src/core/m2-files.test.ts`, store tests, and multi-file E2E. |
+| Exact resource identity and variants | API group + kind + namespace + name only; no version/path. Located duplicates name both declarations; independent variants allow the same identity. Core tests and duplicate E2E. |
+| Folder and ZIP import | `src/ingestion/archives.ts` uses streamed `fflate` with actual-byte size/count/depth/ratio checks and exact source preservation. 11 ingestion tests plus valid/traversal/bomb/folder E2E; rejected imports preserve the graph. |
+| Offline schema editing | Bundled v1.34.12 Pod/Service/Deployment strict schemas, Ajv diagnostics, completion, and formatting. Unknown resources report `schema unavailable` and stay editable. Offline E2E has zero external HTTP(S) requests. |
+| Core module split | `model`, `parser`, `relationships`, `graph`, `redaction`, and `analysis` modules behind `src/core/index.ts`; all original imports/tests pass and no UI imports exist in core. |
+| Cancellable workers | Core/schema analysis and ELK use Workers with active-job termination, latest-result commits, and safe fallbacks. Real obsolete-result E2E and existing layout/viewport tests pass. |
+| Monaco/bundle optimization | Lazy SourceEditor, YAML contribution, and required controllers only. `npm run test:bundle`: 212,709 gzip bytes, no non-YAML assets; blocked-chunk E2E proves graph-first initialization. |
+| Performance proof | Final worker analysis median/max 68.4/90.1 ms, passing <200 ms. **Main-thread target missed:** 6 tasks over 100 ms, longest 582 ms, in development React rendering. Exact evidence is in `docs/M2_PERFORMANCE.md`; no target/test was changed. |
+| Backend boundary contract | Documentation-only Host/Origin/session/argument/timeout/cancellation/isolation contract and threat model. `src/docs/backend-contract.test.ts`; no backend or cluster capability. |
 
-## Inventory difference at M2 planning time
+## Inventory difference at M2 completion
 
-No loss has occurred: all M1 features above remain implemented and all 97 unit/component tests plus 18 browser tests pass. No M2 feature is marked implemented yet.
+No M1 functionality was removed: all 97 original unit/component tests and 18 original browser tests still pass. M2 adds the capabilities above, with the stated main-thread limitation. Current exact totals and command output are recorded in `WORKLOG.md` and `docs/ACCEPTANCE.md`. No M3 feature is claimed.

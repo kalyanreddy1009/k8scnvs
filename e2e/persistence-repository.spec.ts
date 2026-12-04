@@ -60,6 +60,44 @@ test('repository saves safe files and deletes stored Secret source when opt-in i
   expect(result.revoked.variants[0].files[1].source).toContain('kind: Pod')
 })
 
+test('repository scrubs stale savedSource after a Secret-to-safe edit', async ({ page }) => {
+  const result = await page.evaluate(async (project) => {
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const repository = new ProjectRepository()
+    const file = project.variants[0].files[0]
+    file.source = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: safe\n'
+    file.containsSecret = false
+    file.savedSource = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: PRIVATE_SENTINEL\n'
+    await repository.saveProject(project, 0)
+    return repository.getProject(project.id)
+  }, projectRecord())
+
+  const file = result.variants[0].files[0]
+  expect(file.source).toContain('kind: Pod')
+  expect(file.savedSource).toBeUndefined()
+  expect(JSON.stringify(result)).not.toContain('PRIVATE_SENTINEL')
+})
+
+test('repository preserves an omitted-Secret tombstone after a hydrated empty file is saved again', async ({ page }) => {
+  const result = await page.evaluate(async (project) => {
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const repository = new ProjectRepository()
+    const first = await repository.saveProject(project, 0)
+    const file = first.variants[0].files[0]
+    file.source = ''
+    file.savedSource = ''
+    file.secretSourceOmitted = true
+    file.containsSecret = true
+    const second = await repository.saveProject({ ...first, name: 'Later save' }, first.revision)
+    return second.variants[0].files[0]
+  }, projectRecord())
+
+  expect(result.source).toBeUndefined()
+  expect(result.savedSource).toBeUndefined()
+  expect(result.containsSecret).toBe(true)
+  expect(result.secretSourceOmitted).toBe(true)
+})
+
 test('repository rejects a stale revision instead of overwriting newer data', async ({ page }) => {
   const result = await page.evaluate(async (project) => {
     const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
@@ -99,7 +137,60 @@ test('repository migrates version 1 and keeps a readable backup', async ({ page 
     db.close()
 
     const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
-    const migrated = await new ProjectRepository().getProject(project.id)
+    const repository = new ProjectRepository()
+    const migrated = await repository.getProject(project.id)
+    const backupDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('kubecanvas-projects')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const backup = await new Promise((resolve, reject) => {
+      const request = backupDb.transaction('migrationBackups').objectStore('migrationBackups').get(project.id)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await repository.deleteProject(project.id)
+    const deletedBackup = await new Promise((resolve, reject) => {
+      const request = backupDb.transaction('migrationBackups').objectStore('migrationBackups').get(project.id)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    backupDb.close()
+    return { migrated, backup, deletedBackup }
+  }, projectRecord())
+
+  expect(result.migrated.schemaVersion).toBe(2)
+  expect(result.migrated.viewMode).toBe('design')
+  expect(result.migrated.variants[0].layout).toEqual({})
+  expect(JSON.parse(result.backup.json).schemaVersion).toBe(1)
+  expect(JSON.parse(result.backup.json).variants[0].files[0].source).toBeUndefined()
+  expect(result.backup.json).not.toContain('private')
+  expect(result.migrated.variants[0].files[0].source).toBeUndefined()
+  expect(result.deletedBackup).toBeUndefined()
+})
+
+test('repository sanitizes a migration backup when Secret opt-in is revoked', async ({ page }) => {
+  const result = await page.evaluate(async (project) => {
+    project.schemaVersion = 1
+    project.secretPersistenceOptIn = true
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('kubecanvas-projects', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction('projects', 'readwrite')
+      transaction.objectStore('projects').put(project)
+      transaction.oncomplete = resolve
+      transaction.onerror = () => reject(transaction.error)
+    })
+    db.close()
+
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const repository = new ProjectRepository()
+    const migrated = await repository.getProject(project.id)
+    await repository.saveProject({ ...migrated, secretPersistenceOptIn: false }, migrated.revision)
     const backupDb = await new Promise((resolve, reject) => {
       const request = indexedDB.open('kubecanvas-projects')
       request.onsuccess = () => resolve(request.result)
@@ -111,13 +202,11 @@ test('repository migrates version 1 and keeps a readable backup', async ({ page 
       request.onerror = () => reject(request.error)
     })
     backupDb.close()
-    return { migrated, backup }
+    return backup
   }, projectRecord())
 
-  expect(result.migrated.schemaVersion).toBe(2)
-  expect(result.migrated.viewMode).toBe('design')
-  expect(result.migrated.variants[0].layout).toEqual({})
-  expect(JSON.parse(result.backup.json).schemaVersion).toBe(1)
+  expect(result.json).not.toContain('private')
+  expect(JSON.parse(result.json).variants[0].files[0].source).toBeUndefined()
 })
 
 test('repository reports unavailable IndexedDB', async ({ page }) => {
