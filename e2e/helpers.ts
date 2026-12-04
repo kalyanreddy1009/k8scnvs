@@ -6,7 +6,8 @@ export type Theme = 'dark' | 'light'
 
 export async function openApp(page: Page, theme: Theme = 'dark') {
   await page.goto('/')
-  await expect(page.locator('.monaco-editor textarea')).toBeVisible()
+  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+  await page.locator('.monaco-editor .view-line').first().click()
   if (theme === 'light') {
     const toggle = page.getByRole('button', { name: 'Switch to light theme' })
     if (await toggle.isVisible()) await toggle.click()
@@ -19,7 +20,7 @@ export async function openApp(page: Page, theme: Theme = 'dark') {
 }
 
 export async function replaceInEditor(page: Page, find: string, replacement: string) {
-  const editor = page.locator('.monaco-editor textarea.ime-text-area')
+  const editor = page.locator('.monaco-editor .native-edit-context')
   await editor.focus()
   await editor.press('Control+h')
   const findInput = page.getByRole('textbox', { name: 'Find', exact: true })

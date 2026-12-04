@@ -12,6 +12,6 @@ test('graph initializes while the Monaco editor chunk is still loading', async (
   await expect(page.locator('.react-flow__node')).toHaveCount(6)
   await expect(page.getByText('Loading YAML editor…')).toBeVisible()
   releaseEditor!()
-  await expect(page.locator('.monaco-editor textarea.ime-text-area')).toBeVisible()
+  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
   await expect(page.locator('.react-flow__node')).toHaveCount(6)
 })

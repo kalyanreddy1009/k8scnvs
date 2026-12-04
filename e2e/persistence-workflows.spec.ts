@@ -11,7 +11,7 @@ async function freshProject(page: Page) {
     request.onerror = () => reject(request.error)
   }))
   await page.reload()
-  await expect(page.locator('.monaco-editor textarea')).toBeVisible()
+  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
   await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
 }
 

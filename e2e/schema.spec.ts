@@ -1,42 +1,41 @@
 import { expect, test } from '@playwright/test'
 import { openApp } from './helpers'
 
-test('Monaco offers schema completion and formats YAML', async ({ page }) => {
+test('Monaco offers schema completion and formats YAML through the real input', async ({ page }) => {
   await openApp(page)
-  const editor = page.locator('.monaco-editor textarea.ime-text-area')
-  await editor.focus()
+  const editor = page.locator('.monaco-editor .native-edit-context')
+  await page.locator('.monaco-editor .view-line').first().click()
   await editor.press('Control+f')
   await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 3')
   await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')
-  await page.evaluate(async () => {
-    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
-    const editor = monaco.editor.getEditors()[0]!
-    editor.setPosition({ lineNumber: 9, column: 6 })
-    editor.trigger('e2e', 'type', { text: '\n  ' })
-    editor.trigger('e2e', 'editor.action.triggerSuggest', {})
-  })
+  await editor.press('Home')
+  await editor.press('Enter')
+  await editor.press('Control+Space')
   await expect(page.locator('.suggest-widget')).toBeVisible()
   await expect(page.locator('.suggest-widget')).toContainText('strategy')
   await expect(page.locator('.suggest-widget')).toContainText('template')
-  await editor.press('Escape')
+  await editor.pressSequentially('strategy')
+  await editor.press('Enter')
+  await expect.poll(() => page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().source
+  })).toContain('  strategy: ')
 
   const unformatted = '# retained\napiVersion: v1\nkind: Pod\nmetadata:\n    name: web\nspec:\n  containers: []\n'
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'unformatted.yaml', mimeType: 'application/yaml', buffer: Buffer.from(unformatted),
   })
-  await expect(page.locator('.monaco-editor textarea.ime-text-area')).toBeVisible()
-  await page.evaluate(async () => {
-    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
-    monaco.editor.getEditors()[0]!.trigger('e2e', 'editor.action.formatDocument', {})
-  })
+  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+  await page.locator('.monaco-editor .view-line').first().click()
+  await editor.press('Shift+Alt+F')
   await expect.poll(() => page.evaluate(async () => {
     const { useWorkspaceStore } = await import('/src/store/workspace.ts')
     return useWorkspaceStore.getState().source
   })).toBe('# retained\napiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers: []\n')
 })
 
-test('validation, completion, formatting, and unknown resources work offline', async ({ page }) => {
+test('validation, completion, formatting, and unknown resources work offline through the real input', async ({ page }) => {
   const externalRequests: string[] = []
   await page.route('**/*', (route) => {
     const url = route.request().url()
@@ -45,7 +44,6 @@ test('validation, completion, formatting, and unknown resources work offline', a
   })
   await openApp(page)
   await page.evaluate(async () => {
-    await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     await import('/src/workers/layoutEngine.ts')
     const { validateManifestSchemas } = await import('/src/schema/schema.ts')
     const source = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: preload\nspec:\n  containers: []\n'
@@ -79,21 +77,29 @@ test('validation, completion, formatting, and unknown resources work offline', a
   await expect(page.locator('.react-flow__node')).toHaveCount(1)
   await expect(page.locator('.stale-banner')).toHaveCount(0)
 
-  const completable = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  \n'
+  const completable = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n    name: web\nspec:\n  \n'
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'completion.yaml', mimeType: 'application/yaml', buffer: Buffer.from(completable),
   })
-  await page.evaluate(async () => {
-    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
-    const editor = monaco.editor.getEditors()[0]!
-    editor.setPosition({ lineNumber: 6, column: 3 })
-    editor.trigger('e2e', 'editor.action.triggerSuggest', {})
-  })
+  const editor = page.locator('.monaco-editor .native-edit-context')
+  await expect(page.locator('.monaco-editor')).toContainText('Deployment')
+  await page.locator('.monaco-editor .view-line').last().click()
+  await editor.press('Control+End')
+  await editor.press('Enter')
+  await editor.press('Tab')
+  await editor.press('Control+Space')
   await expect(page.locator('.suggest-widget')).toContainText('replicas')
-  await page.locator('.monaco-editor textarea.ime-text-area').press('Escape')
-  await page.evaluate(async () => {
-    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
-    monaco.editor.getEditors()[0]!.trigger('e2e', 'editor.action.formatDocument', {})
-  })
+  await editor.pressSequentially('replicas')
+  await editor.press('Enter')
+  await expect.poll(() => page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().source
+  })).toContain('  replicas: ')
+
+  await editor.press('Shift+Alt+F')
+  await expect.poll(() => page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().source
+  })).toContain('metadata:\n  name: web')
   expect(externalRequests).toEqual([])
 })

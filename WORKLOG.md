@@ -291,4 +291,17 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 
 **In progress:** none. M2 is complete with the documented main-thread rendering limitation.
 
-**Exact next step:** set `agent-status.local` to WAITING and present the M2 report with the proposed M3 plan. Do not start M3 without an explicit new instruction.
+## M3 execution
+
+### Carry-over fix 2 — real Monaco E2E input: done
+
+- Replaced hidden `textarea.ime-text-area` paths with `.native-edit-context` and `.view-line` in `e2e/helpers.ts`, `lazy-editor.spec.ts`, `schema.spec.ts`, and persistence readiness.
+- Removed all Monaco `editor.trigger` calls and `/node_modules/.vite` imports from schema tests. Autocomplete uses real Control+Space and Enter with inserted-YAML assertions. Formatting uses real Shift+Alt+F online and offline.
+- Readiness uses attached native edit context because it is visually hidden until focused; repeated edits focus it directly to avoid scrolled `.view-line` interception.
+- Verification: typecheck/lint exit 0; `npm run test:e2e` — **46 passed (3.7m)**, including all original workflows and both real-input schema tests.
+
+**Done:** M2 closeout and M3 carry-over fix 2.
+
+**In progress:** carry-over fix 1, production-build performance measurement.
+
+**Exact next step:** adapt `scripts/measure-m2.mjs` to run the production bundle through `vite preview`, record development and production results with unchanged assertions, then commit before M3 task 1.
