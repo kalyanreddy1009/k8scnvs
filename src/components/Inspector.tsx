@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
   ArrowDownLeft,
@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import YAML from 'yaml'
-import { redactResource } from '../core'
+import { getKindModule, kindRegistry, redactResource, redactedAnnotations } from '../core'
 import type {
   NormalizedResource,
   ResourceNode,
@@ -20,14 +20,11 @@ import {
   useWorkspaceStore,
 } from '../store/workspace'
 
-type InspectorTab = 'overview' | 'relationships' | 'yaml' | 'explanation'
+type InspectorTab = 'overview' | 'configuration' | 'relationships' | 'yaml' | 'explanation'
 
-const tabs: Array<{ id: InspectorTab; label: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'relationships', label: 'Relationships' },
-  { id: 'yaml', label: 'YAML' },
-  { id: 'explanation', label: 'Explanation' },
-]
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 function formatPorts(ports: ResourceNode['containers'][number]['ports']): string {
   if (ports.length === 0) return 'No ports declared'
@@ -39,39 +36,9 @@ function formatPorts(ports: ResourceNode['containers'][number]['ports']): string
     .join(', ')
 }
 
-function explanationFor(kind: string): { title: string; body: string } {
-  switch (kind) {
-    case 'Deployment':
-      return {
-        title: 'Deployment',
-        body: 'A Deployment declares a Pod template and desired replica count. Kubernetes uses a ReplicaSet to reconcile that template. This graph derives expected controllers and Pods statically; it does not report rollout health or live replicas.',
-      }
-    case 'ReplicaSet':
-      return {
-        title: 'ReplicaSet',
-        body: 'A ReplicaSet maintains the requested number of matching Pods. Here it is an expected controller derived from a Deployment, not an object observed in a cluster.',
-      }
-    case 'Pod':
-      return {
-        title: 'Pod',
-        body: 'A Pod is a group of containers scheduled together with shared networking. Expected Pods illustrate the declared replica count and template. They do not prove scheduling, readiness, or running containers.',
-      }
-    case 'Service':
-      return {
-        title: 'Service',
-        body: 'A Service declares stable virtual access to matching Pods. Selector relationships show label evidence in the YAML; they do not prove that live Endpoints, DNS, routing, or traffic exist.',
-      }
-    default:
-      return {
-        title: kind || 'Kubernetes resource',
-        body: 'This resource is read from the local YAML document. KubeCanvas shows its declared structure and any relationships supplied by the analysis pipeline without implying live cluster state.',
-      }
-  }
-}
-
-function LabelChips({ labels }: { labels: Record<string, string> }) {
+function LabelChips({ labels, emptyLabel = 'No labels' }: { labels: Record<string, string>; emptyLabel?: string }) {
   const entries = Object.entries(labels)
-  if (entries.length === 0) return <span className="muted-copy">No labels</span>
+  if (entries.length === 0) return <span className="muted-copy">{emptyLabel}</span>
   return (
     <div className="label-chips">
       {entries.map(([key, value]) => (
@@ -149,8 +116,28 @@ function NodeInspector({
 }) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('overview')
   const graph = useWorkspaceStore(selectDisplayedGraph)
-  const explanation = explanationFor(node.kind)
   const source = node.source ?? declaredResource?.source
+  const redactedRaw = useMemo(() => node.raw ? redactResource(node.raw) : undefined, [node.raw])
+  const apiVersion = declaredResource?.apiVersion ?? (typeof redactedRaw?.apiVersion === 'string' ? redactedRaw.apiVersion : '')
+  const kindModule = getKindModule(apiVersion, node.kind) ?? [...kindRegistry.values()].find((module) => module.kind === node.kind)
+  const explanation = kindModule ?? {
+    kind: node.kind || 'Kubernetes resource',
+    summary: '',
+    explanation: 'This resource is read from the local YAML document. KubeCanvas shows its declared structure and any relationships supplied by the analysis pipeline without implying live cluster state.',
+  }
+  const configuration = Object.fromEntries(Object.entries(redactedRaw ?? {}).filter(([key]) =>
+    key !== 'apiVersion' && key !== 'kind' && key !== 'metadata'))
+  const annotations = redactedAnnotations(
+    declaredResource?.annotations ?? (isRecord(redactedRaw?.metadata) ? redactedRaw.metadata.annotations : {}),
+  )
+  const tabs: Array<{ id: InspectorTab; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    ...(Object.keys(configuration).length > 0 ? [{ id: 'configuration' as const, label: 'Configuration' }] : []),
+    ...(graph.edges.some((edge) => edge.source === node.id || edge.target === node.id)
+      ? [{ id: 'relationships' as const, label: 'Relationships' }] : []),
+    ...(!node.synthetic && redactedRaw ? [{ id: 'yaml' as const, label: 'YAML' }] : []),
+    { id: 'explanation', label: 'Explanation' },
+  ]
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const currentIndex = tabs.findIndex((tab) => tab.id === activeTab)
@@ -202,6 +189,7 @@ function NodeInspector({
         id={`panel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`tab-${activeTab}`}
+        tabIndex={0}
       >
         {activeTab === 'overview' && (
           <div className="inspector-section-stack">
@@ -227,6 +215,10 @@ function NodeInspector({
               <h3>Labels</h3>
               <LabelChips labels={node.labels} />
             </section>
+            <section className="inspector-section">
+              <h3>Annotations</h3>
+              <LabelChips labels={annotations} emptyLabel="No annotations" />
+            </section>
             {node.containers.length > 0 && (
               <section className="inspector-section">
                 <h3>Containers</h3>
@@ -243,6 +235,11 @@ function NodeInspector({
             )}
           </div>
         )}
+        {activeTab === 'configuration' && (
+          <section className="yaml-inspector" aria-label="Redacted configuration">
+            <pre><code>{YAML.stringify(configuration)}</code></pre>
+          </section>
+        )}
         {activeTab === 'relationships' && (
           <RelationshipList node={node} relationships={graph.edges} />
         )}
@@ -256,8 +253,8 @@ function NodeInspector({
                   It has no independent YAML object in the source.
                 </p>
               </div>
-            ) : node.raw ? (
-              <pre><code>{YAML.stringify(redactResource(node.raw))}</code></pre>
+            ) : redactedRaw ? (
+              <pre><code>{YAML.stringify(redactedRaw)}</code></pre>
             ) : (
               <p className="muted-copy">No declared YAML object is available for this node.</p>
             )}
@@ -266,8 +263,9 @@ function NodeInspector({
         {activeTab === 'explanation' && (
           <section className="explanation-panel">
             <span className="eyebrow">Concept</span>
-            <h3>{explanation.title}</h3>
-            <p>{explanation.body}</p>
+            <h3>{explanation.kind}</h3>
+            {explanation.summary && <p>{explanation.summary}</p>}
+            <p>{explanation.explanation}</p>
             <div className="provenance-note">
               {node.provenance === 'expected'
                 ? 'Expected means derived from configuration. It is not observed cluster state.'

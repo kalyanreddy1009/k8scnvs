@@ -629,6 +629,10 @@ pre {
   border-color: var(--selection);
 }
 
+.resource-row.selected .resource-row-meta {
+  color: var(--secondary);
+}
+
 .category-marker {
   width: 7px;
   height: 7px;

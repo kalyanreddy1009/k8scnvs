@@ -37,5 +37,8 @@ export async function importManifest(page: Page, path: string) {
 
 export async function analyzeAccessibility(page: Page) {
   const results = await new AxeBuilder({ page }).analyze()
-  expect(results.violations).toEqual([])
+  expect(results.violations.map((violation) => ({
+    id: violation.id,
+    targets: violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary })),
+  }))).toEqual([])
 }

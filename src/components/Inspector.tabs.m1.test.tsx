@@ -17,6 +17,21 @@ describe('M1.14 standard ARIA inspector tabs', () => {
 kind: ConfigMap
 metadata:
   name: settings
+data:
+  app: enabled
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+  volumes:
+    - name: settings
+      configMap:
+        name: settings
 `)
     const node = analysis.graph.nodes[0]!
     useWorkspaceStore.setState({
@@ -28,6 +43,7 @@ metadata:
     render(<Inspector />)
 
     const overview = screen.getByRole('tab', { name: 'Overview' })
+    const configuration = screen.getByRole('tab', { name: 'Configuration' })
     const relationships = screen.getByRole('tab', { name: 'Relationships' })
     const yaml = screen.getByRole('tab', { name: 'YAML' })
     const explanation = screen.getByRole('tab', { name: 'Explanation' })
@@ -36,6 +52,8 @@ metadata:
     expect(relationships).toHaveAttribute('tabindex', '-1')
     overview.focus()
     fireEvent.keyDown(overview, { key: 'ArrowRight' })
+    expect(configuration).toHaveFocus()
+    fireEvent.keyDown(configuration, { key: 'ArrowRight' })
     expect(relationships).toHaveFocus()
     expect(relationships).toHaveAttribute('aria-selected', 'true')
     expect(relationships).toHaveAttribute('tabindex', '0')

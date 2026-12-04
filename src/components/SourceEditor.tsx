@@ -54,6 +54,7 @@ function defineThemes(instance: Monaco) {
     inherit: true,
     rules: [
       { token: 'key', foreground: 'A9BCF5' },
+      { token: 'type', foreground: 'A9BCF5' },
       { token: 'string', foreground: 'C3D4B0' },
       { token: 'number', foreground: 'D7B85C' },
       { token: 'comment', foreground: '8792A3' },
@@ -79,6 +80,7 @@ function defineThemes(instance: Monaco) {
     inherit: true,
     rules: [
       { token: 'key', foreground: '425EAA' },
+      { token: 'type', foreground: '425EAA' },
       { token: 'string', foreground: '4E6B35' },
       { token: 'number', foreground: '866313' },
       { token: 'comment', foreground: '5F6875' },
