@@ -300,8 +300,15 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Readiness uses attached native edit context because it is visually hidden until focused; repeated edits focus it directly to avoid scrolled `.view-line` interception.
 - Verification: typecheck/lint exit 0; `npm run test:e2e` — **46 passed (3.7m)**, including all original workflows and both real-input schema tests.
 
-**Done:** M2 closeout and M3 carry-over fix 2.
+### Carry-over fix 1 — production performance measurement: done
 
-**In progress:** carry-over fix 1, production-build performance measurement.
+- Added `--production` to `scripts/measure-m2.mjs`, serving the real build through `vite preview` and calling the app's `globalThis.KubeCanvas` diagnostics API. Development and production modes use the same 500-node workload and assertions.
+- Development result: direct analysis 48.2/75.8 ms, worker 60.2/92.8 ms, 7 long tasks over 100 ms, longest 491 ms.
+- Production result: direct analysis 48.9/64.7 ms, worker 60.6/85.1 ms, **2 long tasks over 100 ms, longest 177 ms**. Both analysis targets pass; the main-thread target still fails and moves to M3 task 6 unchanged.
+- Evidence: `docs/m2-development-before-m3.json`, `docs/m2-production-before-m3.json`, and `docs/M2_PERFORMANCE.md`.
 
-**Exact next step:** adapt `scripts/measure-m2.mjs` to run the production bundle through `vite preview`, record development and production results with unchanged assertions, then commit before M3 task 1.
+**Done:** M2 closeout and both carry-over fixes.
+
+**In progress:** M3 task 1, kind registry and schema expansion.
+
+**Exact next step:** add failing registry-contract and kind/schema tests, then implement the registry without changing the stable core API or unknown-resource behavior.

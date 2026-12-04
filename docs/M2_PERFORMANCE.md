@@ -91,3 +91,26 @@ After all independent security fixes, `npm run test:bundle` passes at **212,825 
 - **8 tasks over 100 ms**. `--assert-targets` exits with `Main-thread target missed: 8 tasks over 100 ms (target 0)`.
 
 This final sample is the acceptance result; earlier task snapshots remain useful for comparison but are not substituted for it.
+
+## Production carry-over measurement before M3
+
+The benchmark now supports `--production`, which serves `dist` with `vite preview` and calls the same `globalThis.KubeCanvas` diagnostics API used by the application. No development modules or mocked analysis paths are used. Results below use the same commit and environment for both modes.
+
+| Measurement | Development (`m2-development-before-m3.json`) | Production (`m2-production-before-m3.json`) |
+| --- | ---: | ---: |
+| Initial JavaScript gzip | 212,882 bytes | 212,882 bytes |
+| All emitted JavaScript gzip | 2,356,029 bytes | 2,356,029 bytes |
+| Direct core analysis median / max | 48.2 / 75.8 ms | 48.9 / 64.7 ms |
+| Worker analysis median / max | 60.2 / 92.8 ms | 60.6 / 85.1 ms |
+| Import + layout wall time | 2,772 ms | **1,730 ms** |
+| Longest main-thread task | 491 ms | **177 ms** |
+| Tasks over 100 ms | 7 | **2** |
+
+Production command:
+
+```sh
+npm run build -- --logLevel error
+node scripts/measure-m2.mjs --production --output docs/m2-production-before-m3.json --assert-targets
+```
+
+It exits with `Main-thread target missed: 2 tasks over 100 ms (target 0)`. Both analysis targets pass in both modes, and production materially reduces long tasks, but the main-thread target is **not met**. M3 task 6 must fix and remeasure production without changing the target or assertion.

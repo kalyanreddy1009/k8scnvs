@@ -15,6 +15,7 @@ const outputPath = outputArgument === -1
   : resolve(root, process.argv[outputArgument + 1])
 const assertTargets = process.argv.includes('--assert-targets')
 const captureProfile = process.argv.includes('--profile')
+const production = process.argv.includes('--production')
 const port = 5183
 const origin = `http://127.0.0.1:${port}`
 
@@ -109,6 +110,7 @@ const source = makeSource(500)
 const bundle = await javascriptAssets()
 const server = spawn(process.execPath, [
   join(root, 'node_modules', 'vite', 'bin', 'vite.js'),
+  ...(production ? ['preview', '--bypass-lock'] : []),
   '--host', '127.0.0.1', '--port', String(port), '--strictPort',
 ], { cwd: root, stdio: 'ignore' })
 let browser
@@ -116,6 +118,13 @@ try {
   await waitForServer()
   browser = await chromium.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const appEntry = production
+    ? (await readFile(join(root, 'dist', 'index.html'), 'utf8')).match(/<script[^>]+src="([^"]+\.js)"/)?.[1]
+    : null
+  if (production) assert(appEntry, 'Production index.html must expose an app entry script')
+  const modules = production
+    ? { core: appEntry, worker: appEntry, store: appEntry }
+    : { core: '/src/core/index.ts', worker: '/src/workers/analysisClient.ts', store: '/src/store/workspace.ts' }
   const pageErrors = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   await page.goto(origin)
@@ -123,16 +132,16 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll('.react-flow__node').length === 6 && !document.querySelector('.graph-state'),
   )
-  await page.waitForFunction(async () => {
-    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+  await page.waitForFunction(async ({ modulePath, useGlobal }) => {
+    const { useWorkspaceStore } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
     return useWorkspaceStore.getState().schemaStatus === 'ready'
-  })
+  }, { modulePath: modules.store, useGlobal: production })
   await page.evaluate(() => new Promise((resolveFrame) => {
     requestAnimationFrame(() => requestAnimationFrame(resolveFrame))
   }))
 
-  const analysis = await page.evaluate(async (yamlSource) => {
-    const { analyzeManifest } = await import('/src/core/index.ts')
+  const analysis = await page.evaluate(async ({ yamlSource, modulePath, useGlobal }) => {
+    const { analyzeManifest } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
     const durations = []
     const longTasks = []
     const warmup = analyzeManifest(yamlSource, 'benchmark.yaml')
@@ -152,10 +161,10 @@ try {
     }
     observer.disconnect()
     return { durations, longTasks }
-  }, source)
+  }, { yamlSource: source, modulePath: modules.core, useGlobal: production })
 
-  const workerAnalysis = await page.evaluate(async (yamlSource) => {
-    const { AnalysisWorkerClient } = await import('/src/workers/analysisClient.ts')
+  const workerAnalysis = await page.evaluate(async ({ yamlSource, modulePath, useGlobal }) => {
+    const { AnalysisWorkerClient } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
     const client = new AnalysisWorkerClient()
     const files = [{ fileName: 'benchmark.yaml', source: yamlSource }]
     const durations = []
@@ -176,7 +185,7 @@ try {
     observer.disconnect()
     client.dispose()
     return { durations, longTasks }
-  }, source)
+  }, { yamlSource: source, modulePath: modules.worker, useGlobal: production })
 
   const importStartedAt = await page.evaluate(() => {
     window.__m2LongTasks = []
@@ -219,6 +228,7 @@ try {
   const allLongTasks = [...analysis.longTasks, ...workerAnalysis.longTasks, ...renderLongTasks]
   const result = {
     schemaVersion: 1,
+    mode: production ? 'production' : 'development',
     measuredAt: new Date().toISOString(),
     environment: {
       os: `${type()} ${release()} ${arch()}`,
@@ -229,7 +239,9 @@ try {
       browser: `Chromium ${browser.version()}`,
     },
     method: {
-      server: 'Vite development server, fresh headless Chromium page, 1280x900 viewport',
+      server: production
+        ? 'Production build served by Vite preview, fresh headless Chromium page, 1280x900 viewport'
+        : 'Vite development server, fresh headless Chromium page, 1280x900 viewport',
       workload: '500 valid core/v1 Pods in five 100-item List documents, exactly 500 rendered graph nodes',
       analysis: 'One warmup plus seven synchronous analyzeManifest runs in the browser, then one warmup plus seven AnalysisWorkerClient round trips without schemas; PerformanceObserver longtask entries collected',
       rendering: 'Real file-input import; wait for 500 React Flow nodes and layout completion; PerformanceObserver longtask entries collected',
@@ -264,6 +276,7 @@ try {
   }
   console.log(JSON.stringify({
     output: relative(root, outputPath),
+    mode: result.mode,
     environment: result.environment,
     initialGzipBytes: result.bundle.initialGzipBytes,
     totalGzipBytes: result.bundle.totalGzipBytes,
