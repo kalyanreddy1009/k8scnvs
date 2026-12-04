@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-04T05:35:59.794Z",
+  "environment": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "logicalCpuCount": 12,
+    "memoryGiB": 15.9,
+    "node": "v26.13.1",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": {
+    "server": "Vite development server, fresh headless Chromium page, 1280x900 viewport",
+    "workload": "500 valid core/v1 Pods in five 100-item List documents, exactly 500 rendered graph nodes",
+    "analysis": "One warmup plus seven synchronous analyzeManifest runs in the browser, then one warmup plus seven AnalysisWorkerClient round trips without schemas; PerformanceObserver longtask entries collected",
+    "rendering": "Real file-input import; wait for 500 React Flow nodes and layout completion; PerformanceObserver longtask entries collected",
+    "bundle": "Production dist JavaScript measured as raw bytes and zlib gzip level 9; initial scripts identified from dist/index.html",
+    "note": "Baseline collection records misses; it does not assert or alter the M2 performance targets."
+  },
+  "bundle": {
+    "assets": [
+      {
+        "file": "dist/assets/SourceEditor-D_U1D1Z3.js",
+        "bytes": 3196930,
+        "gzipBytes": 806635,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/analysis.worker-DgeV_B2Q.js",
+        "bytes": 981904,
+        "gzipBytes": 185775,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/archives-N0GOlbXV.js",
+        "bytes": 9936,
+        "gzipBytes": 4471,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/deployment-apps-v1-DIpteJeR.js",
+        "bytes": 332631,
+        "gzipBytes": 50283,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/editor.worker-DoNI_QNq.js",
+        "bytes": 341313,
+        "gzipBytes": 99167,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/index-Cs_9Atmm.js",
+        "bytes": 675230,
+        "gzipBytes": 212436,
+        "initial": true
+      },
+      {
+        "file": "dist/assets/layout.worker-CBPS5OBq.js",
+        "bytes": 1467182,
+        "gzipBytes": 447268,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/layoutEngine-Dw1nhwfk.js",
+        "bytes": 1466239,
+        "gzipBytes": 446819,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/pod-v1-SlYlWSqr.js",
+        "bytes": 367247,
+        "gzipBytes": 54185,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/schema-Cl75iGC9.js",
+        "bytes": 123120,
+        "gzipBytes": 36939,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/service-v1-DoZfA9yz.js",
+        "bytes": 33873,
+        "gzipBytes": 9157,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/yaml-DyXFt5di.js",
+        "bytes": 3545,
+        "gzipBytes": 1288,
+        "initial": false
+      }
+    ],
+    "totalBytes": 8999150,
+    "totalGzipBytes": 2354423,
+    "initialBytes": 675230,
+    "initialGzipBytes": 212436
+  },
+  "analysis": {
+    "runs": 7,
+    "medianMs": 49.5,
+    "p95Ms": 66.80000001192093,
+    "maxMs": 66.80000001192093,
+    "samplesMs": [
+      66.80000001192093,
+      66.7999999821186,
+      49.20000001788139,
+      49.5,
+      54.29999998211861,
+      41.900000005960464,
+      44
+    ],
+    "longTasksOver100Ms": 1,
+    "maxLongTaskMs": 164
+  },
+  "workerAnalysis": {
+    "runs": 7,
+    "medianMs": 68.40000000596046,
+    "p95Ms": 90.09999999403954,
+    "maxMs": 90.09999999403954,
+    "samplesMs": [
+      90.09999999403954,
+      74,
+      68.40000000596046,
+      61.599999994039536,
+      73.09999999403954,
+      49.69999998807907,
+      49.80000001192093
+    ],
+    "longTasksOver100Ms": 0,
+    "maxLongTaskMs": 0
+  },
+  "importAndLayout": {
+    "startedAt": 4851.899999976158,
+    "wallTimeMs": 2970,
+    "longTasksMs": [
+      101,
+      56,
+      174,
+      212,
+      254,
+      582,
+      79
+    ],
+    "longTaskDetails": [
+      {
+        "startTime": 4890.699999988079,
+        "duration": 101,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 5466.899999976158,
+        "duration": 56,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 5766,
+        "duration": 174,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 6608.5,
+        "duration": 212,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 6826.5999999940395,
+        "duration": 254,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 7080.899999976158,
+        "duration": 582,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 7679.0999999940395,
+        "duration": 79,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9191,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      }
+    ],
+    "longTasksOver100Ms": 5,
+    "maxLongTaskMs": 582
+  },
+  "allMeasuredLongTasksOver100Ms": 6
+}

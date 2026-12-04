@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, PanelLeftOpen } from 'lucide-react'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -6,7 +6,6 @@ import { GraphCanvas } from './components/GraphCanvas'
 import { Inspector } from './components/Inspector'
 import { NavigationRail } from './components/NavigationRail'
 import { ProjectExplorer } from './components/ProjectExplorer'
-import { SourceEditor } from './components/SourceEditor'
 import { TopBar } from './components/TopBar'
 import {
   selectDisplayedGraph,
@@ -14,6 +13,8 @@ import {
   selectShowingLastValid,
   useWorkspaceStore,
 } from './store/workspace'
+
+const SourceEditor = lazy(() => import('./components/SourceEditor').then((module) => ({ default: module.SourceEditor })))
 
 type Theme = 'dark' | 'light'
 const THEME_STORAGE_KEY = 'kubecanvas-theme'
@@ -223,7 +224,9 @@ export default function App() {
               )}
               <div className="editor-graph-column">
                 <GraphCanvas theme={theme} />
-                <SourceEditor theme={theme} />
+                <Suspense fallback={<section className="source-editor" aria-label="YAML source editor"><div className="editor-loading">Loading YAML editor…</div></section>}>
+                  <SourceEditor theme={theme} />
+                </Suspense>
               </div>
               {hasInspector && <Inspector />}
             </div>

@@ -61,4 +61,19 @@ Worker cancellation is covered by a real rapid-replacement Playwright test. Anal
 
 ## After M2 bundle optimization (task 8)
 
-Not measured yet. Task 8 will append actual initial non-Monaco and total sizes without hiding lazy chunks.
+The same measurement harness and environment produced `m2-task8.json`. The dedicated gate is `npm run test:bundle` (`scripts/check-bundle.mjs`) and counts every script/modulepreload in `index.html` using gzip level 9.
+
+| Measurement | Before M2 | After workers | After Monaco/YAML splitting | Target/result |
+| --- | ---: | ---: | ---: | --- |
+| Initial non-Monaco JavaScript gzip | 1,702,160 bytes | 1,259,803 bytes | **212,436 bytes** | Under 350,000 bytes: pass |
+| Initial JavaScript raw | 6,280,893 bytes | 4,832,485 bytes (measured at task 7) | **675,230 bytes** | Record only |
+| All emitted JavaScript gzip | 4,041,262 bytes | 4,833,438 bytes | **2,354,423 bytes** | No hidden lazy cost |
+| Lazy SourceEditor chunk gzip | Not split | Not split | **806,635 bytes** | `initial: false` |
+| Direct core analysis median / max | 46.5 / 72.3 ms | 61.8 / 101 ms | **49.5 / 66.8 ms** | Under 200 ms: pass |
+| Worker analysis median / max | Not available | 90.5 / 117.5 ms | **68.4 / 90.1 ms** | Under 200 ms: pass |
+| Measured tasks over 100 ms | 5 | 7 | **6** | 0: miss |
+| Longest measured import/layout task | 498 ms | 665 ms | **582 ms** | Under/equal 100 ms: miss |
+
+`npm run test:bundle` prints `initialGzipBytes: 212436`, `limit: 350000`, and empty `forbiddenLanguages` / `forbiddenWorkers` arrays. Only Monaco's editor API, YAML contribution, required editing controllers, and editor worker are emitted. A blocked-chunk Playwright test proves the six-node graph initializes while SourceEditor is still loading. Existing offline tests then validate completion, formatting, and graph behavior after local assets are cached.
+
+The main-thread long-task target remains missed in development React rendering. The assertion was not relaxed and the real count is reported.

@@ -9,7 +9,7 @@ test('Monaco offers schema completion and formats YAML', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 3')
   await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')
   await page.evaluate(async () => {
-    const monaco = await import('/node_modules/.vite/deps/monaco-editor.js')
+    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     const editor = monaco.editor.getEditors()[0]!
     editor.setPosition({ lineNumber: 9, column: 6 })
     editor.trigger('e2e', 'type', { text: '\n  ' })
@@ -27,7 +27,7 @@ test('Monaco offers schema completion and formats YAML', async ({ page }) => {
   })
   await expect(page.locator('.monaco-editor textarea.ime-text-area')).toBeVisible()
   await page.evaluate(async () => {
-    const monaco = await import('/node_modules/.vite/deps/monaco-editor.js')
+    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     monaco.editor.getEditors()[0]!.trigger('e2e', 'editor.action.formatDocument', {})
   })
   await expect.poll(() => page.evaluate(async () => {
@@ -45,7 +45,7 @@ test('validation, completion, formatting, and unknown resources work offline', a
   })
   await openApp(page)
   await page.evaluate(async () => {
-    await import('/node_modules/.vite/deps/monaco-editor.js')
+    await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     await import('/src/workers/layoutEngine.ts')
     const { validateManifestSchemas } = await import('/src/schema/schema.ts')
     const source = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: preload\nspec:\n  containers: []\n'
@@ -84,7 +84,7 @@ test('validation, completion, formatting, and unknown resources work offline', a
     name: 'completion.yaml', mimeType: 'application/yaml', buffer: Buffer.from(completable),
   })
   await page.evaluate(async () => {
-    const monaco = await import('/node_modules/.vite/deps/monaco-editor.js')
+    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     const editor = monaco.editor.getEditors()[0]!
     editor.setPosition({ lineNumber: 6, column: 3 })
     editor.trigger('e2e', 'editor.action.triggerSuggest', {})
@@ -92,7 +92,7 @@ test('validation, completion, formatting, and unknown resources work offline', a
   await expect(page.locator('.suggest-widget')).toContainText('replicas')
   await page.locator('.monaco-editor textarea.ime-text-area').press('Escape')
   await page.evaluate(async () => {
-    const monaco = await import('/node_modules/.vite/deps/monaco-editor.js')
+    const monaco = await import('/node_modules/monaco-editor/esm/vs/editor/editor.api.js')
     monaco.editor.getEditors()[0]!.trigger('e2e', 'editor.action.formatDocument', {})
   })
   expect(externalRequests).toEqual([])

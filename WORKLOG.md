@@ -261,8 +261,17 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Offline fallback works after local assets are preloaded: validation, completion, formatting, layout, and unknown CRs pass with zero external HTTP(S) requests.
 - Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:e2e` — 39 tests passed. Schema store async waits allow 10 seconds for real schema compilation under load; assertions are unchanged.
 
-**Done:** approved plan update and tasks 1–7, with the main-thread performance limitation documented.
+### Task 8 — Monaco and bundle optimization: done
 
-**In progress:** none; task 7 is committed.
+- Added `scripts/check-bundle.mjs` and `npm run test:bundle`. The current bundle initially failed at 1,259,828 gzip bytes with unrelated Monaco languages/workers; it now passes at **212,436 gzip bytes** with a 350,000-byte limit.
+- Lazy-loads SourceEditor and imports only Monaco editor API, YAML contribution, required editing controllers, and editor worker. Find/Replace, completion, formatting, clipboard, folding, and existing editing behavior pass. No non-YAML languages/workers are emitted.
+- Added a real blocked-chunk E2E proving the six-node graph initializes while Monaco loads. Offline schema/editor behavior still passes after local asset caching.
+- Final sizes in `docs/M2_PERFORMANCE.md` and `docs/m2-task8.json`: initial 675,230 raw / 212,436 gzip (baseline 6,280,893 / 1,702,160); all JavaScript 2,354,423 gzip; lazy SourceEditor 806,635 gzip.
+- Final worker analysis median/max 68.4/90.1 ms, passing the unchanged target. Main-thread long-task target still misses: 6 tasks, longest 582 ms, recorded without changing the assertion.
+- Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:bundle` — passed; `npm run test:e2e` — 40 tests passed.
 
-**Exact next step:** task 8, add failing initial non-Monaco bundle-budget and offline-editor checks, then lazy-load Monaco and required YAML assets only, recording before/after sizes and any missed target honestly.
+**Done:** approved plan update and tasks 1–8, with the main-thread performance limitation documented.
+
+**In progress:** none; task 8 is committed.
+
+**Exact next step:** task 9, document the future M5 helper's loopback/origin/session-token/argument/timeout/cancellation/isolation contract and threat model in `docs/ARCHITECTURE.md`, without building backend or claiming cluster capability.
