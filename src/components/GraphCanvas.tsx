@@ -563,7 +563,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     })
 
     layoutJob.promise
-      .then((result) => {
+      .then(async (result) => {
         if (cancelled || requestVersion !== layoutVersionRef.current) return
         const positions = new Map(Object.entries(result))
         const nextY = fullLayout
@@ -591,6 +591,21 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             selected: resource.id === selectedNodeRef.current,
           }
         })
+        // Large initial commits yield between frames to stay below the 100 ms task budget.
+        if (fullLayout && laidOutNodes.length > 200) {
+          for (let end = 100; end < laidOutNodes.length; end += 100) {
+            if (cancelled || requestVersion !== layoutVersionRef.current) return
+            const chunk = laidOutNodes.slice(0, end)
+            startTransition(() => {
+              setNodes(chunk)
+              setLayoutStatus('ready')
+            })
+            await new Promise<void>((resolveFrame) => {
+              window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolveFrame()))
+            })
+          }
+        }
+        if (cancelled || requestVersion !== layoutVersionRef.current) return
         startTransition(() => {
           setNodes(laidOutNodes)
           setLayoutStatus('ready')

@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "mode": "production",
+  "measuredAt": "2026-12-04T21:04:06.960Z",
+  "environment": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "logicalCpuCount": 12,
+    "memoryGiB": 15.9,
+    "node": "v26.13.1",
+    "browser": "Chromium 159.0.8154.6"
+  },
+  "method": {
+    "server": "Production build served by Vite preview, fresh headless Chromium page, 1280x900 viewport",
+    "workload": "500 valid core/v1 Pods in five 100-item List documents, exactly 500 rendered graph nodes",
+    "analysis": "One warmup plus seven synchronous analyzeManifest runs in the browser, then one warmup plus seven AnalysisWorkerClient round trips without schemas; PerformanceObserver longtask entries collected",
+    "rendering": "Real file-input import; wait for 500 React Flow nodes and layout completion; PerformanceObserver longtask entries collected",
+    "bundle": "Production dist JavaScript measured as raw bytes and zlib gzip level 9; initial scripts identified from dist/index.html",
+    "note": "Baseline collection records misses; it does not assert or alter the M2 performance targets."
+  },
+  "bundle": {
+    "assets": [
+      {
+        "file": "dist/assets/SourceEditor-DTX9E9Zf.js",
+        "bytes": 3196995,
+        "gzipBytes": 806647,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/analysis.worker-DuC4eqzf.js",
+        "bytes": 3240408,
+        "gzipBytes": 504724,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/archives-BZ7mCMj6.js",
+        "bytes": 12748,
+        "gzipBytes": 5602,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/clusterrole-rbac-v1-WV5FKyGm.js",
+        "bytes": 16569,
+        "gzipBytes": 4912,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/clusterrolebinding-rbac-v1-BA-xyLeE.js",
+        "bytes": 14196,
+        "gzipBytes": 4356,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/configmap-v1-tV01dvpN.js",
+        "bytes": 13316,
+        "gzipBytes": 4185,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/cronjob-batch-v1-yRJ6KAFs.js",
+        "bytes": 357933,
+        "gzipBytes": 54337,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/daemonset-apps-v1-DxjoMdwj.js",
+        "bytes": 331924,
+        "gzipBytes": 50020,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/deployment-apps-v1-DIpteJeR.js",
+        "bytes": 332631,
+        "gzipBytes": 50283,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/diagram-BLkOrO3q.js",
+        "bytes": 4693,
+        "gzipBytes": 2084,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/editor.worker-DoNI_QNq.js",
+        "bytes": 341313,
+        "gzipBytes": 99167,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/endpointslice-discovery-v1-C9aWOD5N.js",
+        "bytes": 22165,
+        "gzipBytes": 6413,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/horizontalpodautoscaler-autoscaling-v2-40bdzfxE.js",
+        "bytes": 48117,
+        "gzipBytes": 7302,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/index-DX72W-Ml.js",
+        "bytes": 711105,
+        "gzipBytes": 221334,
+        "initial": true
+      },
+      {
+        "file": "dist/assets/ingress-networking-v1-q_jIgUx8.js",
+        "bytes": 24068,
+        "gzipBytes": 6707,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/job-batch-v1-yKJ53H6V.js",
+        "bytes": 347156,
+        "gzipBytes": 54039,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/layout.worker-CBPS5OBq.js",
+        "bytes": 1467182,
+        "gzipBytes": 447268,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/layoutEngine-DVD8D8SE.js",
+        "bytes": 1466239,
+        "gzipBytes": 446815,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/limitrange-v1-DWvwCf4N.js",
+        "bytes": 14094,
+        "gzipBytes": 4249,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/namespace-v1-Dw-tFR7J.js",
+        "bytes": 14139,
+        "gzipBytes": 4274,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/networkpolicy-networking-v1-LmiUEzDZ.js",
+        "bytes": 29328,
+        "gzipBytes": 5762,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/node-v1-CL7y-RSC.js",
+        "bytes": 30245,
+        "gzipBytes": 7045,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/persistentvolume-v1-xJY1j5Mj.js",
+        "bytes": 52757,
+        "gzipBytes": 9895,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/persistentvolumeclaim-v1-B9UT_j4w.js",
+        "bytes": 26813,
+        "gzipBytes": 6984,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/pod-v1-SlYlWSqr.js",
+        "bytes": 367247,
+        "gzipBytes": 54185,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/poddisruptionbudget-policy-v1-CwKEI4c7.js",
+        "bytes": 20493,
+        "gzipBytes": 5951,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/priorityclass-scheduling-v1-B4kNKkhm.js",
+        "bytes": 13394,
+        "gzipBytes": 4256,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/raster-Bpm11HTs.js",
+        "bytes": 2379,
+        "gzipBytes": 1265,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/replicaset-apps-v1-CBGH7UEE.js",
+        "bytes": 330520,
+        "gzipBytes": 49827,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/resourcequota-v1-DqAoIWbe.js",
+        "bytes": 14817,
+        "gzipBytes": 4419,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/role-rbac-v1-CYY-ES5V.js",
+        "bytes": 14293,
+        "gzipBytes": 4427,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/rolebinding-rbac-v1-C-xRGCih.js",
+        "bytes": 14334,
+        "gzipBytes": 4400,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/runtimeclass-node-v1-CCjv587l.js",
+        "bytes": 16142,
+        "gzipBytes": 5042,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/schema-B6WtP-Xo.js",
+        "bytes": 125524,
+        "gzipBytes": 37745,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/secret-v1-B4fE9J-p.js",
+        "bytes": 13492,
+        "gzipBytes": 4322,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/service-v1-DoZfA9yz.js",
+        "bytes": 33873,
+        "gzipBytes": 9157,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/serviceaccount-v1-sGcYkpmr.js",
+        "bytes": 16413,
+        "gzipBytes": 4862,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/statefulset-apps-v1-Dy5fcMvn.js",
+        "bytes": 362650,
+        "gzipBytes": 57119,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/storageclass-storage-v1-CYSkQsFr.js",
+        "bytes": 15200,
+        "gzipBytes": 4642,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/volumeattachment-storage-v1-DYE7z5u3.js",
+        "bytes": 55418,
+        "gzipBytes": 10329,
+        "initial": false
+      },
+      {
+        "file": "dist/assets/yaml-reW8ouCF.js",
+        "bytes": 3545,
+        "gzipBytes": 1288,
+        "initial": false
+      }
+    ],
+    "totalBytes": 13535868,
+    "totalGzipBytes": 3077640,
+    "initialBytes": 711105,
+    "initialGzipBytes": 221334
+  },
+  "analysis": {
+    "runs": 7,
+    "medianMs": 59.5,
+    "p95Ms": 63.099999994039536,
+    "maxMs": 63.099999994039536,
+    "samplesMs": [
+      63.099999994039536,
+      62.39999997615814,
+      59.5,
+      61.5,
+      55.20000001788139,
+      55.29999998211861,
+      54
+    ],
+    "longTasksOver100Ms": 0,
+    "maxLongTaskMs": 62
+  },
+  "workerAnalysis": {
+    "runs": 7,
+    "medianMs": 63.599999994039536,
+    "p95Ms": 92.09999999403954,
+    "maxMs": 92.09999999403954,
+    "samplesMs": [
+      92.09999999403954,
+      82.59999999403954,
+      60.900000005960464,
+      63.599999994039536,
+      69.5,
+      62.70000001788139,
+      55.39999997615814
+    ],
+    "longTasksOver100Ms": 0,
+    "maxLongTaskMs": 0
+  },
+  "importAndLayout": {
+    "startedAt": 2748.199999988079,
+    "wallTimeMs": 2199,
+    "longTasksMs": [
+      53,
+      81,
+      72
+    ],
+    "longTaskDetails": [
+      {
+        "startTime": 4587.299999982119,
+        "duration": 53,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9730,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 4676.299999982119,
+        "duration": 81,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9730,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      },
+      {
+        "startTime": 4803.699999988079,
+        "duration": 72,
+        "attribution": [
+          {
+            "name": "unknown",
+            "entryType": "taskattribution",
+            "startTime": 0,
+            "duration": 0,
+            "navigationId": 9730,
+            "containerType": "window",
+            "containerSrc": "",
+            "containerId": "",
+            "containerName": ""
+          }
+        ]
+      }
+    ],
+    "longTasksOver100Ms": 0,
+    "maxLongTaskMs": 81
+  },
+  "allMeasuredLongTasksOver100Ms": 0
+}
