@@ -120,7 +120,7 @@ test('repository rejects a stale revision instead of overwriting newer data', as
 test('repository migrates version 1 and keeps a readable backup', async ({ page }) => {
   const result = await page.evaluate(async (project) => {
     project.schemaVersion = 1
-    delete project.viewMode
+    project.viewMode = 'design'
     delete project.variants[0].layout
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('kubecanvas-projects', 1)
@@ -160,9 +160,10 @@ test('repository migrates version 1 and keeps a readable backup', async ({ page 
   }, projectRecord())
 
   expect(result.migrated.schemaVersion).toBe(2)
-  expect(result.migrated.viewMode).toBe('design')
+  expect(result.migrated.viewMode).toBe('application')
   expect(result.migrated.variants[0].layout).toEqual({})
   expect(JSON.parse(result.backup.json).schemaVersion).toBe(1)
+  expect(JSON.parse(result.backup.json).viewMode).toBe('design')
   expect(JSON.parse(result.backup.json).variants[0].files[0].source).toBeUndefined()
   expect(result.backup.json).not.toContain('private')
   expect(result.migrated.variants[0].files[0].source).toBeUndefined()

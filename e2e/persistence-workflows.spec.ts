@@ -88,7 +88,7 @@ test('projects, variants, reload, reopen, delete, and saved layouts persist', as
   await expect(page.locator('.resource-counts')).toContainText('2 expected')
   await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
   await expect.poll(() => page.locator('.react-flow__node').first().evaluate((element) => element.style.transform)).toBe(savedTransform)
-  expect((await storedProject(page)).viewMode).toBe('design')
+  expect((await storedProject(page)).viewMode).toBe('application')
 
   await openProjects(page)
   await page.getByLabel('Project name').fill('Second')
