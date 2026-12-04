@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { ingressReferences } from './references'
 
 export const ingressKind = defineKind({
   apiVersion: 'networking.k8s.io/v1',
@@ -6,4 +7,5 @@ export const ingressKind = defineKind({
   summary: "Default and rule-based Service backends.",
   explanation: "Ingress relationships follow declared Service backends only; no load balancer is observed.",
   schema: 'ingress-networking-v1.json',
+  references: ingressReferences,
 })

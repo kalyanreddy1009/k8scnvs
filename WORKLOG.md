@@ -314,8 +314,16 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Updated schema and dependency provenance in `src/schema/README.md` and `docs/DEPENDENCIES.md`. Every per-kind asset is measured in `docs/m3-task1.json`.
 - Verification: `npm test` — 22 files, **194 tests passed**; typecheck/lint/build — exit 0; `npm run test:bundle` — **215,069 gzip bytes**, no non-YAML assets. Total lazy JavaScript is 3,064,183 gzip bytes; no new runtime dependency was added.
 
-**Done:** both carry-over fixes and M3 task 1.
+### Task 2 — complete resource and reference semantics: done
 
-**In progress:** M3 task 2, complete resource and reference semantics.
+- Added registry-driven extraction/resolution for Pod configuration/identity/storage/scheduling, Ingress/Gateway backends and ReferenceGrants, RBAC, HPA/PDB, CRDs, and NetworkPolicy selectors. Missing targets and grants show exact `not found in this project` nodes, edges, and diagnostics.
+- Added ReplicaSet/Job expansion, StatefulSet ordinals and per-ordinal claims, DaemonSet eligible-Node scheduling, and no invented CronJob/Pods. Scheduling respects node selectors, required affinity, NoSchedule taints, and tolerations.
+- Fixed a StatefulSet infinite PVC expansion by iterating only original Pods; ordinals now use stable IDs/names and claims follow `data-db-0`, `data-db-1` conventions.
+- Added `src/core/m3-references.test.ts` for positive, missing-target, wrong-namespace, optional/built-in, grant, selector, storage, CRD, and expansion fixtures. Added `e2e/references.spec.ts` for edge inspection and visible workload behavior.
+- Verification: `npm test` — 23 files, **204 tests passed**; typecheck/lint — exit 0; `npm run test:e2e` — **48 passed (3.6m)**.
 
-**Exact next step:** add failing positive, missing-target, wrong-namespace, workload expansion, and reference tests, then implement registry-driven relationships with exact `not found in this project` diagnostics.
+**Done:** both carry-over fixes and M3 tasks 1–2.
+
+**In progress:** M3 task 3, seven views of one graph.
+
+**Exact next step:** add failing view-model and seven-mode E2E tests, then implement Application architecture, Network flow, Workload hierarchy, Cluster infrastructure, Storage architecture, Security relationships, and Namespace view with shared IDs/edges and persistent positions.

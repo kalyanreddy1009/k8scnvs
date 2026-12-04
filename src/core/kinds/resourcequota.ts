@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { namespaceReferences } from './references'
 
 export const resourcequotaKind = defineKind({
   apiVersion: 'v1',
@@ -6,4 +7,5 @@ export const resourcequotaKind = defineKind({
   summary: "Namespace resource quotas and scopes.",
   explanation: "Quota declarations constrain resource usage but do not report current consumption.",
   schema: 'resourcequota-v1.json',
+  references: namespaceReferences,
 })

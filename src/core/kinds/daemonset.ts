@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { daemonSetExpansion } from './expansion'
 
 export const daemonsetKind = defineKind({
   apiVersion: 'apps/v1',
@@ -6,4 +7,5 @@ export const daemonsetKind = defineKind({
   summary: "Node-aware expected Pods without an invented count.",
   explanation: "DaemonSet Pods are derived only from declared eligible Nodes and scheduling rules.",
   schema: 'daemonset-apps-v1.json',
+  expand: daemonSetExpansion,
 })

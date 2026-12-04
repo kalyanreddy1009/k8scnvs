@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { jobExpansion } from './expansion'
 
 export const jobKind = defineKind({
   apiVersion: 'batch/v1',
@@ -6,4 +7,5 @@ export const jobKind = defineKind({
   summary: "Expected Pods from completions and parallelism.",
   explanation: "Job expansion uses declared completion settings and does not infer success or running state.",
   schema: 'job-batch-v1.json',
+  expand: jobExpansion,
 })

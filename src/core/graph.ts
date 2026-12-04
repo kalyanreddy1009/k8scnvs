@@ -1,60 +1,19 @@
 import { deploymentReplicas } from './parser'
+import { getKindModule } from './registry'
+import { resolveResourceReferences } from './referenceEngine'
 
 import { redactResource } from './redaction'
 
 import { formatLabels, matchesLabels, relationship } from './relationships'
 
-import { categoryForKind, displayName, isCoreService, isRecord, isSelectorWorkload, stringRecord } from './model'
+import { categoryForKind, deploymentTemplate, displayName, isCoreService, isRecord, isSelectorWorkload, stringRecord, summarizeContainers } from './model'
 
-import type { ContainerPortSummary, ContainerSummary, Diagnostic, NormalizedResource, ResourceGraph, ResourceNode, ResourceRelationship } from './model'
+import type { Diagnostic, NormalizedResource, ResourceGraph, ResourceNode, ResourceRelationship } from './model'
 
 // shortcut: cap expected Pod expansion per Deployment; replace with grouped rendering for larger topologies.
 const MAX_EXPECTED_PODS = 100
 const POD_GROUP_THRESHOLD = 10
 const MAX_TOTAL_EXPECTED_NODES = 500
-
-function summarizeContainers(spec: Record<string, unknown>): ContainerSummary[] {
-  if (!Array.isArray(spec.containers)) return []
-
-  const containers: ContainerSummary[] = []
-  for (const container of spec.containers) {
-    if (!isRecord(container)) continue
-
-    const ports: ContainerPortSummary[] = []
-    if (Array.isArray(container.ports)) {
-      for (const port of container.ports) {
-        if (!isRecord(port) || typeof port.containerPort !== 'number' || !Number.isFinite(port.containerPort)) {
-          continue
-        }
-        ports.push({
-          containerPort: port.containerPort,
-          ...(typeof port.name === 'string' ? { name: port.name } : {}),
-          ...(typeof port.protocol === 'string' ? { protocol: port.protocol } : {}),
-        })
-      }
-    }
-
-    containers.push({
-      name: typeof container.name === 'string' ? container.name : '',
-      image: typeof container.image === 'string' ? container.image : '',
-      ports,
-    })
-  }
-  return containers
-}
-
-function deploymentTemplate(resource: NormalizedResource): {
-  labels: Record<string, string>
-  containers: ContainerSummary[]
-} {
-  const template = isRecord(resource.spec.template) ? resource.spec.template : {}
-  const metadata = isRecord(template.metadata) ? template.metadata : {}
-  const podSpec = isRecord(template.spec) ? template.spec : {}
-  return {
-    labels: stringRecord(metadata.labels),
-    containers: summarizeContainers(podSpec),
-  }
-}
 
 function validateServicePortDefinitions(service: NormalizedResource, diagnostics: Diagnostic[]): void {
   if (service.spec.ports === undefined || service.spec.ports === null) return
@@ -337,6 +296,32 @@ export function buildResourceGraph(
     }
   }
 
+  for (const resource of resources) {
+    const module = getKindModule(resource.apiVersion, resource.kind)
+    if (!module?.expand) continue
+    const expansion = module.expand(resource, resources)
+    if (expansion.replicas !== undefined) {
+      const declared = nodesById.get(resource.id)
+      if (declared) declared.replicas = expansion.replicas
+    }
+    const remainingBudget = Math.max(0, MAX_TOTAL_EXPECTED_NODES - expectedNodeCount)
+    const included = expansion.nodes.slice(0, remainingBudget)
+    const includedIds = new Set(included.map((node) => node.id))
+    nodes.push(...included)
+    for (const node of included) nodesById.set(node.id, node)
+    edges.push(...expansion.edges.filter((edge) => includedIds.has(edge.source) && includedIds.has(edge.target)))
+    diagnostics.push(...(expansion.diagnostics ?? []))
+    expectedNodeCount += included.length
+    if (included.length < expansion.nodes.length && !globalCapWarningEmitted) {
+      diagnostics.push({
+        id: 'global-expected-node-cap',
+        severity: 'warning',
+        message: `The global expected-node cap of ${MAX_TOTAL_EXPECTED_NODES} was reached; additional expected resources are omitted.`,
+      })
+      globalCapWarningEmitted = true
+    }
+  }
+
   const pods = nodes.flatMap((node) => node.kind === 'Pod' ? [node] : node.kind === 'PodGroup' ? node.members ?? [] : [])
   const podTargets = new Map<string, string>()
   for (const node of nodes) {
@@ -424,5 +409,6 @@ export function buildResourceGraph(
     }
   }
 
-  return { nodes, edges, diagnostics }
+  const referenced = resolveResourceReferences(resources, nodes, diagnostics)
+  return { nodes: referenced.nodes, edges: [...edges, ...referenced.edges], diagnostics: referenced.diagnostics }
 }

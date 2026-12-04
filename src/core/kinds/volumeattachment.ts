@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { volumeAttachmentReferences } from './references'
 
 export const volumeattachmentKind = defineKind({
   apiVersion: 'storage.k8s.io/v1',
@@ -6,4 +7,5 @@ export const volumeattachmentKind = defineKind({
   summary: "Attacher, Node, and PersistentVolume references.",
   explanation: "VolumeAttachment links are explicit references, not observed mount state.",
   schema: 'volumeattachment-storage-v1.json',
+  references: volumeAttachmentReferences,
 })

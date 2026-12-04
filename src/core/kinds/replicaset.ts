@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { replicaExpansion } from './expansion'
 
 export const replicasetKind = defineKind({
   apiVersion: 'apps/v1',
@@ -6,4 +7,5 @@ export const replicasetKind = defineKind({
   summary: "Expected Pods from replicas and the Pod template.",
   explanation: "Declared ReplicaSets can expand expected Pods without implying observed ownership.",
   schema: 'replicaset-apps-v1.json',
+  expand: replicaExpansion,
 })

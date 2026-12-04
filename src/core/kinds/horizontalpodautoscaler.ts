@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { hpaReferences } from './references'
 
 export const horizontalpodautoscalerKind = defineKind({
   apiVersion: 'autoscaling/v2',
@@ -6,4 +7,5 @@ export const horizontalpodautoscalerKind = defineKind({
   summary: "Scale target reference and replica limits.",
   explanation: "HPA targets come from scaleTargetRef; no current metric or scaling decision is observed.",
   schema: 'horizontalpodautoscaler-autoscaling-v2.json',
+  references: hpaReferences,
 })

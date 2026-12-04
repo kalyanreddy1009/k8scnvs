@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { endpointSliceReferences } from './references'
 
 export const endpointsliceKind = defineKind({
   apiVersion: 'discovery.k8s.io/v1',
@@ -6,4 +7,5 @@ export const endpointsliceKind = defineKind({
   summary: "Declared endpoint addresses, ports, and conditions.",
   explanation: "EndpointSlice content is declared configuration and never treated as observed readiness.",
   schema: 'endpointslice-discovery-v1.json',
+  references: endpointSliceReferences,
 })

@@ -13,6 +13,7 @@ export interface ResourceReference {
   type?: 'explicit' | 'selector' | 'inferred'
   selector?: LabelSelector
   optional?: boolean
+  requiresGrant?: boolean
   label?: string
   explanation?: string
 }
@@ -20,6 +21,7 @@ export interface ResourceReference {
 export interface ResourceExpansion {
   nodes: ResourceNode[]
   edges: ResourceRelationship[]
+  replicas?: number
   diagnostics?: import('../model').Diagnostic[]
 }
 
@@ -29,8 +31,8 @@ export interface ResourceKindModule {
   summary: string
   explanation: string
   schema?: string
-  references: (resource: NormalizedResource) => ResourceReference[]
-  expand?: (resource: NormalizedResource) => ResourceExpansion
+  references: (resource: NormalizedResource, allResources?: NormalizedResource[]) => ResourceReference[]
+  expand?: (resource: NormalizedResource, allResources?: NormalizedResource[]) => ResourceExpansion
 }
 
 interface KindConfig {

@@ -1,4 +1,5 @@
 import { defineKind } from './shared'
+import { clusterRoleBindingReferences } from './references'
 
 export const clusterrolebindingKind = defineKind({
   apiVersion: 'rbac.authorization.k8s.io/v1',
@@ -6,4 +7,5 @@ export const clusterrolebindingKind = defineKind({
   summary: "ClusterRole reference and ServiceAccount subjects.",
   explanation: "ClusterRoleBinding links are explicit and do not imply live permissions.",
   schema: 'clusterrolebinding-rbac-v1.json',
+  references: clusterRoleBindingReferences,
 })

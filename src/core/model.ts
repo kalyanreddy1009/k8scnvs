@@ -290,3 +290,46 @@ export function hasErrors(diagnostics: Diagnostic[]): boolean {
 export function categoryForKind(kind: string): ResourceCategory {
   return KIND_CATEGORIES[kind] ?? 'unknown'
 }
+
+export function summarizeContainers(spec: Record<string, unknown>): ContainerSummary[] {
+  if (!Array.isArray(spec.containers)) return []
+
+  const containers: ContainerSummary[] = []
+  for (const container of spec.containers) {
+    if (!isRecord(container)) continue
+
+    const ports: ContainerPortSummary[] = []
+    if (Array.isArray(container.ports)) {
+      for (const port of container.ports) {
+        if (!isRecord(port) || typeof port.containerPort !== 'number' || !Number.isFinite(port.containerPort)) {
+          continue
+        }
+        ports.push({
+          containerPort: port.containerPort,
+          ...(typeof port.name === 'string' ? { name: port.name } : {}),
+          ...(typeof port.protocol === 'string' ? { protocol: port.protocol } : {}),
+        })
+      }
+    }
+
+    containers.push({
+      name: typeof container.name === 'string' ? container.name : '',
+      image: typeof container.image === 'string' ? container.image : '',
+      ports,
+    })
+  }
+  return containers
+}
+
+export function deploymentTemplate(resource: NormalizedResource): {
+  labels: Record<string, string>
+  containers: ContainerSummary[]
+} {
+  const template = isRecord(resource.spec.template) ? resource.spec.template : {}
+  const metadata = isRecord(template.metadata) ? template.metadata : {}
+  const podSpec = isRecord(template.spec) ? template.spec : {}
+  return {
+    labels: stringRecord(metadata.labels),
+    containers: summarizeContainers(podSpec),
+  }
+}
