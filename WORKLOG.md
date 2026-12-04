@@ -270,8 +270,14 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Final worker analysis median/max 68.4/90.1 ms, passing the unchanged target. Main-thread long-task target still misses: 6 tasks, longest 582 ms, recorded without changing the assertion.
 - Verification: `npm test` — 20 files, 138 tests passed; typecheck/lint/build — exit 0; `npm run test:bundle` — passed; `npm run test:e2e` — 40 tests passed.
 
-**Done:** approved plan update and tasks 1–8, with the main-thread performance limitation documented.
+### Task 9 — backend boundary contract: done
 
-**In progress:** none; task 8 is committed.
+- Replaced the high-level helper note with a complete future M5 contract and threat model in `docs/ARCHITECTURE.md`.
+- Covers literal loopback/Host checks, exact Origin allowlist, 256-bit `X-KubeCanvas-Session` pairing, strict request/argument allowlists, no shell/arbitrary filesystem, actual-byte limits, timeouts, full process-group cancellation, `0700` isolation, symlink protection, and Secret-safe errors/logs.
+- `src/docs/backend-contract.test.ts` failed before the section existed and now passes. No server code, listener, dependency, renderer, or cluster capability was added.
 
-**Exact next step:** task 9, document the future M5 helper's loopback/origin/session-token/argument/timeout/cancellation/isolation contract and threat model in `docs/ARCHITECTURE.md`, without building backend or claiming cluster capability.
+**Done:** approved plan update and tasks 1–9, with the main-thread performance limitation documented.
+
+**In progress:** none; task 9 is committed.
+
+**Exact next step:** task 10, run a separate persistence/ZIP security review, resolve confirmed findings with failing tests first, update architecture/API/support/functionality/acceptance/roadmap documents, then run final gates and report M2 without starting M3.

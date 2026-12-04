@@ -132,20 +132,47 @@ Redaction is a presentation-boundary guarantee, not encryption or secure credent
 
 The current hardening milestone is covered by 97 Vitest tests and 18 Playwright tests. The browser suite covers replica editing, broken selector repair, invalid YAML retention/recovery, invalid imports, keyboard inspection, Pod groups and incremental layout, plus 375/768/1280 px responsive layouts in both themes with axe checks. TypeScript, ESLint, and the production build pass.
 
-## Future local Go helper
+## Future local helper contract (documentation only)
 
-Phase 4+ functionality should use an optional, narrowly scoped local process for actual Helm/Kustomize rendering and read-only client-go access. Browser-only analysis must remain functional without it.
+**Status: not implemented.** M2 defines this boundary for the optional M5 Go helper. There is no listener, helper binary, Helm/Kustomize renderer, or cluster client, and this document makes **no cluster capability** claim. Browser-only analysis remains fully usable without a helper.
 
-Before implementation, define:
+### Threat model
 
-- explicit request/response DTOs and cancellation/timeouts;
-- safe archive and path handling, argument allowlists, and no shell interpolation;
-- process isolation and resource limits for untrusted charts;
-- explicit kubeconfig/context selection, least-privilege read-only RBAC, and no credential persistence by default;
-- loopback-only binding and protection against unintended remote callers;
-- observed-source and collection-time provenance.
+The helper must assume that charts, YAML, archive paths, browser origins, and caller arguments are hostile. Relevant attacks are DNS rebinding/CSRF, another local process calling the listener, arbitrary command execution, host-file disclosure, symlink/traversal escape, zip bombs, resource exhaustion, orphaned subprocesses, and Secret leakage through logs or errors. The browser is not trusted to enforce any helper-side limit.
 
-No such helper or API exists now.
+### Transport and caller authentication
+
+- Bind only to literal `127.0.0.1` and `::1`, never `0.0.0.0`, a LAN address, or a Unix socket shared with other users. Use an OS-assigned port and HTTP/1.1 JSON with a 1 MiB request limit.
+- Validate `Host` as an allowed loopback literal plus the actual port; ignore forwarding headers. Validate `Origin` against an exact allowlist of the running KubeCanvas origin. Reject `*`, `null`, missing browser origins, and unexpected preflights; do not reflect origins.
+- Generate a cryptographically random **256-bit** session secret at startup. Require it in the `X-KubeCanvas-Session` header on every request, including health checks. Deliver it through an explicit local pairing step, not a URL, log, screenshot, or persistent project. Keep it in `sessionStorage`, rotate it on restart, and compare in constant time.
+- A request needs all three checks: loopback `Host`, exact `Origin`, and valid session header. CORS permission is never authentication by itself. Health, render, and future cluster endpoints use the same checks.
+
+### API and argument allowlist
+
+Initial M5 routes are limited to `POST /v1/health`, `POST /v1/render/helm`, and `POST /v1/render/kustomize`. No generic exec, filesystem, environment, proxy, log-download, or credential endpoint is permitted.
+
+Requests use a versioned envelope with `jobId`, `operation`, and virtual `files: [{ path, source }]`. Reject unknown fields and operations. Paths must be normalized relative POSIX paths: reject absolute paths, drive letters, `..`, nulls, duplicate outputs, excessive depth, and symlink escape. Helm/Kustomize options use a per-operation **argument allowlist**; unknown flags and arbitrary values are errors. Network fetches, plugins, repository updates, and arbitrary kubeconfig flags are disabled by default.
+
+Execution uses structured arguments with **no shell** and no string interpolation. Prefer official Go libraries. If an external binary is unavoidable, invoke it directly with fixed arguments, a scrubbed environment, and no caller-controlled executable path. There is **no arbitrary filesystem** read/write API: only the request's virtual files enter an isolated job directory, and only normalized rendered documents leave it.
+
+Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, message, retryable }`. Errors use stable codes without host paths, command lines, environment values, chart source, or Secret values. Helpers never log manifests, rendered output, session secrets, kubeconfig contents, or request bodies.
+
+### Limits, timeout, and cancellation
+
+- Enforce the same actual-byte archive limits as the browser plus request/file count/output limits. Initial limits are 200 virtual files, 1 MiB per input, 8 MiB total input, and 8 MiB rendered output, checked while reading/writing rather than from declared sizes.
+- Allow at most two active jobs and eight queued jobs per session; reject excess work without unbounded queues. Apply per-job memory/CPU limits where the host OS supports them.
+- Give every job a deadline (initially 10 seconds) and a server-side **timeout**. Return `504` on deadline and `499` on client cancellation without partial documents.
+- Support explicit **cancellation** by `jobId`, request-context cancellation on disconnect, and queue cancellation. Cancel the entire child **process group**, not only the parent, and wait for it before returning or reusing the directory. One job cannot cancel another.
+
+### Isolation and lifecycle
+
+Create a fresh directory with mode `0700` for each job, reject **symlink** components and hard-link tricks, and recursively remove it only after the process group exits. Never follow a path outside that directory. Run with a dedicated unprivileged OS identity where practical, no network namespace by default, and no host mounts. Do not persist charts, rendered source, or credentials.
+
+M6 read-only cluster work requires a separately approved design: explicit kubeconfig/context selection, least-privilege read-only RBAC, no secret-resource watches by default, and observed-at/source provenance. This M2 contract does not enable that work.
+
+### Required future security verification
+
+Before enabling the helper, test missing/wrong Host, Origin, and token; rebinding and preflight rejection; unknown operations/flags; traversal and symlink attacks; actual decompression/output limits; timeout and disconnect cancellation of the full process group; concurrent-job isolation; and proof that logs/errors contain no fixture Secret values or host paths. Browser integration must also prove the app works with the helper absent.
 
 ## Technical risks and next decisions
 
