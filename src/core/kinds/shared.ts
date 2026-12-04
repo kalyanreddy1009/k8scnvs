@@ -1,0 +1,67 @@
+import type { LabelSelector, NormalizedResource, ResourceNode, ResourceRelationship } from '../model'
+
+export interface ReferenceTarget {
+  apiVersion: string
+  kind: string
+  namespace: string
+  name: string
+}
+
+export interface ResourceReference {
+  path: string
+  target: ReferenceTarget
+  type?: 'explicit' | 'selector' | 'inferred'
+  selector?: LabelSelector
+  optional?: boolean
+  label?: string
+  explanation?: string
+}
+
+export interface ResourceExpansion {
+  nodes: ResourceNode[]
+  edges: ResourceRelationship[]
+  diagnostics?: import('../model').Diagnostic[]
+}
+
+export interface ResourceKindModule {
+  apiVersion: string
+  kind: string
+  summary: string
+  explanation: string
+  schema?: string
+  references: (resource: NormalizedResource) => ResourceReference[]
+  expand?: (resource: NormalizedResource) => ResourceExpansion
+}
+
+interface KindConfig {
+  apiVersion: string
+  kind: string
+  summary: string
+  explanation: string
+  schema?: string
+  references?: ResourceKindModule['references']
+  expand?: ResourceKindModule['expand']
+}
+
+export function defineKind(config: KindConfig): ResourceKindModule {
+  return {
+    ...config,
+    references: config.references ?? (() => []),
+  }
+}
+
+export function explicitReference(
+  path: string,
+  apiVersion: string,
+  kind: string,
+  name: string,
+  namespace = '',
+  options: Partial<Omit<ResourceReference, 'path' | 'target'>> = {},
+): ResourceReference {
+  return {
+    path,
+    target: { apiVersion, kind, namespace, name },
+    type: 'explicit',
+    ...options,
+  }
+}

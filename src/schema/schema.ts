@@ -6,12 +6,39 @@ import type { Diagnostic } from '../core'
 
 export const KUBERNETES_SCHEMA_VERSION = 'v1.34.12'
 type JsonSchema = Record<string, unknown>
-type ResourceKey = 'apps/v1/Deployment' | 'v1/Pod' | 'v1/Service'
+type ResourceKey = string
 
 const loaders: Record<ResourceKey, () => Promise<{ default: JsonSchema }>> = {
   'apps/v1/Deployment': () => import('./schemas/deployment-apps-v1.json'),
+  'apps/v1/ReplicaSet': () => import('./schemas/replicaset-apps-v1.json'),
+  'apps/v1/StatefulSet': () => import('./schemas/statefulset-apps-v1.json'),
+  'apps/v1/DaemonSet': () => import('./schemas/daemonset-apps-v1.json'),
+  'batch/v1/Job': () => import('./schemas/job-batch-v1.json'),
+  'batch/v1/CronJob': () => import('./schemas/cronjob-batch-v1.json'),
   'v1/Pod': () => import('./schemas/pod-v1.json'),
   'v1/Service': () => import('./schemas/service-v1.json'),
+  'networking.k8s.io/v1/Ingress': () => import('./schemas/ingress-networking-v1.json'),
+  'networking.k8s.io/v1/NetworkPolicy': () => import('./schemas/networkpolicy-networking-v1.json'),
+  'discovery.k8s.io/v1/EndpointSlice': () => import('./schemas/endpointslice-discovery-v1.json'),
+  'v1/ConfigMap': () => import('./schemas/configmap-v1.json'),
+  'v1/Secret': () => import('./schemas/secret-v1.json'),
+  'v1/ResourceQuota': () => import('./schemas/resourcequota-v1.json'),
+  'v1/LimitRange': () => import('./schemas/limitrange-v1.json'),
+  'v1/PersistentVolume': () => import('./schemas/persistentvolume-v1.json'),
+  'v1/PersistentVolumeClaim': () => import('./schemas/persistentvolumeclaim-v1.json'),
+  'storage.k8s.io/v1/StorageClass': () => import('./schemas/storageclass-storage-v1.json'),
+  'storage.k8s.io/v1/VolumeAttachment': () => import('./schemas/volumeattachment-storage-v1.json'),
+  'v1/ServiceAccount': () => import('./schemas/serviceaccount-v1.json'),
+  'rbac.authorization.k8s.io/v1/Role': () => import('./schemas/role-rbac-v1.json'),
+  'rbac.authorization.k8s.io/v1/RoleBinding': () => import('./schemas/rolebinding-rbac-v1.json'),
+  'rbac.authorization.k8s.io/v1/ClusterRole': () => import('./schemas/clusterrole-rbac-v1.json'),
+  'rbac.authorization.k8s.io/v1/ClusterRoleBinding': () => import('./schemas/clusterrolebinding-rbac-v1.json'),
+  'autoscaling/v2/HorizontalPodAutoscaler': () => import('./schemas/horizontalpodautoscaler-autoscaling-v2.json'),
+  'policy/v1/PodDisruptionBudget': () => import('./schemas/poddisruptionbudget-policy-v1.json'),
+  'scheduling.k8s.io/v1/PriorityClass': () => import('./schemas/priorityclass-scheduling-v1.json'),
+  'v1/Node': () => import('./schemas/node-v1.json'),
+  'v1/Namespace': () => import('./schemas/namespace-v1.json'),
+  'node.k8s.io/v1/RuntimeClass': () => import('./schemas/runtimeclass-node-v1.json'),
 }
 const schemas = new Map<ResourceKey, Promise<JsonSchema>>()
 const validators = new Map<ResourceKey, Promise<ValidateFunction>>()
@@ -19,6 +46,7 @@ const ajv = new Ajv({ allErrors: true, strict: false })
 ajv.addFormat('date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
 ajv.addFormat('int32', /^-?\d+$/)
 ajv.addFormat('int64', /^-?\d+$/)
+ajv.addFormat('byte', /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/)
 
 function resourceKey(apiVersion: unknown, kind: unknown): ResourceKey | undefined {
   const key = `${String(apiVersion)}/${String(kind)}` as ResourceKey

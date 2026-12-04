@@ -1,0 +1,9 @@
+import { defineKind } from './shared'
+
+export const statefulsetKind = defineKind({
+  apiVersion: 'apps/v1',
+  kind: 'StatefulSet',
+  summary: "Ordered Pod ordinals and volumeClaimTemplates.",
+  explanation: "StatefulSet ordinals and claims are expected declarations, not observed stable network identities.",
+  schema: 'statefulset-apps-v1.json',
+})

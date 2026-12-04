@@ -21,6 +21,15 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - **Schema provenance:** Kubernetes v1.34.12 standalone-strict schemas from `yannh/kubernetes-json-schema`, pinned to commit `e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1`; Apache-2.0 licence included at `src/schema/schemas/UPSTREAM-LICENSE.txt`.
 - **Evidence:** `docs/m2-task6.json` and `src/schema/README.md`.
 
+## M3 schema and registry expansion
+
+- **New runtime dependencies:** none.
+- **Coverage:** added separate kind modules for section 8 workloads, networking, configuration, storage, security/identity, scaling/scheduling, and infrastructure. CRDs, Gateway API resources, and custom resources explicitly remain `schema unavailable`; no substitute schema was invented.
+- **Initial production entry:** 685,890 raw / **215,069 gzip bytes**, still under the unchanged 350,000-byte limit.
+- **All emitted JavaScript:** **3,064,183 gzip bytes**. Every schema remains lazy and is loaded only when its kind is used.
+- **Per-kind evidence:** `docs/m3-task1.json` records the filename, raw bytes, gzip bytes, and `initial: false` status for every new schema chunk.
+- **Registry tests:** 194 unit/component tests pass, including required-kind contracts, group+kind isolation, real expanded schema fixtures, and the existing M1/M2 suite.
+
 ## Advisory note
 
 After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.

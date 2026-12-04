@@ -70,7 +70,7 @@ items:
 `
     const diagnostics = await validateManifestSchemas(source, 'list.yaml')
     expect(diagnostics.some((diagnostic) => diagnostic.path?.startsWith('items[0]'))).toBe(true)
-    expect(diagnostics.some((diagnostic) => diagnostic.message.includes('schema unavailable'))).toBe(true)
+    expect(diagnostics.some((diagnostic) => diagnostic.message.includes('schema unavailable'))).toBe(false)
     expect(JSON.stringify(diagnostics)).not.toContain('highly-sensitive-value')
   })
 

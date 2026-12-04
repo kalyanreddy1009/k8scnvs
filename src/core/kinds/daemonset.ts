@@ -1,0 +1,9 @@
+import { defineKind } from './shared'
+
+export const daemonsetKind = defineKind({
+  apiVersion: 'apps/v1',
+  kind: 'DaemonSet',
+  summary: "Node-aware expected Pods without an invented count.",
+  explanation: "DaemonSet Pods are derived only from declared eligible Nodes and scheduling rules.",
+  schema: 'daemonset-apps-v1.json',
+})

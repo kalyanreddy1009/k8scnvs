@@ -307,8 +307,15 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 - Production result: direct analysis 48.9/64.7 ms, worker 60.6/85.1 ms, **2 long tasks over 100 ms, longest 177 ms**. Both analysis targets pass; the main-thread target still fails and moves to M3 task 6 unchanged.
 - Evidence: `docs/m2-development-before-m3.json`, `docs/m2-production-before-m3.json`, and `docs/M2_PERFORMANCE.md`.
 
-**Done:** M2 closeout and both carry-over fixes.
+### Task 1 — kind registry and schema expansion: done
 
-**In progress:** M3 task 1, kind registry and schema expansion.
+- Added separate kind modules for section 8 workloads, networking, configuration, storage, security/identity, scaling/scheduling, and infrastructure, exposed through pure `kindRegistry` / `getKindModule`. Unknown and same-kind other-group resources do not borrow semantics.
+- Added 27 pinned v1.34.12 schemas with lazy loading and base64 `byte` validation. CRDs, Gateway resources, Knative, and custom resources explicitly return `schema unavailable`; no substitute was invented.
+- Updated schema and dependency provenance in `src/schema/README.md` and `docs/DEPENDENCIES.md`. Every per-kind asset is measured in `docs/m3-task1.json`.
+- Verification: `npm test` — 22 files, **194 tests passed**; typecheck/lint/build — exit 0; `npm run test:bundle` — **215,069 gzip bytes**, no non-YAML assets. Total lazy JavaScript is 3,064,183 gzip bytes; no new runtime dependency was added.
 
-**Exact next step:** add failing registry-contract and kind/schema tests, then implement the registry without changing the stable core API or unknown-resource behavior.
+**Done:** both carry-over fixes and M3 task 1.
+
+**In progress:** M3 task 2, complete resource and reference semantics.
+
+**Exact next step:** add failing positive, missing-target, wrong-namespace, workload expansion, and reference tests, then implement registry-driven relationships with exact `not found in this project` diagnostics.

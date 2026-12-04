@@ -1,6 +1,6 @@
 # Bundled Kubernetes schemas
 
-KubeCanvas validates Pod, Service, and Deployment with real standalone-strict Kubernetes JSON schemas. These are the kinds with semantic graph support in the current milestone. Other resources, including Knative Services and unknown custom resources, return informational `schema unavailable` diagnostics and remain editable.
+KubeCanvas validates the built-in section 8 kinds with real standalone-strict Kubernetes JSON schemas, including workloads, Service/Ingress/NetworkPolicy/EndpointSlice, configuration, storage, RBAC, scaling/scheduling, Namespace, Node, and RuntimeClass. Gateway API resources, CustomResourceDefinitions, Knative Services, and unknown custom resources return informational `schema unavailable` diagnostics and remain editable. CRD has no standalone-strict schema in this upstream package, so no substitute is invented.
 
 - **Kubernetes version:** v1.34.12.
 - **Upstream:** `yannh/kubernetes-json-schema`.
