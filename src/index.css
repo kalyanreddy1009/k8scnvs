@@ -1044,7 +1044,7 @@ pre {
 .resource-edge-label {
   position: absolute;
   z-index: 5;
-  padding: 3px 6px;
+  padding: 2px 3px;
   color: var(--secondary);
   background: var(--surface);
   border: 1px solid var(--border-strong);

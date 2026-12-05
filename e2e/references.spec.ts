@@ -47,7 +47,9 @@ metadata:
   })
   await expect(page.locator('.resource-edge.unresolved')).toHaveCount(1)
   await expect(page.locator('.react-flow__node[data-id*="unresolved"]')).toContainText('not found in this project')
-  await page.locator('.resource-edge.unresolved').click()
+  const unresolvedEdge = page.locator('.react-flow__edge').filter({ has: page.locator('.resource-edge.unresolved') })
+  await unresolvedEdge.focus()
+  await unresolvedEdge.press('Enter')
   await expect(page.locator('.edge-inspector')).toContainText('not found in this project')
 })
 

@@ -66,7 +66,7 @@ export function edgeLabelOffsets(relationships: ResourceRelationship[]): Map<str
   const offsets = new Map<string, number>()
   for (const group of groups.values()) {
     for (const [index, relationship] of group.entries()) {
-      offsets.set(relationship.id, (index - (group.length - 1) / 2) * 14)
+      offsets.set(relationship.id, (index - (group.length - 1) / 2) * 22)
     }
   }
   return offsets
