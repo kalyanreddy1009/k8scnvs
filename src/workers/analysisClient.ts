@@ -48,7 +48,8 @@ export class AnalysisWorkerClient {
         else resolve({ analysis: event.data.analysis, schemaDiagnostics: event.data.schemaDiagnostics })
         if (this.pending?.id === id) this.pending = null
       }
-      worker.onerror = () => {
+      worker.onerror = (event) => {
+        event.preventDefault()
         reject(new Error('Analysis worker failed.'))
         if (this.pending?.id === id) this.pending = null
         if (this.worker === worker) this.worker = null

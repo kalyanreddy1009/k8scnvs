@@ -21,7 +21,8 @@ export function runLayout(input: LayoutJobInput): LayoutJob {
   let rejectJob: ((error: unknown) => void) | undefined
   const promise = new Promise<Record<string, { x: number; y: number }>>((resolve, reject) => {
     rejectJob = reject
-    const recover = () => {
+    const recover = (event?: ErrorEvent) => {
+      event?.preventDefault()
       worker.terminate()
       if (!cancelled) fallback().then(resolve, reject)
     }

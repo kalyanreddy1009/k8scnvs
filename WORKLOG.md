@@ -436,3 +436,14 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 **In progress:** none. Status will be set to `WAITING` after the documentation commit.
 
 **Exact next step:** wait for an explicit M5 instruction. M6 is not included in the M5 proposal.
+
+## M5 — approved Helm and Kustomize integration
+
+### M4 carry-over: worker error event handled
+
+- The Vite `[Unhandled error] Unknown Error: [object Event]` source was an application defect in both Worker clients: their `onerror` handlers recovered/rejected but left the cancelable `ErrorEvent` unhandled, allowing the browser/Vite error reporter to receive it.
+- Added `src/workers/workerErrors.test.ts` first. Both tests failed before the fix with `expected false to be true` for `event.defaultPrevented`; analysis rejection and layout fallback behavior were retained.
+- The fix calls `event.preventDefault()` in `analysisClient.ts` and `layoutClient.ts`. The focused regression then passed **2/2**; no worker recovery behavior was removed.
+- M5 is approved with official Go SDKs, no helper network, Windows ACL/Job Object controls, and helper-absent compatibility. M6 remains design-only.
+
+**In progress:** M5 helper and browser integration, full gates, and independent security review.
