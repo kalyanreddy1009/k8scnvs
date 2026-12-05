@@ -1,0 +1,11 @@
+resources:
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  - name: app-config
+    literals:
+      - mode=base
+secretGenerator:
+  - name: app-secret
+    literals:
+      - password=kustomize-secret-canary-never-display

@@ -1,0 +1,10 @@
+replicaCount: 2
+image:
+  repository: nginx
+  tag: "1.27"
+service:
+  port: 80
+redis:
+  enabled: true
+secret:
+  password: helm-secret-canary-never-display

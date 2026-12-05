@@ -1,0 +1,5 @@
+replicaCount: 4
+image:
+  tag: "1.28"
+service:
+  port: 8080

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: storefront
+version: 0.1.0
+description: M5 local rendering fixture
+dependencies:
+  - name: redis
+    version: 0.1.0
+    repository: https://charts.example.invalid
+    condition: redis.enabled
