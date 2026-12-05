@@ -368,3 +368,26 @@ The Playwright run includes 12 workflow tests, six responsive + axe tests at 375
 **In progress:** none. M3 is complete; status is `WAITING`.
 
 **Exact next step:** wait for an explicit M4 instruction. The proposed six-task learning/analytical-simulation plan is in `docs/ROADMAP.md`; M4 is not approved and no M4 implementation has started.
+
+## M4 execution — approved with expanded curriculum and scenario scope
+
+M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
+
+### Carry-over and constraints
+
+- M3 acceptance commands are clarified in commit `20c00e9`: the 61-test full browser suite and 16-test focused axe subset have separate exact commands and are not additive.
+- Independent M3 task 3/4 review is pending; any critical/high finding requires a failing test before its fix.
+- Required order: three complete eight-part lessons for Deployments/replicas, Services/selectors (including scenario G), and ConfigMaps/Secrets; then every other beginner, intermediate, and advanced module in prompt.md section 13. Only genuinely M5/M6-dependent steps may be marked `Requires M5/M6`.
+- Every section 12 scenario and configuration-error family must use pure `src/core` functions with step-by-step explanations and `Simulated` labelling. Simulations never mutate source or become observed/exported state.
+- Every real editor/lesson configuration change gets a graph-diff-derived plain-language summary with no Secret values. Progress and answers use IDs/completion state only, never source or free-text Secret-bearing content.
+- No new runtime dependency/system tool, no pushing, no weakened/skipped/deleted tests, real Monaco E2E in both themes plus axe, and production <200 ms / zero >100 ms targets remain unchanged.
+
+### Implementation plan
+
+1. Finish M3 review carry-over, then establish shared simulation/diff/lesson types and failing contract tests.
+2. Implement and independently review pure scenario evaluators and graph-diff summaries.
+3. Build the full lesson catalog with real example manifests and eight-part progress contracts for every module; mark only genuine M5/M6 steps.
+4. Add local Secret-safe progress and learning export, then Learning/Simulation Lab navigation using the existing store/engine and isolated lesson variants.
+5. Complete real-Monaco lesson/scenario E2E in both themes, responsive axe matrices, production measurements, independent provenance/progress/export review, documentation, and final acceptance.
+
+**Exact next step:** collect the independent M3 task 3/4 review, resolve any critical/high finding failing-first, then write the shared M4 core contracts.
