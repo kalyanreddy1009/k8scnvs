@@ -225,6 +225,8 @@ Running 16 tests using 1 worker
 16 passed (1.9m)
 ```
 
+The **61** count is the complete suite, reproduced from the repository root by `npm run test:e2e -- --reporter=line`. The **16** count is a focused accessibility subset, reproduced by `npx playwright test e2e/responsive.spec.ts e2e/inspector.spec.ts e2e/exports.spec.ts -g "responsive layout|applicable inspector tabs|export menu accessibility" --reporter=line`. Those 16 tests are already included in the 61-test run; the counts are not added together.
+
 The 61 browser tests include every earlier workflow; seven views in both themes; every applicable inspector tab with axe at 375/768/1280 in both themes; responsive axe matrices; real SVG/PNG/PDF/JSON/YAML downloads and export-menu axe at 375/1280 in both themes; references/expansion; folder/ZIP safety; persistence/migrations; workers; and real Monaco Control+Space/Enter and Shift+Alt+F both online and offline. The offline worker test intentionally logs its fallback warning while passing.
 
 ## Final production measurements
