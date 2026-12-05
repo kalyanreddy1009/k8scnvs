@@ -140,7 +140,11 @@ export function statefulSetReplicaExpansion(resource: NormalizedResource): Resou
 
 export function daemonSetExpansion(resource: NormalizedResource, allResources: NormalizedResource[] = [resource]): ResourceExpansion {
   const diagnostics: Diagnostic[] = []
-  const nodes = eligibleNodes(resource, allResources)
+  const template = isRecord(resource.spec.template) ? resource.spec.template : undefined
+  const schedulingResource = template && isRecord(template.spec)
+    ? { ...resource, kind: 'Pod', spec: template.spec }
+    : resource
+  const nodes = eligibleNodes(schedulingResource, allResources)
   if (nodes.length === 0) {
     diagnostics.push({
       id: `daemonset-no-eligible-nodes-${resource.id}`,
