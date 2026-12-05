@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, PanelLeftOpen } from 'lucide-react'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
+import { ChangeSummaryNotice } from './components/ChangeSummaryNotice'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { GraphCanvas } from './components/GraphCanvas'
 import { Inspector } from './components/Inspector'
@@ -204,6 +205,7 @@ export default function App() {
                 </div>
               </div>
             )}
+            <ChangeSummaryNotice />
             <div
               className={`workspace${explorerCollapsed ? ' explorer-collapsed' : ''}${hasInspector ? ' inspector-open' : ''}`}
             >

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { analyzeManifestSet } from '../core'
-import type { AnalysisResult, Diagnostic, ManifestSource, ResourceGraph } from '../core'
+import { analyzeManifestSet, summarizeConfigurationChange } from '../core'
+import type { AnalysisResult, ConfigurationChangeSummary, Diagnostic, ManifestSource, ResourceGraph } from '../core'
 import { ProjectPersistenceError, ProjectRepository } from '../persistence/projectRepository'
 import type { ProjectSummary, StoredProject } from '../persistence/projectRepository'
 import { sourceMayContainSecret } from '../persistence/secrets'
@@ -117,6 +117,7 @@ interface WorkspaceState {
   layoutResetSequence: number
   currentAnalysis: AnalysisResult | null
   lastValidAnalysis: AnalysisResult | null
+  changeSummary: ConfigurationChangeSummary | null
   schemaDiagnostics: Diagnostic[]
   schemaStatus: 'idle' | 'loading' | 'ready' | 'error'
   selectedNodeId: string | null
@@ -281,6 +282,7 @@ function hydrateProject(project: StoredProject) {
     ...activeFields(activeVariant.files, activeVariant.activeFileId, variants),
     currentAnalysis: analysis,
     lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+    changeSummary: null,
     schemaDiagnostics: [],
     schemaStatus: 'idle' as const,
     selectedNodeId: null,
@@ -417,7 +419,7 @@ export function createWorkspaceStore(
         workspaceRevision: 0, secretPersistenceOptIn: false, viewMode: DEFAULT_VIEW_MODE,
         variants: [variant], activeVariantId: 'base', files: variant.files, layout: {},
         ...activeFields(variant.files, file.id, [variant]), layoutResetSequence: state.layoutResetSequence + 1,
-        currentAnalysis: analysis, lastValidAnalysis: null,
+        currentAnalysis: analysis, lastValidAnalysis: null, changeSummary: null,
         selectedNodeId: null, selectedEdgeId: null, persistenceStatus: 'saving', persistenceError: null,
       }))
     }
@@ -437,6 +439,7 @@ export function createWorkspaceStore(
       layoutResetSequence: 0,
       currentAnalysis: initialAnalysis,
       lastValidAnalysis: initialAnalysis.valid ? initialAnalysis : null,
+      changeSummary: null,
       schemaDiagnostics: [],
       schemaStatus: 'idle' as const,
       selectedNodeId: null,
@@ -486,7 +489,7 @@ export function createWorkspaceStore(
           return {
             files, variants, layout: {}, ...activeFields(files, activeFileId, variants),
             layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
-            currentAnalysis: null, lastValidAnalysis: null, selectedNodeId: null, selectedEdgeId: null,
+            currentAnalysis: null, lastValidAnalysis: null, changeSummary: null, selectedNodeId: null, selectedEdgeId: null,
             schemaDiagnostics: [], schemaStatus: 'idle' as const,
           }
         })
@@ -498,6 +501,7 @@ export function createWorkspaceStore(
         const commit = (analysis: AnalysisResult, schemaDiagnostics: Diagnostic[]) => set((state) => ({
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+          changeSummary: summarizeConfigurationChange(previous, analysis),
           schemaDiagnostics,
           schemaStatus: options.schema ? 'ready' : 'idle',
           selectedNodeId: analysis.graph.nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null,
@@ -582,6 +586,7 @@ export function createWorkspaceStore(
           ...activeFields(variant.files, variant.activeFileId, state.variants),
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+          changeSummary: summarizeConfigurationChange(state.lastValidAnalysis ?? undefined, analysis),
           layoutResetSequence: state.layoutResetSequence + 1,
           selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
         }
