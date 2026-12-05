@@ -45,6 +45,33 @@ test('obsolete analysis workers terminate and cannot replace the latest source',
   expect(stats.terminated).toBeGreaterThan(0)
 })
 
+test('Monaco worker failure recovers without an unhandled browser error', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    window.__monacoWorkerErrors = 0
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args)
+        if (!window.__failMonacoWorker) return
+        window.__monacoWorkerErrors += 1
+        setTimeout(() => this.dispatchEvent(new Event('error', { cancelable: true })), 0)
+      }
+    }
+  })
+  await openApp(page)
+
+  await page.evaluate(() => {
+    window.__failMonacoWorker = true
+    const worker = globalThis.MonacoEnvironment.getWorker('editorWorkerService', 'yaml')
+    setTimeout(() => worker.terminate(), 100)
+  })
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => window.__monacoWorkerErrors)).toBe(1)
+  expect(errors).toEqual([])
+})
+
 for (const workerName of ['analysis.worker', 'layout.worker']) {
   test(`${workerName} failure recovers without an unhandled browser error`, async ({ page }) => {
     const errors: string[] = []

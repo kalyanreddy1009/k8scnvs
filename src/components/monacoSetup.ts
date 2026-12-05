@@ -10,6 +10,18 @@ import '../../node_modules/monaco-editor/esm/vs/editor/contrib/suggest/browser/s
 import '../../node_modules/monaco-editor/esm/vs/editor/contrib/wordOperations/browser/wordOperations.js'
 // shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
 import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'
+// @ts-expect-error Monaco ships this internal runtime API without declarations.
+import { errorHandler } from '../../node_modules/monaco-editor/esm/vs/base/common/errors.js'
+
+const defaultMonacoErrorHandler = errorHandler.unexpectedErrorHandler
+errorHandler.unexpectedErrorHandler = (error: unknown) => {
+  // Monaco rethrows raw worker Event objects; consume only those and retain its fallback.
+  if (!(error instanceof Event)) {
+    defaultMonacoErrorHandler(error)
+    return
+  }
+  error.preventDefault()
+}
 
 globalThis.MonacoEnvironment = {
   getWorker: () => new EditorWorker(),

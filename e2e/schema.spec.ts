@@ -37,6 +37,8 @@ test('Monaco offers schema completion and formats YAML through the real input', 
 
 test('validation, completion, formatting, and unknown resources work offline through the real input', async ({ page }) => {
   const externalRequests: string[] = []
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
   await page.route('**/*', (route) => {
     const url = route.request().url()
     if (/^https?:/.test(url) && !url.startsWith('http://127.0.0.1:5173')) externalRequests.push(url)
@@ -102,4 +104,5 @@ test('validation, completion, formatting, and unknown resources work offline thr
     return useWorkspaceStore.getState().source
   })).toContain('metadata:\n  name: web')
   expect(externalRequests).toEqual([])
+  expect(pageErrors).toEqual([])
 })
