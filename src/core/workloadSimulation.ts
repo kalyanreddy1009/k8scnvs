@@ -39,6 +39,14 @@ function containerCount(pods: ResourceNode[]): number {
   return pods.reduce((sum, pod) => sum + pod.containers.length, 0)
 }
 
+function selectorEdgeCount(graph: ResourceGraph, pods: ResourceNode[]): number {
+  const podIds = new Set(pods.map((pod) => pod.id))
+  const groupIds = new Set(graph.nodes.filter((node) => node.kind === 'PodGroup' &&
+    (node.members ?? []).some((member) => podIds.has(member.id))).map((node) => node.id))
+  return graph.edges.filter((edge) => edge.type === 'selector' &&
+    (podIds.has(edge.target) || groupIds.has(edge.target))).length
+}
+
 function deltaText(value: number, singular: string, plural = `${singular}s`): string {
   const amount = Math.abs(value)
   const noun = amount === 1 ? singular : plural
@@ -56,8 +64,7 @@ export function simulateScaling(analysis: AnalysisResult, resourceId: string, re
   }
   const beforePods = podsFor(analysis.graph, target.id)
   const beforeContainers = containerCount(beforePods)
-  const beforeSelectorEdges = analysis.graph.edges.filter((edge) =>
-    edge.type === 'selector' && beforePods.some((pod) => pod.id === edge.target)).length
+  const beforeSelectorEdges = selectorEdgeCount(analysis.graph, beforePods)
   const updatedResources = analysis.resources.map((resource) => resource.id === target.id
     ? {
         ...resource,
@@ -68,8 +75,7 @@ export function simulateScaling(analysis: AnalysisResult, resourceId: string, re
   const graph = toSimulationGraph(buildResourceGraph(updatedResources))
   const afterPods = podsFor(graph, target.id)
   const afterContainers = containerCount(afterPods)
-  const afterSelectorEdges = graph.edges.filter((edge) =>
-    edge.type === 'selector' && afterPods.some((pod) => pod.id === edge.target)).length
+  const afterSelectorEdges = selectorEdgeCount(graph, afterPods)
   const podDelta = afterPods.length - beforePods.length
   const containerDelta = afterContainers - beforeContainers
   const summary = `Simulated scaling ${target.kind} "${displayName(target)}" from ${beforePods.length} to ${replicas}: ${deltaText(podDelta, 'expected Pod')} and ${deltaText(containerDelta, 'container instance')}.`

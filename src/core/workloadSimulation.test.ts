@@ -92,6 +92,25 @@ describe('pure workload simulations', () => {
     expect(result.summary).toContain('adds 1 expected Pod')
     expect(result.summary).toContain('adds 1 container instance')
     expect(result.steps.find((step) => step.id === 'expected-pods')?.evidence).toContain('Expected Pods: 11 → 12')
+    expect(result.steps.find((step) => step.id === 'service-selection')?.evidence).toContain('Service selector edges: 1 → 1')
+  })
+
+  it('counts selector edges correctly when leaving a PodGroup', () => {
+    const result = simulateScaling(analysis(11), 'apps/Deployment/default/web', 10)
+    expect(result.steps.find((step) => step.id === 'service-selection')?.evidence).toContain('Service selector edges: 1 → 10')
+    expect(result.steps.find((step) => step.id === 'service-selection')?.explanation).toContain('adds 9 selector relationships')
+  })
+
+  it('replaces a grouped Pod member without losing the group selector edge', () => {
+    const input = analysis(11)
+    const group = input.graph.nodes.find((node) => node.kind === 'PodGroup')!
+    const failed = group.members![0]!
+    const result = simulatePodFailure(input, failed.id)
+    const resultGroup = result.graph.nodes.find((node) => node.id === group.id)!
+
+    expect(resultGroup.members).toHaveLength(11)
+    expect(resultGroup.members?.some((member) => member.id.endsWith('/simulated-replacement'))).toBe(true)
+    expect(result.graph.edges.filter((edge) => edge.type === 'selector' && edge.target === group.id)).toHaveLength(1)
   })
 
   it('does not invent a controller replacement for a standalone Pod', () => {
