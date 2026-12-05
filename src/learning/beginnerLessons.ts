@@ -104,9 +104,9 @@ spec:
 `, viewMode: 'network',
     resourceNotes: { Service: 'The selector and ports determine intended access.', Pod: 'Expected Pods are selected only when their labels and namespace match.' },
     flow: ['Compare Service selector labels with expected Pods.', 'Derive selector relationships.', 'Scenario G: break the selector, inspect the disconnected path, then repair it.'],
-    experiment: { instruction: 'Break only the Service selector to reproduce scenario G.', find: 'spec:\n  selector:\n    app: storefront\n  ports:', replacement: 'spec:\n  selector:\n    app: missing\n  ports:' },
+    experiment: { instruction: 'Break only the Service selector to reproduce scenario G.', find: 'app: storefront', replacement: 'app: missing', occurrence: 3 },
     check: { question: 'Why did the selector relationships disappear?', options: [{ id: 'labels', text: 'No same-namespace expected Pod has app=missing' }, { id: 'deleted', text: 'The Deployment was deleted' }], answerId: 'labels', explanation: 'The Deployment remains; its labels no longer satisfy the Service selector.' },
-    challenge: { instruction: 'repair the selector and confirm both expected Pods are selected again.', find: 'spec:\n  selector:\n    app: missing\n  ports:', replacement: 'spec:\n  selector:\n    app: storefront\n  ports:', success: ({ analysis }) => edgesOf(analysis, 'selector').length === 2 && !hasDiagnostic(analysis, 'service-no-matching-pods') },
+    challenge: { instruction: 'repair the selector and confirm both expected Pods are selected again.', find: 'app: missing', replacement: 'app: storefront', success: ({ analysis }) => edgesOf(analysis, 'selector').length === 2 && !hasDiagnostic(analysis, 'service-no-matching-pods') },
   },
   {
     id: 'ingress', title: 'How Ingress works', level: 'beginner',
@@ -203,9 +203,9 @@ spec:
 `, viewMode: 'security',
     resourceNotes: { ConfigMap: 'The mode key is non-sensitive lesson configuration.', Secret: 'Only the Secret name and key are used; the fixture value is always redacted.', Pod: 'Environment references resolve through actual fields.' },
     flow: ['Declare ConfigMap and Secret data.', 'Resolve named references and keys.', 'Display only redacted structure and keep runtime injection unknown.'],
-    experiment: { instruction: 'Break the ConfigMap reference and inspect the unresolved relationship.', find: 'configMapKeyRef:\n              name: settings', replacement: 'configMapKeyRef:\n              name: missing' },
+    experiment: { instruction: 'Break the ConfigMap reference and inspect the unresolved relationship.', find: 'name: settings', replacement: 'name: missing', occurrence: 2 },
     check: { question: 'What can the learning progress record contain?', options: [{ id: 'redaction', text: 'Lesson and answer IDs, never the Secret value' }, { id: 'value', text: 'The Secret stringData token' }], answerId: 'redaction', explanation: 'Progress stores IDs and completion state only; Secret values stay out.' },
-    challenge: { instruction: 'Restore the ConfigMap name and verify both references resolve without exposing the token.', find: 'configMapKeyRef:\n              name: missing', replacement: 'configMapKeyRef:\n              name: settings', success: ({ analysis }) => noUnresolved(analysis) && edgesOf(analysis, 'explicit').length >= 2 && !JSON.stringify(analysis.graph).includes('lesson-config-secret-never-export') },
+    challenge: { instruction: 'Restore the ConfigMap name and verify both references resolve without exposing the token.', find: 'name: missing', replacement: 'name: settings', success: ({ analysis }) => noUnresolved(analysis) && edgesOf(analysis, 'explicit').length >= 2 && !JSON.stringify(analysis.graph).includes('lesson-config-secret-never-export') },
   },
   {
     id: 'persistent-storage', title: 'Persistent storage', level: 'beginner',

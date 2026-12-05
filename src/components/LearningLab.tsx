@@ -152,7 +152,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
       </header>
       <ChangeSummaryNotice />
       <div className="learning-layout">
-        <aside className="curriculum" aria-label="Curriculum">
+        <aside className="curriculum" aria-label="Curriculum" tabIndex={0}>
           {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (
             <section key={level}>
               <h2>{level}</h2>
@@ -175,7 +175,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
           ))}
         </aside>
 
-        <section className="lesson-workspace" aria-labelledby="lesson-title">
+        <section className="lesson-workspace" aria-labelledby="lesson-title" tabIndex={0}>
           <div className="lesson-heading">
             <div>
               <span className="eyebrow">{lesson.level} · {completedParts.length}/8 parts complete</span>
@@ -216,7 +216,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
             ))}
           </div>
 
-          <article id={`lesson-panel-${activePart}`} className="lesson-panel" role="tabpanel" aria-labelledby={`lesson-tab-${activePart}`} tabIndex={0}>
+          <div id={`lesson-panel-${activePart}`} className="lesson-panel" role="tabpanel" aria-labelledby={`lesson-tab-${activePart}`} tabIndex={0}>
             {activePart === 'concept' && lesson.concept.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
             {activePart === 'example' && <p>Edit the real example below, or use it as the lesson baseline. It runs in a dedicated lesson variant.</p>}
             {activePart === 'diagram' && <p>This is the live analysis of the current lesson YAML. Select resources and relationships to inspect their evidence.</p>}
@@ -271,7 +271,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
                 {lessonProgress?.challengeCompleted && <p role="status">Challenge completed and saved.</p>}
               </div>
             )}
-          </article>
+          </div>
           <div className="lesson-footer">
             <button className="button secondary" type="button" onClick={() => markComplete(activePart)} disabled={completedParts.includes(activePart)}>
               {completedParts.includes(activePart) ? 'Part complete' : 'Mark part complete'}
@@ -280,7 +280,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
           </div>
         </section>
 
-        <section className="lesson-live" aria-label="Lesson live workbench">
+        <section className="lesson-live" aria-label="Lesson live workbench" tabIndex={0}>
           {showDiagram ? <GraphCanvas theme={theme} /> : null}
           {showEditor ? <SourceEditor theme={theme} /> : null}
           {!showDiagram && !showEditor && activeLessonId === lesson.id && activePart === 'resources' ? <Inspector /> : null}

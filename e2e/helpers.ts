@@ -31,6 +31,19 @@ export async function replaceInEditor(page: Page, find: string, replacement: str
   await replaceInput.press('Escape')
 }
 
+export async function replaceOccurrenceInEditor(page: Page, find: string, replacement: string, occurrence = 1) {
+  const editor = page.locator('.monaco-editor .native-edit-context')
+  await editor.focus()
+  await editor.press('Control+h')
+  const findInput = page.getByRole('textbox', { name: 'Find', exact: true })
+  await findInput.fill(find)
+  for (let index = 1; index < occurrence; index += 1) await findInput.press('Enter')
+  const replaceInput = page.getByRole('textbox', { name: 'Replace', exact: true })
+  await replaceInput.fill(replacement)
+  await replaceInput.press('Enter')
+  await replaceInput.press('Escape')
+}
+
 export async function importManifest(page: Page, path: string) {
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles(path)
 }

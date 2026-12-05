@@ -13,6 +13,14 @@ export function ChangeSummaryNotice() {
           {summary.details.map((detail, index) => <li key={`${index}-${detail}`}>{detail}</li>)}
         </ul>
       </details>
+      {summary.removedEdgeIds.length > 0 && (
+        <div className="disconnected-overlay">
+          <strong>Disconnected relationships (Simulated overlay)</strong>
+          <ul>
+            {summary.removedEdgeIds.map((id) => <li key={id}>{id}</li>)}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

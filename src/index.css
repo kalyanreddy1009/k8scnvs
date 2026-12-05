@@ -342,6 +342,11 @@ pre {
   background: var(--surface-hover);
 }
 
+.button.primary:hover:not(:disabled) {
+  background: var(--text-soft);
+  color: var(--canvas);
+}
+
 .button:active:not(:disabled),
 .icon-button:active:not(:disabled) {
   transform: translateY(1px);
@@ -527,6 +532,22 @@ pre {
   margin-left: auto;
 }
 
+.disconnected-overlay {
+  flex-basis: 100%;
+  padding: 5px 8px;
+  color: var(--warning);
+  background: var(--canvas);
+  border-left: 3px dashed var(--warning);
+}
+
+.disconnected-overlay ul {
+  max-height: 60px;
+  margin: 4px 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .change-summary ul {
   max-height: 160px;
   overflow: auto;
@@ -590,6 +611,10 @@ pre {
   font-weight: 550;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+:root[data-theme="light"] .eyebrow {
+  color: var(--secondary);
 }
 
 .project-files {
@@ -1133,7 +1158,7 @@ pre {
 .compact-button {
   min-height: 40px;
   padding: 0 10px;
-  background: var(--surface) !important;
+  background: var(--surface);
 }
 
 .graph-legend {

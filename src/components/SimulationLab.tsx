@@ -17,7 +17,7 @@ const scenarios: Array<{ id: SimulationScenario; label: string }> = [
 
 function SimulationGraph({ result }: { result: SimulationResult }) {
   return (
-    <section className="simulation-graph" aria-label={`${result.label} graph`}>
+    <section className="simulation-graph" aria-label={`${result.label} graph`} tabIndex={0}>
       <h3>{result.label} graph</h3>
       <div className="simulation-nodes">
         {result.graph.nodes.map((node) => (
@@ -109,7 +109,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
       {outcome.error && <div className="lab-notice" role="alert">{outcome.error}</div>}
       {result && (
         <div className="simulation-results">
-          <section className="simulation-explanation" aria-label={`${result.label} explanation`}>
+          <section className="simulation-explanation" aria-label={`${result.label} explanation`} tabIndex={0}>
             <span className="simulation-badge">{result.label}</span>
             <h2>{result.summary}</h2>
             <ol className="simulation-steps">

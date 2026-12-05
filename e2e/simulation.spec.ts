@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test'
+import { analyzeAccessibility, openApp, replaceInEditor } from './helpers'
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`${theme} simulations preserve source and stay simulated`, async ({ page }) => {
+    test.setTimeout(120000)
+    await openApp(page, theme)
+    await replaceInEditor(page, 'replicas: 3', 'replicas: 5')
+    await expect(page.locator('.change-summary')).toContainText('scaled from 3 to 5')
+    await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Simulation Lab', exact: true })).toBeVisible()
+
+    await page.getByLabel('Desired replicas').fill('6')
+    await expect(page.locator('.simulation-explanation h2')).toContainText('5 to 6')
+    await expect(page.locator('.simulation-explanation h2')).toContainText('1 expected Pod')
+    await expect(page.locator('.simulation-badge')).toHaveText('Simulated')
+    await analyzeAccessibility(page)
+
+    const scenarios = [
+      { label: 'Pod failure', text: 'expected replacement' },
+      { label: 'Scheduling', text: 'no eligible Nodes' },
+      { label: 'Networking', text: 'blocked' },
+      { label: 'Storage', text: 'blocked' },
+      { label: 'Configuration errors', text: 'configuration review finds' },
+    ] as const
+    for (const scenario of scenarios) {
+      await page.getByLabel('Scenario').selectOption({ label: scenario.label })
+      await expect(page.locator('.simulation-explanation h2')).toContainText(scenario.text)
+      await expect(page.locator('.simulation-badge')).toHaveText('Simulated')
+      await expect(page.locator('.simulation-graph h3')).toHaveText('Simulated graph')
+      await expect(page.locator('.simulation-nodes span').filter({ hasText: 'observed' })).toHaveCount(0)
+      await expect(page.locator('.simulation-steps')).toContainText('Step 1')
+      await analyzeAccessibility(page)
+    }
+
+    await page.getByRole('button', { name: 'Architecture Studio', exact: true }).click()
+    await page.locator('.monaco-editor .native-edit-context').focus()
+    await page.locator('.monaco-editor .native-edit-context').press('Control+f')
+    await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 5')
+    await expect(page.locator('.view-line').filter({ hasText: 'replicas: 5' })).toBeVisible()
+    await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')
+  })
+}

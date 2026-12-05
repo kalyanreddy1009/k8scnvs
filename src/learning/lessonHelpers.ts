@@ -1,4 +1,15 @@
 import type { AnalysisResult } from '../core'
+import type { LessonEdit } from './types'
+
+export function applyLessonEdit(source: string, edit: LessonEdit): string {
+  const occurrence = edit.occurrence ?? 1
+  let start = -1
+  for (let index = 0; index < occurrence; index += 1) {
+    start = source.indexOf(edit.find, start + 1)
+    if (start === -1) return source
+  }
+  return `${source.slice(0, start)}${edit.replacement}${source.slice(start + edit.find.length)}`
+}
 
 export function nodesOf(analysis: AnalysisResult, kind: string) {
   return analysis.graph.nodes.filter((node) => node.kind === kind)

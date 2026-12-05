@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { analyzeManifest, summarizeConfigurationChange } from '../core'
 import { lessonCatalog } from './catalog'
 import { LESSON_PARTS } from './types'
+import { applyLessonEdit } from './lessonHelpers'
 
 const expectedIds = [
   'containers', 'pods', 'deployments', 'services', 'ingress', 'configmaps-secrets', 'persistent-storage', 'namespaces',
@@ -29,14 +30,14 @@ describe('complete eight-part lesson catalog', () => {
     expect(initial.valid).toBe(true)
     expect(initial.graph.nodes.length).toBeGreaterThan(0)
     expect(lesson.source).toContain(lesson.experiment.find)
-    const experimentSource = lesson.source.replace(lesson.experiment.find, lesson.experiment.replacement)
+    const experimentSource = applyLessonEdit(lesson.source, lesson.experiment)
     expect(experimentSource).not.toBe(lesson.source)
     const experiment = analyzeManifest(experimentSource)
     expect(experiment.valid).toBe(true)
     const contextAnalyses = Object.fromEntries((lesson.contexts ?? []).map((context) => [context.id, analyzeManifest(context.source)]))
     expect(lesson.challenge.success({ analysis: experiment, contextAnalyses })).toBe(false)
     expect(experimentSource).toContain(lesson.challenge.find)
-    const challengeSource = experimentSource.replace(lesson.challenge.find, lesson.challenge.replacement)
+    const challengeSource = applyLessonEdit(experimentSource, lesson.challenge)
     const challenge = analyzeManifest(challengeSource)
     expect(challenge.valid).toBe(true)
     expect(lesson.challenge.success({ analysis: challenge, contextAnalyses })).toBe(true)
@@ -47,10 +48,10 @@ describe('complete eight-part lesson catalog', () => {
   it('scales Deployments through real expected Pods and containers', () => {
     const lesson = lessonCatalog.find((candidate) => candidate.id === 'deployments')!
     const initial = analyzeManifest(lesson.source)
-    const experiment = analyzeManifest(lesson.source.replace(lesson.experiment.find, lesson.experiment.replacement))
+    const experiment = analyzeManifest(applyLessonEdit(lesson.source, lesson.experiment))
     expect(initial.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(2)
     expect(experiment.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(4)
-    const challenge = analyzeManifest(experimentSource(lesson).replace(lesson.challenge.find, lesson.challenge.replacement))
+    const challenge = analyzeManifest(applyLessonEdit(experimentSource(lesson), lesson.challenge))
     expect(challenge.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(5)
     expect(lesson.challenge.success({ analysis: challenge, contextAnalyses: {} })).toBe(true)
   })
@@ -58,13 +59,13 @@ describe('complete eight-part lesson catalog', () => {
   it('guides scenario G through broken and repaired Service selectors', () => {
     const lesson = lessonCatalog.find((candidate) => candidate.id === 'services')!
     const initial = analyzeManifest(lesson.source)
-    const brokenSource = lesson.source.replace(lesson.experiment.find, lesson.experiment.replacement)
+    const brokenSource = applyLessonEdit(lesson.source, lesson.experiment)
     const broken = analyzeManifest(brokenSource)
     expect(initial.graph.edges.filter((edge) => edge.type === 'selector')).toHaveLength(2)
     expect(broken.graph.edges.filter((edge) => edge.type === 'selector')).toHaveLength(0)
     expect(summarizeConfigurationChange(initial, broken).removedEdgeIds).toHaveLength(2)
     expect(lesson.challenge.instruction).toContain('repair')
-    const repaired = analyzeManifest(brokenSource.replace(lesson.challenge.find, lesson.challenge.replacement))
+    const repaired = analyzeManifest(applyLessonEdit(brokenSource, lesson.challenge))
     expect(repaired.graph.edges.filter((edge) => edge.type === 'selector')).toHaveLength(2)
     expect(lesson.challenge.success({ analysis: repaired, contextAnalyses: {} })).toBe(true)
   })
@@ -73,7 +74,7 @@ describe('complete eight-part lesson catalog', () => {
     const lesson = lessonCatalog.find((candidate) => candidate.id === 'configmaps-secrets')!
     const secret = 'lesson-config-secret-never-export'
     const initial = analyzeManifest(lesson.source)
-    const experiment = analyzeManifest(lesson.source.replace(lesson.experiment.find, lesson.experiment.replacement))
+    const experiment = analyzeManifest(applyLessonEdit(lesson.source, lesson.experiment))
     const summary = summarizeConfigurationChange(initial, experiment)
     expect(JSON.stringify(initial.graph)).not.toContain(secret)
     expect(JSON.stringify(experiment.graph)).not.toContain(secret)
@@ -84,5 +85,5 @@ describe('complete eight-part lesson catalog', () => {
 })
 
 function experimentSource(lesson: (typeof lessonCatalog)[number]): string {
-  return lesson.source.replace(lesson.experiment.find, lesson.experiment.replacement)
+  return applyLessonEdit(lesson.source, lesson.experiment)
 }

@@ -19,6 +19,7 @@ export interface LessonEdit {
   instruction: string
   find: string
   replacement: string
+  occurrence?: number
 }
 
 export interface LessonEvaluationContext {
