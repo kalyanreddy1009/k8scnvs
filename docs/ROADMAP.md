@@ -269,7 +269,7 @@ The user approved M2 on 2026-12-03 with the order and constraints below. Every b
 
 All six M3 implementation tasks are committed locally. Seven views and applicable inspector tabs have themed browser/axe coverage; real exported files and independent export security review pass with no critical/high findings. The unchanged production benchmark passes with 0 tasks over 100 ms. Exact final gates and limitations are recorded in `docs/ACCEPTANCE.md` and `WORKLOG.md`. No M4 implementation is authorized by this status.
 
-### Proposed M4 plan — learning and analytical simulation (not approved)
+### Approved M4 plan — complete learning and analytical simulation scope
 
 1. **Simulation model and provenance**
    - Add a pure scenario overlay beside the declared/expected graph, with explicit `simulated` provenance, source evidence, reset, and no mutation of original YAML or observed-state claims.
@@ -283,9 +283,9 @@ All six M3 implementation tasks are committed locally. Seven views and applicabl
    - Explain candidate-node blockers, request paths, ports/backends, PVC binding, access modes, and topology constraints from available fields, with explicit unknown availability states.
    - Acceptance: positive, blocked, and insufficient-information fixtures preserve `not found in this project` and never invent exact scheduling, traffic, or binding outcomes.
 
-4. **Beginner interactive Learning Lab**
-   - Implement the eight beginner modules with concept, editable YAML, live graph, resource explanations, execution flow, experiment, knowledge check, and practical challenge. Keep the diagram integral rather than adding a text-only course.
-   - Acceptance: every module completes its eight-part flow through real Monaco/graph interactions in both themes; intermediate/advanced curricula remain explicitly future work.
+4. **Complete interactive Learning Lab curriculum**
+   - First finish Deployments/replicas, Services/selectors (including guided scenario G), and ConfigMaps/Secrets end to end with saved progress. Then complete every other beginner, intermediate, and advanced module in prompt.md section 13: 27 modules total. Every module has concept, editable YAML, live graph, resource explanations, execution flow, experiment, knowledge check, and practical challenge.
+   - Acceptance: contract tests cover every module's real manifest and all eight parts; the first three complete real-Monaco/graph flows in both themes with saved progress; all remaining modules are usable rather than text placeholders. Only the three boundary steps below may remain incomplete.
 
 5. **Local learning progress and resume/reset**
    - Persist lesson completion, answers, and challenge state locally without storing Secret source in progress records; provide per-module and global reset.
@@ -295,4 +295,4 @@ All six M3 implementation tasks are committed locally. Seven views and applicabl
    - Preserve all M1–M3 behavior, run unit/typecheck/lint/build/bundle/E2E/axe and production performance gates, and independently review simulation provenance and progress/export safety.
    - Acceptance: unchanged <200 ms analysis and zero >100 ms main-thread task targets, or an explicitly reported measured miss without changing assertions. No new runtime dependency is added without asking first.
 
-M4 begins only after an explicit user instruction. Helm/Kustomize remain M5; live cluster, traffic, telemetry, and AI remain M6; intermediate/advanced lessons need separate scope if they are not scheduled later.
+M4 is approved; M5 is not approved. The complete section 12 scenario set and graph-diff summaries are included. Only these practical steps cross the boundary and must say `Requires M5/M6` in the UI and acceptance report: GitOps rendered overlay/diff (M5 Kustomize), service-mesh telemetry (M6), and live multi-cluster behavior (M6). Their concepts, example YAML, graph, resource explanations, flows, local experiments, and knowledge checks remain in M4; no whole module is deferred. Helm/Kustomize implementation remains M5; live cluster, traffic, telemetry, and AI remain M6.
