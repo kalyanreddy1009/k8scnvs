@@ -7,7 +7,7 @@ export type ResourceCategory =
   | 'infrastructure'
   | 'unknown'
 
-export type Provenance = 'declared' | 'expected' | 'observed'
+export type Provenance = 'declared' | 'expected' | 'observed' | 'simulated'
 export type RelationshipType = 'explicit' | 'selector' | 'inferred' | 'observed' | 'unresolved'
 
 export interface SourceLocation {

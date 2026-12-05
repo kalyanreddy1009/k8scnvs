@@ -108,10 +108,18 @@ export function gatewayRouteReferences(resource: NormalizedResource): ResourceRe
     if (!isRecord(parent)) continue
     refs.push(...named(`spec.parentRefs[${index}].name`, 'gateway.networking.k8s.io/v1', 'Gateway', parent.name, typeof parent.namespace === 'string' ? parent.namespace : resource.namespace))
   }
-  for (const [index, backend] of (Array.isArray(resource.spec.backendRefs) ? resource.spec.backendRefs : []).entries()) {
-    if (!isRecord(backend)) continue
+  const rules = Array.isArray(resource.spec.rules) ? resource.spec.rules : []
+  const backends = [
+    ...(Array.isArray(resource.spec.backendRefs) ? resource.spec.backendRefs.map((backend, index) => ({ backend, path: `spec.backendRefs[${index}].name` })) : []),
+    ...rules.flatMap((rule, ruleIndex) => isRecord(rule) && Array.isArray(rule.backendRefs)
+      ? rule.backendRefs.map((backend, backendIndex) => ({ backend, path: `spec.rules[${ruleIndex}].backendRefs[${backendIndex}].name` }))
+      : []),
+  ]
+  for (const entry of backends) {
+    if (!isRecord(entry.backend)) continue
+    const backend = entry.backend
     const namespace = typeof backend.namespace === 'string' ? backend.namespace : resource.namespace
-    refs.push(...named(`spec.backendRefs[${index}].name`, 'v1', 'Service', backend.name, namespace, false, namespace !== resource.namespace))
+    refs.push(...named(entry.path, 'v1', 'Service', backend.name, namespace, false, namespace !== resource.namespace))
   }
   return refs
 }
