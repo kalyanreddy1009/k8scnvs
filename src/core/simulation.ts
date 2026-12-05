@@ -1,5 +1,12 @@
 import type { AnalysisResult } from './model'
 import type { SimulationInput, SimulationResult } from './simulationTypes'
+
+export function isCurrentAnalysis(analysis: AnalysisResult | null | undefined): analysis is AnalysisResult {
+  return Boolean(analysis?.valid &&
+    !analysis.resources.some((resource) => resource.stale) &&
+    !analysis.graph.nodes.some((node) => node.stale) &&
+    !analysis.graph.edges.some((edge) => edge.stale))
+}
 import { simulateScaling, simulatePodFailure } from './workloadSimulation'
 import { simulateScheduling } from './schedulingSimulation'
 import { simulateNetworking } from './networkSimulation'

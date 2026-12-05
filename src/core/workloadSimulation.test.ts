@@ -87,6 +87,41 @@ describe('pure workload simulations', () => {
     expect(result.label).toBe('Simulated')
   })
 
+  it('counts PodGroup members during 11→12 scaling', () => {
+    const result = simulateScaling(analysis(11), 'apps/Deployment/default/web', 12)
+    expect(result.summary).toContain('adds 1 expected Pod')
+    expect(result.summary).toContain('adds 1 container instance')
+    expect(result.steps.find((step) => step.id === 'expected-pods')?.evidence).toContain('Expected Pods: 11 → 12')
+  })
+
+  it('does not invent a controller replacement for a standalone Pod', () => {
+    const standalone = analyzeManifest(`apiVersion: v1
+kind: Pod
+metadata:
+  name: standalone
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+`)
+    const pod = standalone.graph.nodes[0]!
+    const result = simulatePodFailure(standalone, pod.id)
+    expect(result.graph.nodes.some((node) => node.name.includes('replacement'))).toBe(false)
+    expect(result.steps.find((step) => step.id === 'replacement')?.status).toBe('unknown')
+    expect(result.steps.find((step) => step.id === 'replacement')?.explanation).toContain('No controller')
+  })
+
+  it('rejects observed Pod targets and strips status from replacements', () => {
+    const input = analysis()
+    const pod = input.graph.nodes.find((node) => node.kind === 'Pod')!
+    pod.provenance = 'observed'
+    expect(() => simulatePodFailure(input, pod.id)).toThrow('observed')
+    pod.provenance = 'expected'
+    pod.raw = { status: { phase: 'Running' }, spec: { containers: [] } }
+    const result = simulatePodFailure(input, pod.id)
+    expect(JSON.stringify(result.graph.nodes.find((node) => node.id.endsWith('/simulated-replacement')))).not.toContain('Running')
+  })
+
   it('rejects invalid scaling input', () => {
     expect(() => simulateScaling(analysis(), 'apps/Deployment/default/web', -1)).toThrow('nonnegative integer')
     expect(() => simulateScaling(analysis(), 'apps/Deployment/default/missing', 2)).toThrow('not found in this project')

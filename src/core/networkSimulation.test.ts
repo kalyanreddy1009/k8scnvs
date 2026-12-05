@@ -109,6 +109,31 @@ spec:
     expect(result.steps.find((step) => step.title === 'Entry point')?.evidence.join(' ')).toContain('HTTPRoute')
   })
 
+  it('follows Service selection through a PodGroup to its members', () => {
+    const grouped = workload.replace('replicas: 1', 'replicas: 11')
+    const input = analyzeManifest(`${grouped}---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+`)
+    const result = simulateNetworking(input, 'networking.k8s.io/Ingress/default/web')
+    expect(result.steps.find((step) => step.id === 'pods')?.status).toBe('expected')
+    expect(result.steps.find((step) => step.id === 'pods')?.evidence).toHaveLength(11)
+    expect(result.summary).toContain('11 intended request paths')
+  })
+
   it('reports a missing backend and missing EndpointSlice without inventing traffic', () => {
     const input = analyzeManifest(`${workload.replace('kubernetes.io/service-name: web', 'kubernetes.io/service-name: other')}---
 apiVersion: networking.k8s.io/v1

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Activity } from 'lucide-react'
-import { simulateScenario } from '../core'
+import { isCurrentAnalysis, podsInGraph, simulateScenario } from '../core'
 import type { SimulationInput, SimulationResult, SimulationScenario } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
 import { ChangeSummaryNotice } from './ChangeSummaryNotice'
@@ -44,7 +44,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
   const resources = useMemo(() => {
     if (!analysis) return []
     if (scenario === 'scaling') return analysis.resources.filter((resource) => ['Deployment', 'ReplicaSet', 'StatefulSet'].includes(resource.kind))
-    if (scenario === 'pod-failure') return analysis.graph.nodes.filter((node) => node.kind === 'Pod')
+    if (scenario === 'pod-failure') return podsInGraph(analysis.graph)
     if (scenario === 'scheduling') return analysis.resources.filter((resource) => resource.kind === 'Pod' || resource.spec.template !== undefined)
     if (scenario === 'networking') return analysis.graph.nodes.filter((node) => ['Ingress', 'Gateway', 'HTTPRoute', 'Service'].includes(node.kind))
     if (scenario === 'storage') return analysis.resources.filter((resource) => resource.kind === 'PersistentVolumeClaim')
@@ -54,7 +54,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
   const selectedResourceId = resources.some((resource) => resource.id === resourceId) ? resourceId : resources[0]?.id ?? ''
 
   const outcome = useMemo<{ result?: SimulationResult; error?: string }>(() => {
-    if (!analysis) return { error: 'Load valid YAML before running a simulation.' }
+    if (!isCurrentAnalysis(analysis)) return { error: 'Current YAML is invalid or stale. Repair it before running a simulation.' }
     try {
       let input: SimulationInput
       if (scenario === 'scaling') input = { scenario, resourceId: selectedResourceId, replicas }

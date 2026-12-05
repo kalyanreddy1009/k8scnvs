@@ -39,5 +39,9 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 5')
     await expect(page.locator('.view-line').filter({ hasText: 'replicas: 5' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')
+    await replaceInEditor(page, 'replicas: 5', 'replicas: [broken')
+    await expect(page.locator('.stale-banner')).toBeVisible()
+    await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
+    await expect(page.locator('.lab-notice')).toContainText('Current YAML is invalid or stale')
   })
 }

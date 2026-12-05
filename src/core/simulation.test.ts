@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeManifest, simulateScenario } from './index'
+import { analyzeManifest, isCurrentAnalysis, simulateScenario } from './index'
 
 const source = `apiVersion: apps/v1
 kind: Deployment
@@ -51,5 +51,18 @@ describe('simulation dispatcher', () => {
       expect(result.graph.edges.every((edge) => edge.type !== 'observed')).toBe(true)
     }
     expect(JSON.stringify(analysis)).toBe(before)
+  })
+
+  it('accepts only valid non-stale analysis for lab execution', () => {
+    const valid = analyzeManifest(source)
+    expect(isCurrentAnalysis(valid)).toBe(true)
+    expect(isCurrentAnalysis(null)).toBe(false)
+    expect(isCurrentAnalysis(analyzeManifest('kind: Pod\nmetadata: [broken'))).toBe(false)
+    expect(isCurrentAnalysis({
+      ...valid,
+      graph: { ...valid.graph, nodes: valid.graph.nodes.map((node) => ({ ...node, stale: true })) },
+    })).toBe(false)
+    expect(isCurrentAnalysis({ ...valid, resources: valid.resources.map((resource) => ({ ...resource, stale: true })) })).toBe(false)
+    expect(isCurrentAnalysis({ ...valid, graph: { ...valid.graph, edges: valid.graph.edges.map((edge) => ({ ...edge, stale: true })) } })).toBe(false)
   })
 })

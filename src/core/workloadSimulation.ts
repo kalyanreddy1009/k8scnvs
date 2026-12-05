@@ -23,8 +23,16 @@ export function toSimulationGraph(graph: ResourceGraph): ResourceGraph {
   }
 }
 
+export function podsInGraph(graph: ResourceGraph, resourceId?: string): ResourceNode[] {
+  return graph.nodes.flatMap((node) => {
+    if (node.kind === 'Pod') return !resourceId || node.resourceId === resourceId ? [node] : []
+    if (node.kind === 'PodGroup') return (node.members ?? []).filter((member) => !resourceId || member.resourceId === resourceId)
+    return []
+  })
+}
+
 function podsFor(graph: ResourceGraph, resourceId: string): ResourceNode[] {
-  return graph.nodes.filter((node) => node.kind === 'Pod' && node.resourceId === resourceId)
+  return podsInGraph(graph, resourceId)
 }
 
 function containerCount(pods: ResourceNode[]): number {
@@ -91,32 +99,48 @@ export function simulateScaling(analysis: AnalysisResult, resourceId: string, re
 }
 
 export function simulatePodFailure(analysis: AnalysisResult, resourceId: string): SimulationResult {
-  const failed = analysis.graph.nodes.find((node) => node.id === resourceId && node.kind === 'Pod')
+  const group = analysis.graph.nodes.find((node) => node.kind === 'PodGroup' && node.members?.some((member) => member.id === resourceId))
+  const failed = group?.members?.find((member) => member.id === resourceId) ??
+    analysis.graph.nodes.find((node) => node.id === resourceId && node.kind === 'Pod')
   if (!failed) throw new Error(`not found in this project: Pod "${resourceId}"`)
+  if (failed.provenance === 'observed') throw new Error('Simulated Pod failure requires a declared or expected Pod, not observed state.')
+
   const graph = toSimulationGraph(analysis.graph)
-  const affectedEdges = graph.edges.filter((edge) => edge.source === resourceId || edge.target === resourceId)
-  graph.nodes = graph.nodes.filter((node) => node.id !== resourceId).map((node) => ({
-    ...node,
-    members: node.members?.filter((member) => member.id !== resourceId),
-    memberCount: node.members ? node.members.length : node.memberCount,
-  }))
-  const replacement: ResourceNode = {
+  const relationshipId = group?.id ?? resourceId
+  const affectedEdges = graph.edges.filter((edge) => edge.source === relationshipId || edge.target === relationshipId)
+  const controllerBacked = Boolean(failed.resourceId)
+  const replacement: ResourceNode | null = controllerBacked ? {
     ...failed,
     id: `${resourceId}/simulated-replacement`,
     name: `${failed.name} · simulated replacement`,
     provenance: 'simulated',
     raw: failed.raw ? redactResource(failed.raw) : undefined,
-  }
-  graph.nodes.push(replacement)
-  graph.edges = graph.edges.filter((edge) => edge.source !== resourceId && edge.target !== resourceId)
-  for (const edge of affectedEdges) {
-    graph.edges.push({
-      ...edge,
-      id: `${edge.id}/simulated-replacement`,
-      source: edge.source === resourceId ? replacement.id : edge.source,
-      target: edge.target === resourceId ? replacement.id : edge.target,
-      explanation: `Simulated expected relationship for replacement Pod "${replacement.name}". Actual endpoint membership is unknown.`,
-    })
+  } : null
+  if (replacement?.raw) delete replacement.raw.status
+
+  graph.nodes = graph.nodes.flatMap((node) => {
+    if (group && node.id === group.id) {
+      const members = (node.members ?? []).flatMap((member) => {
+        if (member.id !== resourceId) return [member]
+        return replacement ? [replacement] : []
+      })
+      return [{ ...node, members, memberCount: members.length }]
+    }
+    if (!group && node.id === resourceId) return []
+    return [{ ...node, members: node.members?.filter((member) => member.id !== resourceId) }]
+  })
+  if (replacement && !group) graph.nodes.push(replacement)
+  graph.edges = graph.edges.filter((edge) => edge.source !== relationshipId && edge.target !== relationshipId)
+  if (replacement) {
+    for (const edge of affectedEdges) {
+      graph.edges.push({
+        ...edge,
+        id: `${edge.id}/simulated-replacement`,
+        source: edge.source === relationshipId && !group ? replacement.id : edge.source,
+        target: edge.target === relationshipId && !group ? replacement.id : edge.target,
+        explanation: `Simulated expected relationship for replacement Pod "${replacement.name}". Actual endpoint membership is unknown.`,
+      })
+    }
   }
   const selectorCount = affectedEdges.filter((edge) => edge.type === 'selector').length
   const steps: SimulationStep[] = [
@@ -131,14 +155,18 @@ export function simulatePodFailure(analysis: AnalysisResult, resourceId: string)
       evidence: [`Affected selector relationships: ${selectorCount}`],
     },
     {
-      id: 'replacement', title: 'Expected replacement', status: 'expected',
-      explanation: `The desired replica count is unchanged, so reconciliation is expected to create a replacement named "${replacement.name}" in this educational model.`,
-      evidence: [`Desired Pods before and after: ${podsFor(analysis.graph, failed.resourceId ?? '').length}`],
+      id: 'replacement', title: 'Expected replacement', status: replacement ? 'expected' : 'unknown',
+      explanation: replacement
+        ? `The desired replica count is unchanged, so reconciliation is expected to create a replacement named "${replacement.name}" in this educational model.`
+        : 'No controller declares a replica requirement for this standalone Pod; recreation is unknown and no replacement is modeled.',
+      evidence: replacement ? [`Desired Pods before and after: ${podsFor(analysis.graph, failed.resourceId ?? '').length}`] : ['No controller-backed desired count exists.'],
     },
   ]
   return {
     scenario: 'pod-failure', label: 'Simulated',
-    summary: `Simulated failure of Pod "${failed.name}" with expected replacement "${replacement.name}"; actual readiness and endpoint updates remain unknown.`,
+    summary: replacement
+      ? `Simulated failure of Pod "${failed.name}" with expected replacement "${replacement.name}"; actual readiness and endpoint updates remain unknown.`
+      : `Simulated failure of standalone Pod "${failed.name}"; no controller-backed replacement is inferred.`,
     graph, steps, sourceResourceId: resourceId,
   }
 }

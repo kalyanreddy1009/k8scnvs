@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Check, GraduationCap, RotateCcw } from 'lucide-react'
-import { analyzeManifest } from '../core'
+import { analyzeManifest, isCurrentAnalysis } from '../core'
 import { lessonCatalog } from '../learning/catalog'
 import { LESSON_PARTS } from '../learning/types'
 import type { LessonPartId, LearningProgressRecord } from '../learning/types'
@@ -98,8 +98,8 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
   }
 
   function validateChallenge() {
-    if (!analysis) {
-      setNotice('The lesson has no analysis yet. Wait for the current YAML to finish processing.')
+    if (!isCurrentAnalysis(analysis)) {
+      setNotice('The lesson YAML is invalid or stale. Repair it before validating this challenge.')
       return
     }
     if (lesson.challenge.success({ analysis, contextAnalyses })) {
@@ -266,7 +266,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
                 {lesson.challenge.requires ? (
                   <p className="boundary-note">Requires {lesson.challenge.requires}</p>
                 ) : (
-                  <button className="button primary" type="button" onClick={validateChallenge} disabled={!analysis}>Validate against the real graph</button>
+                  <button className="button primary" type="button" onClick={validateChallenge} disabled={!isCurrentAnalysis(analysis)}>Validate against the real graph</button>
                 )}
                 {lessonProgress?.challengeCompleted && <p role="status">Challenge completed and saved.</p>}
               </div>

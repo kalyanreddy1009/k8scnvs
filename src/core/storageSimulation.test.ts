@@ -62,7 +62,7 @@ describe('pure storage simulation', () => {
     const result = simulateStorage(input, '/PersistentVolumeClaim/default/data')
 
     expect(result.label).toBe('Simulated')
-    expect(result.summary).toContain('bound to PersistentVolume "pv-data"')
+    expect(result.summary).toContain('declared binding intent matches PersistentVolume "pv-data"')
     expect(result.steps.find((step) => step.title === 'Claim binding')?.evidence.join(' ')).toContain('pv-data')
     expect(result.steps.find((step) => step.title === 'StorageClass')?.evidence.join(' ')).toContain('csi.example.test')
     expect(result.steps.find((step) => step.title === 'Access and mounting')?.evidence.join(' ')).toContain('ReadWriteOnce')

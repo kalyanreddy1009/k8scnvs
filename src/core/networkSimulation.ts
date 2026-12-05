@@ -35,7 +35,10 @@ export function simulateNetworking(analysis: AnalysisResult, resourceId?: string
   }))
   const pods = unique(graph.edges.flatMap((edge) => {
     const pod = byId.get(edge.target)
-    return serviceIds.has(edge.source) && edge.type === 'selector' && pod?.kind === 'Pod' ? [pod] : []
+    if (!serviceIds.has(edge.source) || edge.type !== 'selector') return []
+    if (pod?.kind === 'Pod') return [pod]
+    if (pod?.kind === 'PodGroup') return pod.members ?? []
+    return []
   }))
   const steps: SimulationStep[] = [
     {

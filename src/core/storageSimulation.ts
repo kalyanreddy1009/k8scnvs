@@ -95,7 +95,7 @@ export function simulateStorage(analysis: AnalysisResult, resourceId?: string): 
   return {
     scenario: 'storage', label: 'Simulated',
     summary: bound && !classMissing
-      ? `Simulated storage: PersistentVolumeClaim "${displayName(claim)}" is bound to PersistentVolume "${volume!.name}"; live provisioning, attachment, and mounting remain unknown.`
+      ? `Simulated storage: declared binding intent matches PersistentVolume "${volume!.name}" for PersistentVolumeClaim "${displayName(claim)}"; live binding, provisioning, attachment, and mounting remain unknown.`
       : `Simulated storage for PersistentVolumeClaim "${displayName(claim)}" is blocked or incomplete; live binding and mounting are not inferred.`,
     graph, steps, sourceResourceId: claim.id,
   }
