@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { downloadBlob, downloadJson } from '../exporters/download'
-import { createInventoryReport, createRelationshipReport, projectContainsSecrets } from '../exporters/reports'
+import { createInventoryReport, createLearningProgressReport, createRelationshipReport, projectContainsSecrets } from '../exporters/reports'
+import { lessonCatalog } from '../learning/catalog'
+import { exportLearningProgress } from '../learning/progress'
 import { selectDisplayedGraph, toStoredProject, useWorkspaceStore } from '../store/workspace'
 import { filterGraphByView, GRAPH_VIEW_MODES } from './graphViews'
 
@@ -23,7 +25,7 @@ export function ExportMenu({ theme, onNotice }: {
     detailsRef.current?.removeAttribute('open')
   }
 
-  function exportReport(kind: 'inventory' | 'relationships' | 'project') {
+  function exportReport(kind: 'inventory' | 'relationships' | 'project' | 'learning') {
     close()
     onNotice(null)
     try {
@@ -35,13 +37,16 @@ export function ExportMenu({ theme, onNotice }: {
           'This project export includes original manifest source and Secret values. Export the sensitive project configuration?',
         )) return
         downloadJson(project, `${base}-project.json`)
+      } else if (kind === 'learning') {
+        const progress = exportLearningProgress(state.projectId, lessonCatalog)
+        downloadJson(createLearningProgressReport(state, progress), `${base}-learning.json`)
       } else {
         downloadJson(
           kind === 'inventory' ? createInventoryReport(state) : createRelationshipReport(state),
           `${base}-${kind}.json`,
         )
       }
-      onNotice(`Exported ${kind === 'project' ? 'project configuration' : kind}.`)
+      onNotice(`Exported ${kind === 'project' ? 'project configuration' : kind === 'learning' ? 'learning progress' : kind}.`)
     } catch (error) {
       onNotice(error instanceof Error ? `Export failed: ${error.message}` : 'Export failed.')
     }
@@ -95,6 +100,7 @@ export function ExportMenu({ theme, onNotice }: {
         <button type="button" disabled={busy} onClick={() => exportReport('inventory')}>Resource inventory (JSON)</button>
         <button type="button" disabled={busy} onClick={() => exportReport('relationships')}>Relationship data (JSON)</button>
         <button type="button" disabled={busy} onClick={() => exportReport('project')}>Project configuration (JSON)</button>
+        <button type="button" disabled={busy} onClick={() => exportReport('learning')}>Learning progress (JSON)</button>
       </div>
     </details>
   )

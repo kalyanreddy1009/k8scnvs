@@ -66,4 +66,19 @@ stringData:
     expect(document.querySelector('parsererror')).toBeNull()
     expect(document.querySelector('svg')?.getAttribute('viewBox')).toBe(`0 0 ${diagram.width} ${diagram.height}`)
   })
+
+  it('rejects simulated graphs instead of exporting them as architecture', () => {
+    const analysis = analyzeManifest(`apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+`)
+    const graph = {
+      ...analysis.graph,
+      nodes: analysis.graph.nodes.map((node) => ({ ...node, provenance: 'simulated' as const })),
+    }
+    expect(() => buildDiagramSvg({
+      title: 'Simulation', subtitle: 'Test', stale: false, theme: 'dark', graph, positions: {},
+    })).toThrow('Simulated graphs cannot be exported')
+  })
 })

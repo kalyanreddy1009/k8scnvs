@@ -53,6 +53,9 @@ function palette(theme: 'dark' | 'light') {
 }
 
 export function buildDiagramSvg(input: DiagramInput): DiagramDocument {
+  if (input.graph.nodes.some((node) => node.provenance === 'simulated')) {
+    throw new Error('Simulated graphs cannot be exported as project architecture.')
+  }
   const colors = palette(input.theme)
   const padding = 32
   const headerHeight = 112

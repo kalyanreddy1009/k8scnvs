@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeManifest } from '../core'
 import { toStoredProject, useWorkspaceStore } from '../store/workspace'
-import { createInventoryReport, createRelationshipReport, projectContainsSecrets } from './reports'
+import { createInventoryReport, createLearningProgressReport, createRelationshipReport, projectContainsSecrets } from './reports'
 
 const secretSource = `apiVersion: v1
 kind: Secret
@@ -51,6 +51,32 @@ describe('safe export reports', () => {
     expect(relationships.format).toBe('kubecanvas-relationships-v1')
     expect(relationships.relationships).toEqual(analysis.graph.edges)
     expect(relationships.nodes.map((node) => node.id).sort()).toEqual(analysis.graph.nodes.map((node) => node.id).sort())
+  })
+
+  it('exports only progress IDs and rejects simulated relationship graphs', () => {
+    const analysis = analyzeManifest(secretSource, 'secret.yaml')
+    const state = {
+      ...useWorkspaceStore.getState(), projectName: 'Learning safety',
+      currentAnalysis: analysis, lastValidAnalysis: analysis,
+    }
+    const progress = {
+      schemaVersion: 1 as const, projectId: state.projectId, lastLessonId: 'configmaps-secrets',
+      lessons: { 'configmaps-secrets': { completedParts: ['concept' as const], answerId: 'redaction', answerCorrect: true, challengeCompleted: true, updatedAt: '2026-12-05T00:00:00.000Z' } },
+    }
+    const report = createLearningProgressReport(state, progress, '2026-12-05T00:00:00.000Z')
+    expect(report.format).toBe('kubecanvas-learning-v1')
+    expect(report.progress).toEqual(progress)
+    expect(JSON.stringify(report)).not.toContain('report-secret-sentinel')
+    expect(JSON.stringify(report)).not.toContain('stringData')
+
+    const simulated = {
+      ...state,
+      lastValidAnalysis: {
+        ...analysis,
+        graph: { ...analysis.graph, nodes: analysis.graph.nodes.map((node) => ({ ...node, provenance: 'simulated' as const })) },
+      },
+    }
+    expect(() => createRelationshipReport(simulated)).toThrow('Simulated graphs cannot be exported')
   })
 
   it('detects Secrets in inactive variants and stale saved source regardless of persistence consent', () => {

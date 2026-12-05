@@ -2,6 +2,7 @@ import { sourceMayContainSecret } from '../persistence/secrets'
 import type { StoredProject } from '../persistence/projectRepository'
 import { selectDisplayedGraph } from '../store/workspace'
 import type { useWorkspaceStore } from '../store/workspace'
+import type { LearningProgressRecord } from '../learning/types'
 
 type WorkspaceSnapshot = ReturnType<typeof useWorkspaceStore.getState>
 
@@ -40,6 +41,9 @@ export function createInventoryReport(state: WorkspaceSnapshot, exportedAt = new
 
 export function createRelationshipReport(state: WorkspaceSnapshot, exportedAt = new Date().toISOString()) {
   const graph = selectDisplayedGraph(state)
+  if (graph.nodes.some((node) => node.provenance === 'simulated')) {
+    throw new Error('Simulated graphs cannot be exported as project architecture.')
+  }
   return {
     format: 'kubecanvas-relationships-v1' as const,
     metadata: metadata(state, exportedAt),
@@ -54,6 +58,18 @@ export function createRelationshipReport(state: WorkspaceSnapshot, exportedAt = 
       synthetic: node.synthetic,
     })),
     relationships: graph.edges.map((edge) => ({ ...edge })),
+  }
+}
+
+export function createLearningProgressReport(
+  state: WorkspaceSnapshot,
+  progress: LearningProgressRecord,
+  exportedAt = new Date().toISOString(),
+) {
+  return {
+    format: 'kubecanvas-learning-v1' as const,
+    metadata: metadata(state, exportedAt),
+    progress,
   }
 }
 
