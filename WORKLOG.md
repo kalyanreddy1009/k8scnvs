@@ -444,6 +444,7 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - The Vite `[Unhandled error] Unknown Error: [object Event]` source was an application defect in both Worker clients: their `onerror` handlers recovered/rejected but left the cancelable `ErrorEvent` unhandled, allowing the browser/Vite error reporter to receive it.
 - Added `src/workers/workerErrors.test.ts` first. Both tests failed before the fix with `expected false to be true` for `event.defaultPrevented`; analysis rejection and layout fallback behavior were retained.
 - The fix calls `event.preventDefault()` in `analysisClient.ts` and `layoutClient.ts`. The focused regression then passed **2/2**; no worker recovery behavior was removed.
+- Real Chromium coverage aborts each worker URL independently and asserts the six-node fallback graph with no `pageerror`: `npx playwright test e2e/workers.spec.ts --reporter=line` passed **3/3 in 58.7s**, with no Vite unhandled-event line. The exact historical worker cannot be recovered from the single old log; Monaco remains a theoretical alternate source, but both application worker defects are closed.
 - M5 is approved with official Go SDKs, no helper network, Windows ACL/Job Object controls, and helper-absent compatibility. M6 remains design-only.
 
 **In progress:** M5 helper and browser integration, full gates, and independent security review.

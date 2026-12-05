@@ -44,3 +44,17 @@ test('obsolete analysis workers terminate and cannot replace the latest source',
   expect(stats.urls.some((url) => url.includes('analysis.worker'))).toBe(true)
   expect(stats.terminated).toBeGreaterThan(0)
 })
+
+for (const workerName of ['analysis.worker', 'layout.worker']) {
+  test(`${workerName} failure recovers without an unhandled browser error`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route(`**/${workerName}*`, (route) => route.abort())
+    await openApp(page)
+
+    await expect(page.locator('.react-flow__node')).toHaveCount(6)
+    await expect(page.getByText('storefront', { exact: true }).first()).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(errors).toEqual([])
+  })
+}
