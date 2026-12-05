@@ -70,6 +70,14 @@ describe('M2 safe ZIP ingestion', () => {
 })
 
 describe('M2 folder ingestion', () => {
+  it('continues to ignore non-YAML documentation', async () => {
+    const yaml = new File([deployment], 'deployment.yaml')
+    const readme = new File(['# ignored'], 'README.md')
+    await expect(readFolderFiles([yaml, readme])).resolves.toEqual([
+      { fileName: 'deployment.yaml', source: deployment },
+    ])
+  })
+
   it('preserves folder-relative YAML sources', async () => {
     const first = new File([deployment], 'deployment.yaml')
     Object.defineProperty(first, 'webkitRelativePath', { value: 'project/workloads/deployment.yaml' })
