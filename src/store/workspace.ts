@@ -131,6 +131,7 @@ interface WorkspaceState {
   activateFile: (fileId: string) => void
   importSource: (fileName: string, source: string) => void
   importFiles: (files: ManifestSource[]) => void
+  commitRenderedFiles: (input: { variantId?: string; name: string; files: ManifestSource[] }) => string | null
   analyzeNow: () => void
   markSaved: () => void
   selectNode: (nodeId: string | null) => void
@@ -493,6 +494,53 @@ export function createWorkspaceStore(
             schemaDiagnostics: [], schemaStatus: 'idle' as const,
           }
         })
+      },
+
+      commitRenderedFiles: (input) => {
+        if (input.files.length === 0) return null
+        const analysis = runAnalysis(input.files)
+        if (!analysis.valid || analysis.resources.length === 0) return null
+        const id = input.variantId ?? createId('variant')
+        let committed = false
+        set((state) => {
+          const existing = state.variants.find((variant) => variant.id === id)
+          if (input.variantId && !existing) return {}
+          const files = input.files.map((file) => createFile(file.fileName, file.source))
+          const activeFileId = files[0]!.id
+          const previous = existing ? analysisForVariant(existing) : undefined
+          const variant: WorkspaceVariant = {
+            id,
+            name: input.name.trim() || `Rendered variant ${state.variants.length + 1}`,
+            activeFileId,
+            files,
+            layout: existing?.layout ?? {},
+            layoutRevision: existing?.layoutRevision ?? 0,
+          }
+          const variants = existing
+            ? state.variants.map((candidate) => candidate.id === id ? variant : candidate)
+            : [...state.variants, variant]
+          committed = true
+          return {
+            variants,
+            activeVariantId: id,
+            files,
+            layout: { ...variant.layout },
+            ...activeFields(files, activeFileId, variants),
+            layoutResetSequence: state.layoutResetSequence + (existing ? 0 : 1),
+            workspaceRevision: state.workspaceRevision + 1,
+            currentAnalysis: analysis,
+            lastValidAnalysis: analysis,
+            changeSummary: summarizeConfigurationChange(previous, analysis),
+            selectedNodeId: null,
+            selectedEdgeId: null,
+            schemaDiagnostics: [],
+            schemaStatus: 'idle' as const,
+          }
+        })
+        if (!committed) return null
+        analysisWorker.cancel()
+        schemaSequence += 1
+        return id
       },
 
       analyzeNow: () => {
