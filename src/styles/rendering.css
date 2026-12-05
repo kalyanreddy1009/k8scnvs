@@ -1,0 +1,372 @@
+.helm-explorer-slot {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.helm-explorer-slot[hidden] {
+  display: none;
+}
+
+.render-workbench {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+.render-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.render-heading h1 {
+  margin: 2px 0 4px;
+  font-size: 20px;
+}
+
+.render-heading p,
+.render-notice,
+.render-results span,
+.empty-state p {
+  color: var(--secondary);
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.helper-status {
+  flex: none;
+  padding: 4px 8px;
+  color: var(--secondary);
+  font-size: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.helper-status.ready {
+  color: var(--info);
+}
+
+.render-workbench > .stale-banner {
+  margin: 12px 16px 0;
+}
+
+.render-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.render-tabs button {
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.render-tabs button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--selection-soft);
+  border-color: var(--selection);
+}
+
+.render-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(360px, 1fr);
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.render-configuration,
+.render-editor-panel,
+.render-results,
+.render-comparison-controls {
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.render-configuration,
+.render-editor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.render-import-actions,
+.render-actions,
+.render-results,
+.render-comparison-controls,
+.render-diff-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.render-configuration label,
+.render-editor-panel label,
+.render-comparison-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.render-configuration input:not([type="checkbox"]),
+.render-configuration select,
+.render-editor-panel select,
+.render-comparison-controls select {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  color: var(--text-soft);
+  background: var(--editor);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+select:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+
+.render-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.render-structure {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.render-structure summary {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.render-structure ul {
+  max-height: 160px;
+  overflow: auto;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.values-overrides {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.values-overrides legend {
+  padding: 0 4px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.values-overrides label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.values-overrides input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.render-source-editor {
+  height: 420px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.render-notice,
+.render-error {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.render-error {
+  color: var(--error);
+}
+
+.render-results,
+.render-comparison-controls {
+  margin: 0 16px 12px;
+}
+
+.render-results > strong {
+  color: var(--text);
+}
+
+.render-warnings {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.render-diff {
+  margin: 0 16px 16px;
+}
+
+.render-diff .change-summary {
+  margin: 0 0 12px;
+}
+
+.render-diff-legend {
+  margin-bottom: 8px;
+}
+
+.render-diff-legend span {
+  padding: 2px 6px;
+  font-size: 11px;
+  text-transform: capitalize;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.render-diff-legend .added,
+.render-diff-node.added {
+  border-color: #4b9c78;
+}
+
+.render-diff-legend .removed,
+.render-diff-node.removed {
+  border-color: var(--error);
+}
+
+.render-diff-legend .modified,
+.render-diff-node.modified {
+  border-color: var(--warning);
+}
+
+.render-diff-node.removed {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.render-diff-node {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-width: 2px;
+}
+
+.render-diff-node strong,
+.render-diff-node span,
+.render-diff-node small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.render-diff-node small {
+  color: var(--secondary);
+}
+
+.render-diff-canvas {
+  height: 420px;
+  overflow: hidden;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.render-diff-edge.removed {
+  stroke: var(--error);
+  stroke-dasharray: 5 4;
+}
+
+.render-diff-edge.added {
+  stroke: #4b9c78;
+}
+
+@media (max-width: 900px) {
+  .render-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .render-source-editor {
+    height: 360px;
+  }
+}
+
+@media (max-width: 680px) {
+  .render-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .render-heading p {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .render-tabs,
+  .render-layout {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .render-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .render-import-actions .button,
+  .render-actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .render-results,
+  .render-comparison-controls,
+  .render-diff {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  .render-comparison-controls label {
+    width: 100%;
+  }
+
+  .render-source-editor,
+  .render-diff-canvas {
+    height: 340px;
+  }
+}

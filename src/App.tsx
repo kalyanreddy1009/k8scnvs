@@ -19,6 +19,7 @@ import {
 const SourceEditor = lazy(() => import('./components/SourceEditor').then((module) => ({ default: module.SourceEditor })))
 const LearningLab = lazy(() => import('./components/LearningLab').then((module) => ({ default: module.LearningLab })))
 const SimulationLab = lazy(() => import('./components/SimulationLab').then((module) => ({ default: module.SimulationLab })))
+const HelmExplorer = lazy(() => import('./components/HelmExplorer').then((module) => ({ default: module.HelmExplorer })))
 
 type Theme = 'dark' | 'light'
 const THEME_STORAGE_KEY = 'kubecanvas-theme'
@@ -66,9 +67,11 @@ export default function App() {
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectionKey = `${selectedNodeId ?? ''}|${selectedEdgeId ?? ''}`
   const [destination, setDestination] = useState<ProductDestination>('architecture')
+  const [helmVisited, setHelmVisited] = useState(false)
   const returnVariantId = useRef<string | null>(null)
 
   function navigate(next: ProductDestination) {
+    if (next === 'helm') setHelmVisited(true)
     if (next === 'learning' && destination === 'architecture') returnVariantId.current = activeVariantId
     if (next === 'architecture' && destination === 'learning' && returnVariantId.current) {
       useWorkspaceStore.getState().activateVariant(returnVariantId.current)
@@ -257,12 +260,21 @@ export default function App() {
             <DiagnosticsPanel />
           </ErrorBoundary>
         </main>
-        ) : (
+        ) : destination === 'helm' ? null : (
           <ErrorBoundary>
             <Suspense fallback={<div className="lab-loading" role="status">Loading {destination === 'learning' ? 'Learning' : 'Simulation'} Lab…</div>}>
               {destination === 'learning' ? <LearningLab key={projectId} theme={theme} /> : <SimulationLab theme={theme} />}
             </Suspense>
           </ErrorBoundary>
+        )}
+        {helmVisited && (
+          <div className="helm-explorer-slot" hidden={destination !== 'helm'}>
+            <ErrorBoundary>
+              <Suspense fallback={<div className="lab-loading" role="status">Loading Helm Explorer…</div>}>
+                <HelmExplorer key={projectId} theme={theme} onOpenArchitecture={() => navigate('architecture')} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
         )}
       </div>
     </div>

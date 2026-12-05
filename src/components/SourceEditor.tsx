@@ -1,28 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import Editor, { loader } from '@monaco-editor/react'
+import Editor from '@monaco-editor/react'
 import type { Monaco } from '@monaco-editor/react'
 import * as monaco from '../../node_modules/monaco-editor/esm/vs/editor/editor.api.js'
-import '../../node_modules/monaco-editor/esm/vs/languages/definitions/yaml/register.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/browser/coreCommands.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/clipboard/browser/clipboard.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findController.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/folding/browser/folding.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/format/browser/formatActions.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/suggest/browser/suggestController.js'
-import '../../node_modules/monaco-editor/esm/vs/editor/contrib/wordOperations/browser/wordOperations.js'
-// shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
-import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'
+import './monacoSetup'
 import { Code2, Plus } from 'lucide-react'
 import type { Diagnostic } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
+import { defineThemes } from './monacoThemes'
 
 const EMPTY_DIAGNOSTICS: Diagnostic[] = []
-
-globalThis.MonacoEnvironment = {
-  getWorker: () => new EditorWorker(),
-}
-loader.config({ monaco })
 
 const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
   ariaLabel: 'Kubernetes YAML manifest editor',
@@ -46,61 +33,6 @@ const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
     verticalScrollbarSize: 10,
     horizontalScrollbarSize: 10,
   },
-}
-
-function defineThemes(instance: Monaco) {
-  instance.editor.defineTheme('kubecanvas-dark', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [
-      { token: 'key', foreground: 'A9BCF5' },
-      { token: 'type', foreground: 'A9BCF5' },
-      { token: 'string', foreground: 'C3D4B0' },
-      { token: 'number', foreground: 'D7B85C' },
-      { token: 'comment', foreground: '8792A3' },
-      { token: 'keyword', foreground: 'B697E6' },
-    ],
-    colors: {
-      'editor.background': '#0D0F12',
-      'editor.foreground': '#D9DDE3',
-      'editor.lineHighlightBackground': '#14171C',
-      'editorLineNumber.foreground': '#8792A3',
-      'editorLineNumber.activeForeground': '#9AA2AF',
-      'editorCursor.foreground': '#A9BCF5',
-      'editor.selectionBackground': '#34405E',
-      'editor.inactiveSelectionBackground': '#252D40',
-      'editorIndentGuide.background1': '#20242B',
-      'editorIndentGuide.activeBackground1': '#3B4350',
-      'editorWidget.background': '#14171C',
-      'editorWidget.border': '#30353E',
-    },
-  })
-  instance.editor.defineTheme('kubecanvas-light', {
-    base: 'vs',
-    inherit: true,
-    rules: [
-      { token: 'key', foreground: '425EAA' },
-      { token: 'type', foreground: '425EAA' },
-      { token: 'string', foreground: '4E6B35' },
-      { token: 'number', foreground: '866313' },
-      { token: 'comment', foreground: '5F6875' },
-      { token: 'keyword', foreground: '76509D' },
-    ],
-    colors: {
-      'editor.background': '#FAFAF8',
-      'editor.foreground': '#24272C',
-      'editor.lineHighlightBackground': '#F0F0ED',
-      'editorLineNumber.foreground': '#5F6875',
-      'editorLineNumber.activeForeground': '#555D68',
-      'editorCursor.foreground': '#425EAA',
-      'editor.selectionBackground': '#D7DFF2',
-      'editor.inactiveSelectionBackground': '#E7EBF3',
-      'editorIndentGuide.background1': '#E2E2DE',
-      'editorIndentGuide.activeBackground1': '#C4C8CE',
-      'editorWidget.background': '#FAFAF8',
-      'editorWidget.border': '#D5D6D2',
-    },
-  })
 }
 
 let languageProvidersRegistered = false

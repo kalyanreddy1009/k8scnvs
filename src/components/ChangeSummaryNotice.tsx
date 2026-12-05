@@ -1,7 +1,12 @@
 import { useWorkspaceStore } from '../store/workspace'
+import type { ConfigurationChangeSummary } from '../core'
 
-export function ChangeSummaryNotice() {
-  const summary = useWorkspaceStore((state) => state.changeSummary)
+export function ChangeSummaryNotice({ summary: providedSummary, removedRelationshipLabel = 'Disconnected relationships (Simulated overlay)' }: {
+  summary?: ConfigurationChangeSummary
+  removedRelationshipLabel?: string
+}) {
+  const storedSummary = useWorkspaceStore((state) => state.changeSummary)
+  const summary = providedSummary ?? storedSummary
   if (!summary) return null
   return (
     <section className="change-summary" aria-label="What changed" role="status">
@@ -15,7 +20,7 @@ export function ChangeSummaryNotice() {
       </details>
       {summary.removedEdgeIds.length > 0 && (
         <div className="disconnected-overlay">
-          <strong>Disconnected relationships (Simulated overlay)</strong>
+          <strong>{removedRelationshipLabel}</strong>
           <ul>
             {summary.removedEdgeIds.map((id) => <li key={id}>{id}</li>)}
           </ul>
