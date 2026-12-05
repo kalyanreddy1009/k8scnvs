@@ -10,6 +10,7 @@ export interface ConfigurationChangeSummary {
   details: string[]
   addedNodeIds: string[]
   removedNodeIds: string[]
+  modifiedNodeIds: string[]
   addedEdgeIds: string[]
   removedEdgeIds: string[]
 }
@@ -105,6 +106,47 @@ function changedPaths(previous: unknown, next: unknown, path: string, output: st
   output.push(path)
 }
 
+function graphSemantics(node: ResourceNode): Record<string, unknown> {
+  return {
+    id: node.id,
+    resourceId: node.resourceId,
+    kind: node.kind,
+    name: node.name,
+    namespace: node.namespace,
+    scope: node.scope,
+    category: node.category,
+    provenance: node.provenance,
+    labels: node.labels,
+    replicas: node.replicas,
+    containers: node.containers,
+    synthetic: node.synthetic,
+    nameIsPlaceholder: node.nameIsPlaceholder,
+    stale: node.stale,
+    memberCount: node.memberCount,
+    members: node.members?.map(graphSemantics),
+  }
+}
+
+function valuesChanged(previous: unknown, next: unknown): boolean {
+  const paths: string[] = []
+  changedPaths(previous, next, '', paths)
+  return paths.length > 0
+}
+
+function modifiedNodes(previous: AnalysisResult, next: AnalysisResult): string[] {
+  const previousNodes = new Map(previous.graph.nodes.map((node) => [node.id, node]))
+  const previousResources = new Map(previous.resources.map((resource) => [resource.id, resource]))
+  const nextResources = new Map(next.resources.map((resource) => [resource.id, resource]))
+  return next.graph.nodes.flatMap((node) => {
+    const oldNode = previousNodes.get(node.id)
+    if (!oldNode) return []
+    const oldResource = previousResources.get(node.id)
+    const resource = nextResources.get(node.id)
+    const rawChanged = oldResource && resource ? valuesChanged(oldResource.raw, resource.raw) : false
+    return rawChanged || valuesChanged(graphSemantics(oldNode), graphSemantics(node)) ? [node.id] : []
+  })
+}
+
 function configurationFieldChanges(previous: AnalysisResult, next: AnalysisResult): string[] {
   const previousResources = new Map(previous.resources.map((resource) => [resource.id, resource]))
   const changes: string[] = []
@@ -139,6 +181,7 @@ export function summarizeConfigurationChange(
       details,
       addedNodeIds: next.graph.nodes.map((node) => node.id),
       removedNodeIds: [],
+      modifiedNodeIds: [],
       addedEdgeIds: next.graph.edges.map((edge) => edge.id),
       removedEdgeIds: [],
     }
@@ -226,6 +269,7 @@ export function summarizeConfigurationChange(
     details,
     addedNodeIds: addedNodes.map((node) => node.id),
     removedNodeIds: removedNodes.map((node) => node.id),
+    modifiedNodeIds: modifiedNodes(previous, next),
     addedEdgeIds: addedEdges.map((edge) => edge.id),
     removedEdgeIds: removedEdges.map((edge) => edge.id),
   }

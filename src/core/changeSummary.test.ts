@@ -42,6 +42,7 @@ describe('configuration change summaries', () => {
     expect(result.headline).toContain('7 relationships')
     expect(result.addedNodeIds).toHaveLength(6)
     expect(result.addedEdgeIds).toHaveLength(7)
+    expect(result.modifiedNodeIds).toEqual([])
   })
 
   it('derives scaling, expected Pod/container, and selector changes from the real diff', () => {
@@ -71,6 +72,7 @@ describe('configuration change summaries', () => {
     const before = analyzeManifest(source())
     const same = summarizeConfigurationChange(before, analyzeManifest(source()))
     expect(same.headline).toContain('No graph semantics changed')
+    expect(same.modifiedNodeIds).toEqual([])
     const invalid = summarizeConfigurationChange(before, analyzeManifest('kind: Pod\nmetadata: [broken'))
     expect(invalid.headline).toContain('validation')
     expect(invalid.details.join(' ')).toContain('error')
@@ -83,6 +85,8 @@ describe('configuration change summaries', () => {
     const result = summarizeConfigurationChange(before, after)
     expect(result.details.join(' ')).toContain('containers[0].image')
     expect(result.details.join(' ')).toContain('stringData.token')
+    expect(result.modifiedNodeIds).toContain('apps/Deployment/default/web')
+    expect(result.modifiedNodeIds).toContain('/Secret/default/credentials')
     expect(JSON.stringify(result)).not.toContain(secret)
     expect(JSON.stringify(result)).not.toContain(afterSecret)
   })
