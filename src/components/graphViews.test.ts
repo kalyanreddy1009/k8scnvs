@@ -78,4 +78,10 @@ describe('M3 seven graph views', () => {
     const nodes = boundaryGroups([nodeWithSchedule, worker], 'cluster')
     expect(nodes.get('worker')?.map((node) => node.id)).toEqual([nodeWithSchedule.id, worker.id])
   })
+
+  it('keeps unknown-scope custom resources out of Cluster scope', () => {
+    const custom = node('example.com/ConfigMap//custom', 'ConfigMap', 'custom', { scope: 'unknown', namespace: '', category: 'unknown' })
+    expect(boundaryGroups([custom], 'namespace').get('Scope unknown')?.map((node) => node.id)).toEqual([custom.id])
+    expect(boundaryGroups([custom], 'namespace').has('Cluster scope')).toBe(false)
+  })
 })

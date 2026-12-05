@@ -119,7 +119,9 @@ function NodeInspector({
   const source = node.source ?? declaredResource?.source
   const redactedRaw = useMemo(() => node.raw ? redactResource(node.raw) : undefined, [node.raw])
   const apiVersion = declaredResource?.apiVersion ?? (typeof redactedRaw?.apiVersion === 'string' ? redactedRaw.apiVersion : '')
-  const kindModule = getKindModule(apiVersion, node.kind) ?? [...kindRegistry.values()].find((module) => module.kind === node.kind)
+  const kindModule = getKindModule(apiVersion, node.kind) ?? (node.synthetic
+    ? [...kindRegistry.values()].find((module) => module.kind === node.kind)
+    : undefined)
   const explanation = kindModule ?? {
     kind: node.kind || 'Kubernetes resource',
     summary: '',
@@ -127,8 +129,13 @@ function NodeInspector({
   }
   const configuration = Object.fromEntries(Object.entries(redactedRaw ?? {}).filter(([key]) =>
     key !== 'apiVersion' && key !== 'kind' && key !== 'metadata'))
+  const template = isRecord(declaredResource?.spec.template) ? declaredResource.spec.template : undefined
+  const templateMetadata = isRecord(template?.metadata) ? template.metadata : undefined
+  const ownAnnotations = isRecord(redactedRaw?.metadata) ? redactedRaw.metadata.annotations : undefined
   const annotations = redactedAnnotations(
-    declaredResource?.annotations ?? (isRecord(redactedRaw?.metadata) ? redactedRaw.metadata.annotations : {}),
+    node.synthetic
+      ? ownAnnotations ?? templateMetadata?.annotations ?? {}
+      : declaredResource?.annotations ?? ownAnnotations ?? {},
   )
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'overview', label: 'Overview' },
@@ -138,9 +145,10 @@ function NodeInspector({
     ...(!node.synthetic && redactedRaw ? [{ id: 'yaml' as const, label: 'YAML' }] : []),
     { id: 'explanation', label: 'Explanation' },
   ]
+  const selectedTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : 'overview'
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const currentIndex = tabs.findIndex((tab) => tab.id === activeTab)
+    const currentIndex = tabs.findIndex((tab) => tab.id === selectedTab)
     let nextIndex: number | undefined
     if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length
     if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length
@@ -173,10 +181,10 @@ function NodeInspector({
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={activeTab === tab.id}
+            aria-selected={selectedTab === tab.id}
             aria-controls={`panel-${tab.id}`}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            className={activeTab === tab.id ? 'active' : ''}
+            tabIndex={selectedTab === tab.id ? 0 : -1}
+            className={selectedTab === tab.id ? 'active' : ''}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={handleTabKeyDown}
           >
@@ -186,12 +194,12 @@ function NodeInspector({
       </div>
       <div
         className="inspector-tab-content"
-        id={`panel-${activeTab}`}
+        id={`panel-${selectedTab}`}
         role="tabpanel"
-        aria-labelledby={`tab-${activeTab}`}
+        aria-labelledby={`tab-${selectedTab}`}
         tabIndex={0}
       >
-        {activeTab === 'overview' && (
+        {selectedTab === 'overview' && (
           <div className="inspector-section-stack">
             <dl className="detail-list">
               <div><dt>Kind</dt><dd>{node.kind}</dd></div>
@@ -235,15 +243,15 @@ function NodeInspector({
             )}
           </div>
         )}
-        {activeTab === 'configuration' && (
+        {selectedTab === 'configuration' && (
           <section className="yaml-inspector" aria-label="Redacted configuration">
             <pre><code>{YAML.stringify(configuration)}</code></pre>
           </section>
         )}
-        {activeTab === 'relationships' && (
+        {selectedTab === 'relationships' && (
           <RelationshipList node={node} relationships={graph.edges} />
         )}
-        {activeTab === 'yaml' && (
+        {selectedTab === 'yaml' && (
           <section className="yaml-inspector">
             {node.synthetic ? (
               <div className="derived-note">
@@ -260,7 +268,7 @@ function NodeInspector({
             )}
           </section>
         )}
-        {activeTab === 'explanation' && (
+        {selectedTab === 'explanation' && (
           <section className="explanation-panel">
             <span className="eyebrow">Concept</span>
             <h3>{explanation.kind}</h3>

@@ -49,6 +49,7 @@ import {
 } from '../store/workspace'
 import {
   edgeLabelOffsets,
+  mergeGraphLayouts,
   orderResourceNodes,
   planGraphLayout,
   relationshipTypes,
@@ -299,6 +300,10 @@ function topologyFor(
   })
 }
 
+function boundaryKey(mode: 'namespace' | 'cluster', label: string): string {
+  return `${mode}:${label}`
+}
+
 function collapsedResourceIds(
   resources: CoreResourceNode[],
   mode: GraphViewMode,
@@ -307,7 +312,7 @@ function collapsedResourceIds(
   const ids = new Set<string>()
   if (mode !== 'namespace' && mode !== 'cluster') return ids
   for (const [label, nodes] of boundaryGroups(resources, mode)) {
-    if (collapsed.has(label)) for (const node of nodes) ids.add(node.id)
+    if (collapsed.has(boundaryKey(mode, label))) for (const node of nodes) ids.add(node.id)
   }
   return ids
 }
@@ -377,8 +382,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
 
   const minimapColors = theme === 'light' ? lightCategoryColors : categoryColors
   const labelOffsets = useMemo(() => edgeLabelOffsets(viewGraph.edges), [viewGraph.edges])
+  const collapsedIds = useMemo(
+    () => collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries),
+    [viewGraph.nodes, viewMode, collapsedBoundaries],
+  )
   const edges = useMemo<CanvasEdge[]>(() => {
-    const collapsedIds = collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries)
     return viewGraph.edges.flatMap((relationship) => {
       if (collapsedIds.has(relationship.source) || collapsedIds.has(relationship.target)) return []
       return [{
@@ -410,7 +418,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         },
       }]
     })
-  }, [viewGraph.nodes, viewGraph.edges, viewMode, collapsedBoundaries, selectedEdgeId, labelOffsets, selectEdge, theme, highlightType])
+  }, [viewGraph.edges, collapsedIds, selectedEdgeId, labelOffsets, selectEdge, theme, highlightType])
 
   useEffect(() => {
     graphRef.current = viewGraph
@@ -428,9 +436,20 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     selectedNodeRef.current = selectedNodeId
   }, [selectedNodeId])
 
+  useEffect(() => {
+    const state = useWorkspaceStore.getState()
+    const visibleNodes = new Set(viewGraph.nodes.filter((node) => !collapsedIds.has(node.id)).map((node) => node.id))
+    const selectedEdge = state.selectedEdgeId
+      ? viewGraph.edges.find((edge) => edge.id === state.selectedEdgeId)
+      : undefined
+    if ((state.selectedNodeId && !visibleNodes.has(state.selectedNodeId)) ||
+      (state.selectedEdgeId && (!selectedEdge || !visibleNodes.has(selectedEdge.source) || !visibleNodes.has(selectedEdge.target)))) {
+      clearSelection()
+    }
+  }, [viewGraph, collapsedIds, clearSelection])
+
   const displayNodes = useMemo<CanvasNode[]>(() => {
     const resources = new Map(viewGraph.nodes.map((resource) => [resource.id, resource]))
-    const collapsedIds = collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries)
     return nodes.flatMap((node) => {
       const resource = resources.get(node.id)
       if (!resource || collapsedIds.has(node.id)) return []
@@ -452,7 +471,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         },
       }]
     })
-  }, [viewGraph.nodes, nodes, expandedGroups, viewMode, collapsedBoundaries])
+  }, [viewGraph.nodes, nodes, expandedGroups, collapsedIds])
 
   const boundaries = useMemo<BoundaryProjection[]>(() => {
     if (viewMode !== 'namespace' && viewMode !== 'cluster') return []
@@ -468,6 +487,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       const minY = Math.min(...positions.map((position) => position.y))
       const maxX = Math.max(...positions.map((position) => position.x))
       const maxY = Math.max(...positions.map((position) => position.y + position.height))
+      const key = boundaryKey(viewMode, label)
       result.push({
         id: `boundary-${label}`,
         position: { x: minX - 18, y: minY - 32 },
@@ -475,11 +495,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         height: maxY - minY + 48,
         data: {
           label,
-          collapsed: collapsedBoundaries.has(label),
+          collapsed: collapsedBoundaries.has(key),
           onToggle: () => setCollapsedBoundaries((current) => {
             const next = new Set(current)
-            if (next.has(label)) next.delete(label)
-            else next.add(label)
+            if (next.has(key)) next.delete(key)
+            else next.add(key)
             return next
           }),
         },
@@ -518,8 +538,9 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     const currentGraph = graphRef.current
 
     if (currentGraph.nodes.length === 0) {
-      fullLayoutRef.current = true
-      setNodes([])
+      if (graph.nodes.length === 0) {
+        fullLayoutRef.current = true
+      }
       setLayoutError(null)
       setLayoutStatus('empty')
       return () => {
@@ -527,12 +548,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       }
     }
 
-    const previousPositions = resetLayout
-      ? currentGraph.nodes.flatMap((resource) => {
-          const position = savedLayoutRef.current[resource.id]
-          return position ? [{ id: resource.id, position }] : []
-        })
-      : nodesRef.current.map((node) => ({ id: node.id, position: node.position }))
+    const previousNodes = new Map(nodesRef.current.map((node) => [node.id, node.position]))
+    const previousPositions = currentGraph.nodes.flatMap((resource) => {
+      const position = savedLayoutRef.current[resource.id] ?? (resetLayout ? undefined : previousNodes.get(resource.id))
+      return position ? [{ id: resource.id, position }] : []
+    })
     const fullLayout = (fullLayoutRef.current || nodesRef.current.length === 0) && previousPositions.length === 0
     const plan = planGraphLayout(previousPositions, currentGraph.nodes, fullLayout)
     if (!fullLayout && plan.newResourceIds.length === 0 && !resetLayout) {
@@ -540,7 +560,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         const previousNode = current.find((node) => node.id === resource.id)
         return previousNode
           ? { ...previousNode, data: { ...previousNode.data, resource } }
-          : createNode(resource)
+          : { ...createNode(resource), position: plan.positions.get(resource.id)! }
       }))
       setLayoutStatus('ready')
       return () => {
@@ -611,7 +631,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           setLayoutStatus('ready')
         })
         saveLayout(
-          Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])),
+          mergeGraphLayouts(
+            useWorkspaceStore.getState().layout,
+            Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])),
+          ),
           { automatic: layoutIsAutomaticRef.current },
         )
         layoutIsAutomaticRef.current = true
@@ -639,7 +662,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       layoutJob.cancel()
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout])
+  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout, graph.nodes.length])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
@@ -813,8 +836,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         {layoutStatus === 'empty' && (
           <div className="graph-state explicit-state">
             <Network size={24} aria-hidden="true" />
-            <strong>No resources to display</strong>
-            <span>Add valid Kubernetes YAML to build the architecture.</span>
+            <strong>{graph.nodes.length > 0 ? 'No resources match this view or filter' : 'No resources to display'}</strong>
+            <span>{graph.nodes.length > 0 ? 'Clear the filter or choose another view.' : 'Add valid Kubernetes YAML to build the architecture.'}</span>
           </div>
         )}
         {layoutStatus === 'error' && (

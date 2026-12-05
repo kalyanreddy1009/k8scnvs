@@ -37,6 +37,13 @@ export function planGraphLayout(
   }
 }
 
+export function mergeGraphLayouts(
+  saved: Record<string, { x: number; y: number }>,
+  laidOut: Record<string, { x: number; y: number }>,
+): Record<string, { x: number; y: number }> {
+  return { ...saved, ...laidOut }
+}
+
 export function orderResourceNodes(resources: ResourceNode[]): ResourceNode[] {
   return resources
     .map((resource, index) => ({ resource, index }))

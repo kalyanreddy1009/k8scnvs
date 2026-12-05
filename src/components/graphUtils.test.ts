@@ -3,6 +3,7 @@ import type { ResourceNode, ResourceRelationship } from '../core'
 import {
   edgeLabelOffsets,
   orderResourceNodes,
+  mergeGraphLayouts,
   planGraphLayout,
   relationshipTypes,
 } from './graphUtils'
@@ -49,6 +50,15 @@ describe('M1.13 incremental graph layout', () => {
     expect(result.fullLayout).toBe(true)
     expect(result.newResourceIds).toEqual(['pod-1', 'pod-2'])
     expect(result.positions.size).toBe(0)
+  })
+})
+
+describe('M3 filtered layout preservation', () => {
+  it('keeps dragged positions for resources hidden by the current view', () => {
+    expect(mergeGraphLayouts(
+      { service: { x: 480, y: 320 }, pod: { x: 20, y: 40 } },
+      { pod: { x: 20, y: 40 } },
+    )).toEqual({ service: { x: 480, y: 320 }, pod: { x: 20, y: 40 } })
   })
 })
 

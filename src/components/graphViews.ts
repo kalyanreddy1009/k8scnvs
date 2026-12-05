@@ -80,7 +80,7 @@ export function boundaryGroups(nodes: ResourceNode[], mode: 'namespace' | 'clust
   for (const node of nodes) {
     let key: string
     if (mode === 'namespace') {
-      key = node.scope === 'cluster' ? 'Cluster scope' : node.namespace || 'Cluster scope'
+      key = node.scope === 'cluster' ? 'Cluster scope' : node.scope === 'unknown' ? 'Scope unknown' : node.namespace || 'Scope unknown'
     } else if (mode === 'cluster' && node.kind === 'Node') {
       key = node.name
     } else if (isRecord(node.raw?.spec) && typeof node.raw.spec.nodeName === 'string' && node.raw.spec.nodeName !== '') {
