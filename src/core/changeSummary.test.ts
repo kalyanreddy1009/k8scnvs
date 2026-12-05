@@ -76,6 +76,17 @@ describe('configuration change summaries', () => {
     expect(invalid.details.join(' ')).toContain('error')
   })
 
+  it('reports field-level image and Secret changes without either value', () => {
+    const before = analyzeManifest(`${source()}---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  token: ${secret}\n`)
+    const afterSecret = 'change-summary-secret-replacement'
+    const after = analyzeManifest(`${source().replace('nginx:1.27', 'nginx:1.28')}---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  token: ${afterSecret}\n`)
+    const result = summarizeConfigurationChange(before, after)
+    expect(result.details.join(' ')).toContain('containers[0].image')
+    expect(result.details.join(' ')).toContain('stringData.token')
+    expect(JSON.stringify(result)).not.toContain(secret)
+    expect(JSON.stringify(result)).not.toContain(afterSecret)
+  })
+
   it('handles added/removed resources and never reads Secret values or mutates analyses', () => {
     const before = analyzeManifest(source())
     const next = analyzeManifest(`${source()}---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  token: ${secret}\n`)

@@ -1,3 +1,4 @@
+import { isRecord } from './model'
 import type {
   AnalysisResult,
   ResourceNode,
@@ -89,6 +90,34 @@ function relationshipDetail(
   return `${action} ${edge.type} relationship: ${source} → ${target}.`
 }
 
+function changedPaths(previous: unknown, next: unknown, path: string, output: string[]): void {
+  if (Object.is(previous, next)) return
+  if (Array.isArray(previous) && Array.isArray(next)) {
+    const length = Math.max(previous.length, next.length)
+    for (let index = 0; index < length; index += 1) changedPaths(previous[index], next[index], `${path}[${index}]`, output)
+    return
+  }
+  if (isRecord(previous) && isRecord(next)) {
+    const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
+    for (const key of keys) changedPaths(previous[key], next[key], `${path}.${key}`, output)
+    return
+  }
+  output.push(path)
+}
+
+function configurationFieldChanges(previous: AnalysisResult, next: AnalysisResult): string[] {
+  const previousResources = new Map(previous.resources.map((resource) => [resource.id, resource]))
+  const changes: string[] = []
+  for (const resource of next.resources) {
+    const old = previousResources.get(resource.id)
+    if (!old) continue
+    const paths: string[] = []
+    changedPaths(old.raw, resource.raw, '', paths)
+    for (const path of paths) changes.push(`Changed ${resource.kind} ${resource.namespace ? `${resource.namespace}/` : ''}${resource.name}${path} (values omitted).`)
+  }
+  return changes
+}
+
 export function summarizeConfigurationChange(
   previous: AnalysisResult | undefined,
   next: AnalysisResult,
@@ -127,6 +156,7 @@ export function summarizeConfigurationChange(
   })
   const previousTotals = expectedTotals(previous)
   const nextTotals = expectedTotals(next)
+  const fieldChanges = configurationFieldChanges(previous, next)
   const details: string[] = []
 
   if (!next.valid) {
@@ -148,6 +178,7 @@ export function summarizeConfigurationChange(
   if (previousTotals.containers !== nextTotals.containers) {
     details.push(totalTransition('container instance', previousTotals.containers, nextTotals.containers))
   }
+  details.push(...fieldChanges)
   for (const node of addedNodes) details.push(`Added ${resourceDescription(node)}.`)
   for (const node of removedNodes) details.push(`Removed ${resourceDescription(node)}.`)
   for (const edge of addedEdges) {
@@ -169,6 +200,7 @@ export function summarizeConfigurationChange(
   if (removedNodes.length > 0) changes.push(`${counted(removedNodes.length, 'resource')} removed`)
   if (addedEdges.length > 0) changes.push(`${counted(addedEdges.length, 'relationship')} added`)
   if (removedEdges.length > 0) changes.push(`${counted(removedEdges.length, 'relationship')} removed`)
+  if (fieldChanges.length > 0) changes.push(`${counted(fieldChanges.length, 'configuration field')} updated`)
 
   const headlineReplica = replicaChanges.find(({ node }) => node.provenance === 'declared') ?? replicaChanges[0]
   if (headlineReplica) {
