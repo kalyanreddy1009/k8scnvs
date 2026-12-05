@@ -1887,6 +1887,420 @@ pre {
   }
 }
 
+.lab-loading {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--secondary);
+}
+
+.learning-lab,
+.simulation-lab {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lab-heading {
+  flex: none;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.lab-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+
+.learning-layout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 210px minmax(300px, 0.85fr) minmax(360px, 1.15fr);
+}
+
+.curriculum {
+  overflow: auto;
+  padding: 12px 8px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.curriculum h2 {
+  margin: 12px 8px 6px;
+  color: var(--secondary);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.curriculum button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 10px;
+  color: var(--text-soft);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.curriculum button.selected,
+.lesson-resources button.selected {
+  background: var(--selection-soft);
+  border-color: var(--selection);
+}
+
+.curriculum small {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.lesson-workspace {
+  overflow: auto;
+  padding: 16px;
+}
+
+.lesson-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lesson-heading h2 {
+  margin: 3px 0;
+  font-size: 19px;
+}
+
+.lesson-heading p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lesson-workspace progress {
+  width: 100%;
+  height: 6px;
+  margin: 12px 0;
+}
+
+.lesson-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lesson-tabs button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px;
+  color: var(--secondary);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lesson-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--selection);
+}
+
+.lesson-panel {
+  min-height: 150px;
+  line-height: 1.6;
+}
+
+.lesson-panel > p,
+.lesson-instruction p {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.lesson-resources {
+  display: grid;
+  gap: 6px;
+}
+
+.lesson-resources button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  color: var(--text-soft);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.lesson-resources span,
+.lesson-resources small {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.lesson-flow,
+.simulation-steps {
+  padding-left: 22px;
+}
+
+.lesson-flow li {
+  margin-bottom: 12px;
+}
+
+.lesson-flow span {
+  display: block;
+  color: var(--selection);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.lesson-instruction code {
+  display: block;
+  max-width: 100%;
+  margin: 6px 0;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 11px;
+}
+
+.knowledge-check {
+  display: grid;
+  gap: 10px;
+  border: 0;
+}
+
+.knowledge-check label,
+.context-picker,
+.simulation-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.lesson-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.lesson-footer span {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.lesson-live {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  border-left: 1px solid var(--border);
+}
+
+.lesson-live > .graph-panel,
+.lesson-live > .source-editor,
+.simulation-editor > .source-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.lesson-live > .inspector {
+  overflow: auto;
+}
+
+.lesson-placeholder {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--secondary);
+  text-align: center;
+}
+
+.lesson-placeholder h3,
+.lesson-placeholder p {
+  margin: 0;
+}
+
+.context-picker {
+  margin-bottom: 10px;
+}
+
+.context-picker select,
+.simulation-controls select,
+.simulation-controls input {
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--text-soft);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.lab-notice {
+  padding: 8px 16px;
+  color: var(--text-soft);
+  background: var(--selection-soft);
+  border-top: 1px solid var(--selection);
+  font-size: 12px;
+}
+
+.simulation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.simulation-controls label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.simulation-boundary {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--secondary);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.simulation-editor {
+  min-height: 320px;
+  display: flex;
+}
+
+.simulation-results {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
+  overflow: hidden;
+}
+
+.simulation-explanation,
+.simulation-graph {
+  overflow: auto;
+  padding: 16px;
+}
+
+.simulation-explanation h2 {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.simulation-badge {
+  display: inline-block;
+  padding: 3px 7px;
+  color: var(--warning);
+  background: var(--surface);
+  border: 1px solid var(--warning);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.simulation-steps li {
+  margin-bottom: 14px;
+  padding: 10px;
+  background: var(--surface);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.simulation-steps li.blocked {
+  border-left-color: var(--error);
+}
+
+.simulation-steps li.expected {
+  border-left-color: var(--selection);
+}
+
+.simulation-steps li > span {
+  color: var(--secondary);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.simulation-steps h3,
+.simulation-steps p {
+  margin: 4px 0;
+}
+
+.simulation-steps p,
+.simulation-steps li li,
+.simulation-graph li,
+.simulation-nodes span {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.simulation-graph {
+  border-left: 1px solid var(--border);
+}
+
+.simulation-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.simulation-nodes article {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px dashed var(--warning);
+  border-radius: var(--radius-control);
+}
+
 @media (max-width: 1200px) {
   .workspace {
     grid-template-columns: 208px minmax(0, 1fr);
@@ -1927,6 +2341,38 @@ pre {
 }
 
 @media (max-width: 900px) {
+  .learning-lab,
+  .simulation-lab {
+    overflow: auto;
+  }
+
+  .learning-layout,
+  .simulation-results {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .curriculum {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lesson-workspace {
+    overflow: visible;
+  }
+
+  .lesson-live {
+    min-height: 480px;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .simulation-graph {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
   .topbar-statuses {
     margin-left: auto;
   }
@@ -1976,6 +2422,15 @@ pre {
 }
 
 @media (max-width: 680px) {
+  .lab-heading,
+  .lesson-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .change-summary details {
+    margin-left: 0;
+  }
   .mobile-explorer-trigger {
     display: inline-grid;
   }

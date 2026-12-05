@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { GraphCanvas } from './components/GraphCanvas'
 import { Inspector } from './components/Inspector'
 import { NavigationRail } from './components/NavigationRail'
+import type { ProductDestination } from './components/NavigationRail'
 import { ProjectExplorer } from './components/ProjectExplorer'
 import { TopBar } from './components/TopBar'
 import {
@@ -16,6 +17,8 @@ import {
 } from './store/workspace'
 
 const SourceEditor = lazy(() => import('./components/SourceEditor').then((module) => ({ default: module.SourceEditor })))
+const LearningLab = lazy(() => import('./components/LearningLab').then((module) => ({ default: module.LearningLab })))
+const SimulationLab = lazy(() => import('./components/SimulationLab').then((module) => ({ default: module.SimulationLab })))
 
 type Theme = 'dark' | 'light'
 const THEME_STORAGE_KEY = 'kubecanvas-theme'
@@ -62,6 +65,17 @@ export default function App() {
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectionKey = `${selectedNodeId ?? ''}|${selectedEdgeId ?? ''}`
+  const [destination, setDestination] = useState<ProductDestination>('architecture')
+  const returnVariantId = useRef<string | null>(null)
+
+  function navigate(next: ProductDestination) {
+    if (next === 'learning' && destination === 'architecture') returnVariantId.current = activeVariantId
+    if (next === 'architecture' && destination === 'learning' && returnVariantId.current) {
+      useWorkspaceStore.getState().activateVariant(returnVariantId.current)
+      returnVariantId.current = null
+    }
+    setDestination(next)
+  }
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -181,7 +195,8 @@ export default function App() {
         explorerTriggerRef={explorerTriggerRef}
       />
       <div className="app-body">
-        <NavigationRail />
+        <NavigationRail destination={destination} onNavigate={navigate} />
+        {destination === 'architecture' ? (
         <main className="workbench" aria-label="KubeCanvas architecture workbench">
           <ErrorBoundary>
             {showingLastValid && (
@@ -242,6 +257,13 @@ export default function App() {
             <DiagnosticsPanel />
           </ErrorBoundary>
         </main>
+        ) : (
+          <ErrorBoundary>
+            <Suspense fallback={<div className="lab-loading" role="status">Loading {destination === 'learning' ? 'Learning' : 'Simulation'} Lab…</div>}>
+              {destination === 'learning' ? <LearningLab key={projectId} theme={theme} /> : <SimulationLab theme={theme} />}
+            </Suspense>
+          </ErrorBoundary>
+        )}
       </div>
     </div>
   )

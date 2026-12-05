@@ -1,0 +1,299 @@
+import { useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { Check, GraduationCap, RotateCcw } from 'lucide-react'
+import { analyzeManifest } from '../core'
+import { lessonCatalog } from '../learning/catalog'
+import { LESSON_PARTS } from '../learning/types'
+import type { LessonPartId, LearningProgressRecord } from '../learning/types'
+import { loadLearningProgress, resetLearningProgress, updateLessonProgress } from '../learning/progress'
+import { useWorkspaceStore } from '../store/workspace'
+import { ChangeSummaryNotice } from './ChangeSummaryNotice'
+import { GraphCanvas } from './GraphCanvas'
+import { Inspector } from './Inspector'
+import { SourceEditor } from './SourceEditor'
+
+function blankProgress(projectId: string): LearningProgressRecord {
+  return { schemaVersion: 1, projectId, lessons: {} }
+}
+
+export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
+  const projectId = useWorkspaceStore((state) => state.projectId)
+  const analysis = useWorkspaceStore((state) => state.currentAnalysis ?? state.lastValidAnalysis)
+  const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
+  const selectNode = useWorkspaceStore((state) => state.selectNode)
+  const setViewMode = useWorkspaceStore((state) => state.setViewMode)
+  const [initial] = useState(() => {
+    try {
+      const record = loadLearningProgress(projectId, lessonCatalog)
+      return { record, error: null as string | null }
+    } catch (error) {
+      return { record: blankProgress(projectId), error: error instanceof Error ? error.message : 'Learning progress could not be loaded.' }
+    }
+  })
+  const [lessonId, setLessonId] = useState(initial.record.lastLessonId ?? 'deployments')
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null)
+  const [activePart, setActivePart] = useState<LessonPartId>('concept')
+  const [contextId, setContextId] = useState<string | null>(null)
+  const [progress, setProgress] = useState<LearningProgressRecord>(initial.record)
+  const [notice, setNotice] = useState<string | null>(initial.error)
+  const lesson = lessonCatalog.find((candidate) => candidate.id === lessonId) ?? lessonCatalog[0]!
+  const lessonProgress = progress.lessons[lesson.id]
+  const completedParts = lessonProgress?.completedParts ?? []
+  const contextAnalyses = useMemo(() => Object.fromEntries((lesson.contexts ?? []).map((context) => [
+    context.id, analyzeManifest(context.source),
+  ])), [lesson])
+
+  function save(lessonToSave: string, update: Parameters<typeof updateLessonProgress>[0]['update']) {
+    try {
+      setProgress(updateLessonProgress({ projectId, lessonId: lessonToSave, lessons: lessonCatalog, update }))
+      setNotice(null)
+      return true
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Learning progress could not be saved.')
+      return false
+    }
+  }
+
+  function chooseLesson(id: string) {
+    setLessonId(id)
+    setActivePart('concept')
+    setContextId(null)
+    const next = lessonCatalog.find((candidate) => candidate.id === id)!
+    setProgress((current) => ({ ...current, lastLessonId: id }))
+    save(id, { completedParts: progress.lessons[id]?.completedParts ?? [] })
+    setViewMode(next.viewMode)
+  }
+
+  function startLesson() {
+    const state = useWorkspaceStore.getState()
+    const variantName = `lesson:${lesson.id}`
+    const existing = state.variants.find((variant) => variant.name === variantName)
+    if (existing) state.activateVariant(existing.id)
+    else {
+      state.createVariant(variantName)
+      useWorkspaceStore.getState().importSource(`${lesson.id}.yaml`, lesson.source)
+    }
+    setViewMode(lesson.viewMode)
+    setActiveLessonId(lesson.id)
+    setActivePart('concept')
+    save(lesson.id, { completedParts: progress.lessons[lesson.id]?.completedParts ?? [] })
+  }
+
+  function chooseContext(id: string) {
+    const context = lesson.contexts?.find((candidate) => candidate.id === id)
+    if (!context) return
+    useWorkspaceStore.getState().importSource(`${lesson.id}-${id}.yaml`, context.source)
+    setContextId(id)
+  }
+
+  function markComplete(part: LessonPartId) {
+    const completed = new Set([...completedParts, part])
+    save(lesson.id, { completedParts: [...completed], ...(part === 'check' ? { answerCorrect: lessonProgress?.answerCorrect } : {}) })
+  }
+
+  function answer(optionId: string) {
+    const correct = optionId === lesson.check.answerId
+    const completed = new Set([...completedParts, 'check' as const])
+    save(lesson.id, { answerId: optionId, answerCorrect: correct, completedParts: [...completed] })
+  }
+
+  function validateChallenge() {
+    if (!analysis) {
+      setNotice('The lesson has no analysis yet. Wait for the current YAML to finish processing.')
+      return
+    }
+    if (lesson.challenge.success({ analysis, contextAnalyses })) {
+      const completed = new Set([...completedParts, 'challenge' as const])
+      if (save(lesson.id, { challengeCompleted: true, completedParts: [...completed] })) {
+        setNotice('Challenge complete. The real graph satisfies every lesson predicate.')
+      }
+    } else {
+      setNotice('The graph does not satisfy the challenge yet. Review the source diff and relationships, then try again.')
+    }
+  }
+
+  function resetProgress(lessonToReset?: string) {
+    try {
+      resetLearningProgress(projectId, lessonToReset, lessonCatalog)
+      setProgress(loadLearningProgress(projectId, lessonCatalog))
+      setNotice(lessonToReset ? 'Lesson progress reset.' : 'All learning progress reset.')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Learning progress could not be reset.')
+    }
+  }
+
+  function tabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const index = LESSON_PARTS.findIndex((part) => part.id === activePart)
+    let next: number | undefined
+    if (event.key === 'ArrowRight') next = (index + 1) % LESSON_PARTS.length
+    if (event.key === 'ArrowLeft') next = (index - 1 + LESSON_PARTS.length) % LESSON_PARTS.length
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = LESSON_PARTS.length - 1
+    if (next === undefined) return
+    event.preventDefault()
+    const part = LESSON_PARTS[next]!
+    setActivePart(part.id)
+    document.getElementById(`lesson-tab-${part.id}`)?.focus()
+  }
+
+  const showEditor = activeLessonId === lesson.id && ['example', 'experiment', 'challenge'].includes(activePart)
+  const showDiagram = activeLessonId === lesson.id && activePart === 'diagram'
+
+  return (
+    <main className="learning-lab" aria-label="Learning Lab">
+      <header className="lab-heading">
+        <div>
+          <span className="eyebrow">Guided by the real resource engine</span>
+          <h1><GraduationCap size={24} aria-hidden="true" /> Learning Lab</h1>
+        </div>
+        <button className="button secondary compact-button" type="button" onClick={() => resetProgress()}>
+          <RotateCcw size={14} aria-hidden="true" /> Reset all progress
+        </button>
+      </header>
+      <ChangeSummaryNotice />
+      <div className="learning-layout">
+        <aside className="curriculum" aria-label="Curriculum">
+          {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (
+            <section key={level}>
+              <h2>{level}</h2>
+              {lessonCatalog.filter((candidate) => candidate.level === level).map((candidate) => {
+                const complete = progress.lessons[candidate.id]?.completedParts.length ?? 0
+                return (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    className={candidate.id === lesson.id ? 'selected' : ''}
+                    aria-pressed={candidate.id === lesson.id}
+                    onClick={() => chooseLesson(candidate.id)}
+                  >
+                    <span>{candidate.title}</span>
+                    <small>{complete}/8 parts</small>
+                  </button>
+                )
+              })}
+            </section>
+          ))}
+        </aside>
+
+        <section className="lesson-workspace" aria-labelledby="lesson-title">
+          <div className="lesson-heading">
+            <div>
+              <span className="eyebrow">{lesson.level} · {completedParts.length}/8 parts complete</span>
+              <h2 id="lesson-title">{lesson.title}</h2>
+              <p>{lesson.summary}</p>
+            </div>
+            <div className="lesson-actions">
+              <button className="button secondary compact-button" type="button" onClick={() => resetProgress(lesson.id)}>Reset lesson</button>
+              <button className="button primary compact-button" type="button" onClick={startLesson}>
+                {activeLessonId === lesson.id ? 'Reload lesson' : completedParts.length > 0 ? 'Resume lesson' : 'Start lesson'}
+              </button>
+            </div>
+          </div>
+          <progress max={8} value={completedParts.length} aria-label={`${completedParts.length} of 8 lesson parts complete`} />
+          {lesson.contexts && (
+            <label className="context-picker">Simulated cluster context
+              <select value={contextId ?? lesson.contexts[0]!.id} onChange={(event) => chooseContext(event.target.value)}>
+                {lesson.contexts.map((context) => <option key={context.id} value={context.id}>{context.label}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="lesson-tabs" role="tablist" aria-label="Lesson parts">
+            {LESSON_PARTS.map((part) => (
+              <button
+                id={`lesson-tab-${part.id}`}
+                key={part.id}
+                type="button"
+                role="tab"
+                aria-selected={activePart === part.id}
+                aria-controls={`lesson-panel-${activePart}`}
+                tabIndex={activePart === part.id ? 0 : -1}
+                onClick={() => setActivePart(part.id)}
+                onKeyDown={tabKeyDown}
+              >
+                {completedParts.includes(part.id) && <Check size={12} aria-hidden="true" />}
+                {part.label}
+              </button>
+            ))}
+          </div>
+
+          <article id={`lesson-panel-${activePart}`} className="lesson-panel" role="tabpanel" aria-labelledby={`lesson-tab-${activePart}`} tabIndex={0}>
+            {activePart === 'concept' && lesson.concept.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {activePart === 'example' && <p>Edit the real example below, or use it as the lesson baseline. It runs in a dedicated lesson variant.</p>}
+            {activePart === 'diagram' && <p>This is the live analysis of the current lesson YAML. Select resources and relationships to inspect their evidence.</p>}
+            {activePart === 'resources' && (
+              <div className="lesson-resources">
+                {analysis?.graph.nodes.map((node) => (
+                  <button key={node.id} type="button" className={selectedNodeId === node.id ? 'selected' : ''} onClick={() => selectNode(node.id)}>
+                    <strong>{node.kind} · {node.name}</strong>
+                    <span>{node.provenance} · {node.namespace || node.scope}</span>
+                    <small>{lesson.resourceNotes[node.kind] ?? 'Inspect this resource and its actual fields in the Inspector.'}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {activePart === 'flow' && (
+              <ol className="lesson-flow">
+                {lesson.flow.map((step, index) => <li key={step}><span>Step {index + 1}</span>{step}</li>)}
+              </ol>
+            )}
+            {activePart === 'experiment' && (
+              <div className="lesson-instruction">
+                <h3>Interactive experiment</h3>
+                <p>{lesson.experiment.instruction}</p>
+                <p>Use the real Monaco editor below. The What changed summary comes from the new graph diff.</p>
+                <code>Find: {lesson.experiment.find}</code>
+                <code>Replace: {lesson.experiment.replacement}</code>
+              </div>
+            )}
+            {activePart === 'check' && (
+              <fieldset className="knowledge-check">
+                <legend>{lesson.check.question}</legend>
+                {lesson.check.options.map((option) => (
+                  <label key={option.id}>
+                    <input type="radio" name={`check-${lesson.id}`} checked={lessonProgress?.answerId === option.id} onChange={() => answer(option.id)} />
+                    {option.text}
+                  </label>
+                ))}
+                {lessonProgress?.answerId && (
+                  <p role="status">{lessonProgress.answerCorrect ? 'Correct. ' : 'Not quite. '}{lesson.check.explanation}</p>
+                )}
+              </fieldset>
+            )}
+            {activePart === 'challenge' && (
+              <div className="lesson-instruction">
+                <h3>Practical challenge</h3>
+                <p>{lesson.challenge.instruction}</p>
+                {lesson.challenge.requires ? (
+                  <p className="boundary-note">Requires {lesson.challenge.requires}</p>
+                ) : (
+                  <button className="button primary" type="button" onClick={validateChallenge} disabled={!analysis}>Validate against the real graph</button>
+                )}
+                {lessonProgress?.challengeCompleted && <p role="status">Challenge completed and saved.</p>}
+              </div>
+            )}
+          </article>
+          <div className="lesson-footer">
+            <button className="button secondary" type="button" onClick={() => markComplete(activePart)} disabled={completedParts.includes(activePart)}>
+              {completedParts.includes(activePart) ? 'Part complete' : 'Mark part complete'}
+            </button>
+            <span>Progress saves only lesson, part, and answer IDs.</span>
+          </div>
+        </section>
+
+        <section className="lesson-live" aria-label="Lesson live workbench">
+          {showDiagram ? <GraphCanvas theme={theme} /> : null}
+          {showEditor ? <SourceEditor theme={theme} /> : null}
+          {!showDiagram && !showEditor && activeLessonId === lesson.id && activePart === 'resources' ? <Inspector /> : null}
+          {!showDiagram && !showEditor && !(activeLessonId === lesson.id && activePart === 'resources') && (
+            <div className="lesson-placeholder">
+              <GraduationCap size={28} aria-hidden="true" />
+              <h3>{activeLessonId === lesson.id ? 'Lesson ready' : 'Start with the real engine'}</h3>
+              <p>{activeLessonId === lesson.id ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'Start or resume this lesson to load its dedicated YAML variant. Your Architecture Studio variant is preserved.'}</p>
+            </div>
+          )}
+        </section>
+      </div>
+      {notice && <div className="lab-notice" role="status">{notice}</div>}
+    </main>
+  )
+}
