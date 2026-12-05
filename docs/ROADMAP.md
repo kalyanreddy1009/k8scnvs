@@ -275,17 +275,17 @@ All six M3 implementation tasks are committed locally. Seven views and applicabl
    - Add a pure scenario overlay beside the declared/expected graph, with explicit `simulated` provenance, source evidence, reset, and no mutation of original YAML or observed-state claims.
    - Acceptance: unit fixtures prove declared/expected graphs remain unchanged and exports/diagnostics cannot present simulated outcomes as observed events.
 
-2. **Scaling and Pod-failure scenarios**
-   - Explain replica changes, expected container instances, selector effects, endpoint eligibility, and replacement behavior using the existing workload/reference engine.
-   - Acceptance: scaling and failure fixtures distinguish desired reconciliation from unknown live readiness; no real control-plane or scheduler claim appears.
+2. **Scaling, Pod-failure, and configuration-error scenarios**
+   - Explain replica changes, expected container instances, selector effects, endpoint eligibility, and replacement behavior using the existing workload/reference engine. Cover wrong selectors, missing ConfigMaps/Secrets and named keys, invalid container ports/targetPorts, wrong namespaces, missing PVCs/StorageClasses/volume references, incorrect Service targets, image-pull uncertainty, and missing/insufficient resource-request information.
+   - Acceptance: scaling/failure and every listed error family has a pure-function fixture distinguishing expected reconciliation from unknown live readiness/image pulls; scenario G breaks and repairs a real selector through guided lesson steps.
 
 3. **Scheduling, network, and storage consequence evaluators**
    - Explain candidate-node blockers, request paths, ports/backends, PVC binding, access modes, and topology constraints from available fields, with explicit unknown availability states.
-   - Acceptance: positive, blocked, and insufficient-information fixtures preserve `not found in this project` and never invent exact scheduling, traffic, or binding outcomes.
+   - Acceptance: positive, blocked, and insufficient-information fixtures preserve `not found in this project` and never invent exact scheduling, traffic, binding, or resource-availability outcomes.
 
 4. **Complete interactive Learning Lab curriculum**
    - First finish Deployments/replicas, Services/selectors (including guided scenario G), and ConfigMaps/Secrets end to end with saved progress. Then complete every other beginner, intermediate, and advanced module in prompt.md section 13: 27 modules total. Every module has concept, editable YAML, live graph, resource explanations, execution flow, experiment, knowledge check, and practical challenge.
-   - Acceptance: contract tests cover every module's real manifest and all eight parts; the first three complete real-Monaco/graph flows in both themes with saved progress; all remaining modules are usable rather than text placeholders. Only the three boundary steps below may remain incomplete.
+   - Acceptance: contract tests cover every module's real manifest and all eight parts; the first three complete real-Monaco/graph flows in both themes with saved progress; all remaining modules are usable rather than text placeholders. Advanced lessons use explicit simulations for mesh, GitOps, and multi-cluster behavior; observed extensions are not substitutes for these complete local lessons.
 
 5. **Local learning progress and resume/reset**
    - Persist lesson completion, answers, and challenge state locally without storing Secret source in progress records; provide per-module and global reset.
@@ -295,4 +295,12 @@ All six M3 implementation tasks are committed locally. Seven views and applicabl
    - Preserve all M1–M3 behavior, run unit/typecheck/lint/build/bundle/E2E/axe and production performance gates, and independently review simulation provenance and progress/export safety.
    - Acceptance: unchanged <200 ms analysis and zero >100 ms main-thread task targets, or an explicitly reported measured miss without changing assertions. No new runtime dependency is added without asking first.
 
-M4 is approved; M5 is not approved. The complete section 12 scenario set and graph-diff summaries are included. Only these practical steps cross the boundary and must say `Requires M5/M6` in the UI and acceptance report: GitOps rendered overlay/diff (M5 Kustomize), service-mesh telemetry (M6), and live multi-cluster behavior (M6). Their concepts, example YAML, graph, resource explanations, flows, local experiments, and knowledge checks remain in M4; no whole module is deferred. Helm/Kustomize implementation remains M5; live cluster, traffic, telemetry, and AI remain M6.
+M4 is approved; M5 is not approved. The complete section 12 scenario set and graph-diff summaries are included. All 27 modules can complete all eight parts locally: GitOps compares desired snapshots, service-mesh lessons use labelled canary simulations, and multi-cluster lessons compose isolated simulated contexts. No whole module or required lesson part is deferred. Real Helm/Kustomize rendering remains M5; observed cluster state, real traffic/telemetry, live GitOps drift, real multi-cluster connectivity, and AI remain M6. If implementation exposes another genuinely dependent step, mark it `Requires M5/M6` in the UI and report rather than fabricating the capability.
+
+### M4 execution status
+
+M4 is complete locally. The 27-module catalog, first three eight-part lessons, scenario G, all six simulation families, real field-level change summaries, saved progress, learning export, and both lab workspaces are implemented. The independent M3 carry-over review closed its two high findings. The independent M4 review ended with no critical/high/medium findings remaining; all medium correctness findings and the final PodGroup selector-threshold case have regressions. Exact final gates are in `docs/ACCEPTANCE.md` and `WORKLOG.md`; production evidence is in `docs/M4_PERFORMANCE.md`. No runtime dependency was added and nothing was pushed.
+
+### Proposed M5 design — not approved
+
+`docs/M5_DESIGN.md` defines the optional loopback Go helper, official Helm/Kustomize rendering boundary, task order, API, and threat model. It covers Host/Origin/session validation, argument allowlists, plugin/cluster-call restrictions, traversal and archive safety, process-group timeout/cancellation, concurrent-job isolation, Secret-safe logs/output, and helper-absent browser behavior. No M5 implementation or dependency installation has started.

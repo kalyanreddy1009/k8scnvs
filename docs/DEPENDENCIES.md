@@ -36,6 +36,12 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - SVG uses native string/XML escaping, PNG and single-page PDF use native browser Image/canvas/Blob APIs, and PDF object assembly is local code. No export, rasterization, or PDF package was added. Diagram and raster modules are lazy chunks.
 - Production measurement after all M3 implementation recorded an initial entry of **221,334 gzip bytes**, under the unchanged 350,000-byte limit. Exact raw/gzip asset evidence is in `docs/m3-performance-after.json`; rendering evidence is in `docs/M3_PERFORMANCE.md`.
 
+## M4 learning and simulation
+
+- **New runtime dependencies or system tools:** none. The 27-lesson catalog, pure simulations, progress storage, and learning export use the existing core and native browser APIs.
+- Lab components and Monaco remain lazy: the final build emitted `LearningLab` at 9.40 kB raw / 3.34 kB gzip and `SimulationLab` at 4.41 kB raw / 1.67 kB gzip. Catalog data shared with the export menu is included in the initial-entry measurement rather than hidden from the budget.
+- Final initial production entry: **243,828 gzip bytes**, under the unchanged 350,000-byte limit. Analysis/main-thread evidence is in `docs/M4_PERFORMANCE.md`.
+
 ## Advisory note
 
 After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.

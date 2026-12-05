@@ -197,6 +197,16 @@ M6 read-only cluster work requires a separately approved design: explicit kubeco
 
 Before enabling the helper, test missing/wrong Host, Origin, and token; rebinding and preflight rejection; unknown operations/flags; traversal and symlink attacks; actual decompression/output limits; timeout and disconnect cancellation of the full process group; concurrent-job isolation; and proof that logs/errors contain no fixture Secret values or host paths. Browser integration must also prove the app works with the helper absent.
 
+## M4 learning and simulation boundary
+
+The Learning and Simulation Labs reuse the same workspace store, analyzer, registry, graph, Monaco, Inspector, and variant model. Starting a lesson creates or resumes a `lesson:<id>` variant so Architecture Studio source is preserved; returning restores the prior variant. The 27-lesson catalog is data plus real challenge predicates, not a second resource engine. Multi-cluster contexts are analyzed independently rather than merged into colliding resource identities.
+
+Simulation evaluators are pure functions over `AnalysisResult`. They return a cloned graph whose remaining nodes are `simulated`, remove observed inputs, and attach ordered expected/blocked/unknown explanations. They never call `setSource`, persistence, or cluster APIs. The lab keeps results locally instead of writing them into workspace analysis. Diagram and relationship exporters reject simulated graphs as an additional boundary check.
+
+Analysis commits compute a real previous/next graph and normalized-resource field diff. The resulting What changed summary omits scalar values, including Secret fields. Learning progress is a separate localStorage record keyed by project ID and sanitized against the catalog; it contains only IDs, completion, answer results, and timestamps. Learning JSON export wraps that sanitized record and never includes source YAML or simulation state.
+
+Real Helm/Kustomize rendering remains M5. Live controller/scheduler outcomes, traffic, telemetry, GitOps drift, and cross-cluster connectivity remain M6. Static and explicitly simulated lessons do not claim those capabilities.
+
 ## Technical risks and next decisions
 
 | Risk | Current treatment | Next decision |

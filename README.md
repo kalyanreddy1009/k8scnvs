@@ -1,6 +1,6 @@
 # KubeCanvas
 
-KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. This repository contains a working Phase 0–3 vertical slice: edit multi-file Kubernetes YAML, persist local projects safely, validate supported resources with bundled schemas, explore seven views of declared/expected relationships, and export redacted diagrams and reports without a cluster.
+KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. This repository contains working Phase 0–3 architecture tooling plus the Phase 5 learning/simulation slice: edit multi-file Kubernetes YAML, persist local projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 interactive lessons, and run pure analytical scenarios without a cluster.
 
 It is not yet the complete eight-phase product. Helm, Kustomize, live clusters, simulation, telemetry, and AI are not implemented.
 
@@ -35,6 +35,9 @@ Open the local URL printed by Vite. No KubeCanvas backend, account, API key, or 
 - Monaco YAML editing with local workers, syntax highlighting, folding, search/replace, schema markers, completion, and formatting. Only the editor API and required YAML assets are loaded.
 - Seven React Flow views over one graph: Application, Network, Workload, Cluster, Storage, Security, and Namespace. Stable IDs/positions, pan/zoom, dragging, multi-select, fit, auto-layout, minimap, filters, highlighting, and namespace/Node boundaries are shared across modes.
 - Applicable inspector tabs with redacted configuration, annotations, source relationships, and registry explanations. SVG, PNG, single-page PDF, inventory, relationship, YAML, and project-configuration exports are available locally.
+- Twenty-seven beginner/intermediate/advanced lessons with real Monaco examples, live graphs, resource explanations, execution flows, experiments, knowledge checks, and validated challenges. Dedicated lesson variants preserve Architecture source and progress survives reload/reset.
+- Six pure simulation families: scaling, Pod failure, scheduling, networking, storage, and configuration errors. Every result is labelled Simulated with ordered evidence and unknown runtime states; source YAML and observed state are never changed or invented.
+- Real previous/next configuration summaries cover replicas, resources, relationships, validation, and recursive field paths while omitting scalar values. Sanitized learning-progress JSON is available alongside the other exports.
 
 Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, with explicit warnings. Analysis recomputes the active variant graph rather than applying incremental relationship patches.
 
@@ -60,20 +63,20 @@ npm run test:bundle # Initial JavaScript and Monaco asset budget
 
 Verification for this slice:
 
-- `npm test`: **219 tests passed in 28 files**, including all original M1/M2 checks and the M3 registry/reference/view/inspector/export suites.
+- `npm test`: **311 tests passed in 39 files**, including all original M1/M2/M3 checks and the M4 curriculum/simulation/progress suites.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
-- `npm run test:e2e`: **61 Playwright tests passed**, including the original workflows, real Monaco online/offline input, seven views, inspector/export axe matrices, persistence, ingestion, and workers.
-- `npm run test:bundle`: **221,334 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
-- Production analysis at 500 nodes: **59.5 ms median / 63.1 ms maximum** direct and **63.6 / 92.1 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 81 ms**.
+- `npm run test:e2e`: **75 Playwright tests passed**, including all previous workflows plus the complete first-three lessons, every simulation, and responsive lab axe matrices.
+- `npm run test:bundle`: **243,828 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
+- Production analysis at 500 nodes: **57.6 ms median / 75.5 ms maximum** direct and **62.6 / 100.1 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 92 ms**.
 - `npm audit`: two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. See `docs/DEPENDENCIES.md`.
 
-M1 correctness/safety, M2 integration, and M3 resources/views/exports are complete. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. The full product remains incomplete; M4 and later milestones are not implied.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M5 and later milestones are not implied.
 
 ## Known limitations
 
 - CRDs, Gateway resources, Knative, and custom resources remain editable and graphable but report `schema unavailable`; no substitute schemas or observed state are invented.
-- No Go backend, Helm, Kustomize, kubeconfig, cluster, learning/simulation, telemetry, or AI modules. The future helper is only a documented contract.
-- Production analysis and main-thread targets pass in `docs/M3_PERFORMANCE.md`. This is one Chromium/machine benchmark, not a cross-browser guarantee; M2 development long-task misses remain historical evidence.
+- No Go backend, Helm, Kustomize, kubeconfig, live cluster, telemetry, or AI modules. Learning and simulation are local and analytical; they do not claim live controller, scheduler, traffic, GitOps, or multi-cluster outcomes.
+- Production analysis and main-thread targets pass in `docs/M4_PERFORMANCE.md`. This is one Chromium/machine benchmark, not a cross-browser guarantee; M2 development long-task misses remain historical evidence.
 - Diagram export captures the selected view and saved layout, not transient search/highlight/collapse state. PDF is a single-page raster document, not selectable vector text.
 - Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
 - Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, and reduced-motion-specific checks.
@@ -88,6 +91,8 @@ M1 correctness/safety, M2 integration, and M3 resources/views/exports are comple
 - [Acceptance evidence](docs/ACCEPTANCE.md)
 - [M2 performance history](docs/M2_PERFORMANCE.md)
 - [M3 production performance](docs/M3_PERFORMANCE.md)
+- [M4 production performance](docs/M4_PERFORMANCE.md)
+- [Proposed M5 design and threat model](docs/M5_DESIGN.md)
 - [Dependency decisions](docs/DEPENDENCIES.md)
 - [Functionality inventory](docs/FUNCTIONALITY.md)
 - [Worklog](WORKLOG.md)

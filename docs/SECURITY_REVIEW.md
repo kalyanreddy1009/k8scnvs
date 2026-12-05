@@ -71,3 +71,13 @@ An independent read-only audit inspected `src/components/ExportMenu.tsx`, `TopBa
 - Blob/JSON download helpers provide no alternate disclosure path.
 
 Residual risk: raster/download have no dedicated unit tests; their principal paths are covered by the real Playwright export workflow, including decoded nonblank PNG and PDF structure. The reviewer changed no files and ran no suites. Main-session final results were 219 unit/component tests, 61 browser tests, and 16 dedicated accessibility tests, all passing.
+
+# M3 task 3/4 carry-over review
+
+An independent reviewer inspected seven graph views and applicable inspector tabs after earlier provider 429s. It found two high layout-preservation defects and medium issues covering tab recovery, selection state, collapse keys, API-group boundaries, scope, and synthetic annotations. `1fbd6d0` fixed all findings with failing-first unit and themed browser regressions. Saved positions now survive filtered views and empty filters, and synthetic/custom resources no longer inherit incorrect semantics. No critical/high issue remains from that review.
+
+# M4 simulation provenance and progress/export review
+
+An independent read-only M4 review inspected simulation functions, graph diffs, learning progress, learning export, and both lab implementations. It found no critical/high findings and four medium correctness findings: grouped workloads, standalone/observed Pod failure, stale analysis, and storage binding wording.
+
+`125382c` fixed those four with real regressions. A verification round found one remaining selector-threshold case, fixed by `88422c4` with 11→12, 11→10, and grouped-failure evidence. **Final independent verdict: no critical, high, or medium findings remain.** The reviewer worked statically and did not execute suites; main-session checks passed with 311 unit/component tests, 75 browser tests, and 8 focused M4 accessibility tests.

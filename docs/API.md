@@ -299,6 +299,18 @@ A `StoredProject` uses `schemaVersion: 2` and contains `id`, `name`, `revision`,
 
 `src/exporters/download.ts` centralizes Blob and JSON downloads with object-URL cleanup. Diagram and raster modules are dynamically imported on first use. SVG/PNG/PDF and inventory/relationship exports never require source-Secret confirmation because their DTOs exclude Secret configuration; original YAML and full project JSON require explicit confirmation whenever their exported source may contain Secrets, independently of persistence opt-in.
 
+## Learning and simulation API
+
+`summarizeConfigurationChange(previous, next)` compares two real `AnalysisResult` objects. It returns `headline`, `details`, and added/removed node/edge IDs. Replica and expected workload totals, relationship endpoints, validation counts, and recursive configuration field paths come from the actual diff. Scalar field values are omitted, so image edits and Secret field changes can be explained without emitting either value.
+
+`simulateScenario(analysis, input)` dispatches six pure scenario evaluators: `scaling`, `pod-failure`, `scheduling`, `networking`, `storage`, and `configuration-errors`. Inputs select actual resource IDs and, for scaling, a nonnegative integer up to 100. Each result has `label: 'Simulated'`, a dynamic summary, an immutable simulation graph, and ordered `{ title, explanation, status, evidence }` steps. Static candidates, blockers, references, and expected reconciliation use the real registry/reference/expansion engine. Live readiness, traffic, binding, image pulls, capacity, and exact scheduler outcomes remain `unknown`.
+
+`toSimulationGraph` deep-clones a graph, removes observed nodes/edges, and marks every remaining node `provenance: 'simulated'`; nested expected group members are included. Architecture diagram and relationship exporters reject simulated graphs. Source YAML and input analyses are not mutated.
+
+`src/learning/catalog.ts` exposes 27 `LessonDefinition` objects in prompt order. Every definition supplies real example YAML, concept/resource/flow content, an occurrence-aware Monaco edit, a knowledge check, and a challenge predicate evaluated against actual analysis. Multi-cluster contexts are analyzed independently. `applyLessonEdit(source, edit)` performs the same occurrence-aware replacement used by contract tests and real Monaco E2E.
+
+`src/learning/progress.ts` loads, updates, resets, and exports `LearningProgressRecord` schema version 1 under `kubecanvas-learning-v1:<projectId>`. Records contain only lesson IDs, completed part IDs, answer IDs/results, challenge completion, and timestamps. Loading and saving sanitize against the real catalog, discard unknown fields/lessons/parts/answers, and recompute answer correctness. `createLearningProgressReport` wraps the sanitized record as `kubecanvas-learning-v1` JSON with project metadata and no source YAML or simulation state.
+
 ## Ingestion API
 
 `src/ingestion/archives.ts` exports:

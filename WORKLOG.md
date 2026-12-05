@@ -391,3 +391,48 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 5. Complete real-Monaco lesson/scenario E2E in both themes, responsive axe matrices, production measurements, independent provenance/progress/export review, documentation, and final acceptance.
 
 **Exact next step:** collect the independent M3 task 3/4 review, resolve any critical/high finding failing-first, then write the shared M4 core contracts.
+
+### M3 carry-over review: done
+
+- Independent tasks 3/4 review found two high layout-preservation defects and medium issues. Failing-first regressions led to `1fbd6d0`: saved layouts merge across filtered views, empty filters retain nodes/viewport, reappearing nodes use saved positions, stale selections clear, collapse keys include mode, applicable tabs recover, custom groups stay isolated, and synthetic annotations/scope grouping are corrected.
+- Verification: strengthened themed view E2E and 18 focused unit tests passed. M3 acceptance command reproducibility was committed separately at `20c00e9`.
+
+### M4 core scenarios and change summaries: done
+
+- `3aa0545` adds real graph-diff summaries; `3b132b8` extends them to every normalized-resource field path with scalar values omitted, including old/new Secret values. `7479313` commits summaries at the analysis boundary and adds the shared What changed UI.
+- `7782c8a` adds pure scaling, Pod failure, scheduling, networking, storage, and configuration-error evaluators with immutable `Simulated` graphs and ordered evidence. Actual registry/reference/expansion behavior is reused; no live outcome is invented.
+- HTTPRoute rules backendRefs and DaemonSet Pod-template scheduling defects were reproduced and fixed during real lesson fixtures.
+
+### M4 complete curriculum: done
+
+- `4901bf9` adds sanitized progress records; `a756d21` completes the 8 beginner lessons, `1be546e` the 10 intermediate lessons, and `16c8f7a` the 9 advanced lessons. All 27 have real YAML and all eight parts with real challenge predicates.
+- First three lessons cover Deployment scaling, scenario G selector break/repair, and ConfigMap/Secret redaction. Advanced lessons include weighted Gateway/mesh intent, CRD group boundaries, scheduling, reconciliation, networking, storage, desired GitOps snapshots, and independent east/west contexts. No whole module or required part is deferred to M5/M6.
+- Verification: 54 learning tests cover all definitions, experiments, challenges, advanced engine fixtures, Secret progress safety, and snapshot/context behavior.
+
+### M4 labs, progress export, and browser coverage: done
+
+- `af608ee` adds Learning/Simulation Lab navigation using dedicated lesson variants, real Monaco/GraphCanvas/Inspector, eight-part progress, and local pure simulation overlays. `d6cf724` adds sanitized `kubecanvas-learning-v1` export and simulated-graph rejection in architecture exporters.
+- `5c20f16` adds occurrence-aware real Monaco edits, disconnected-selector overlay, complete first-three themed lesson flows, all-scenario themed flows, and responsive lab/curriculum/multi-cluster matrices. Playwright uses `--bypass-lock` for stale-test-server recovery.
+- `ab983c8` restores dense-label separation and unresolved-edge keyboard inspection after the new summary changed graph geometry.
+- Browser evidence: all 75 tests passed in the final complete run; first three lessons pass in both themes with 8/8 saved progress and restored Architecture source, learning export contains no Secret fixture, every scenario passes both-theme axe, and six responsive lab tests pass.
+
+### M4 independent review and remediation: done
+
+- Initial M4 review found no critical/high findings and four medium findings: grouped workloads, standalone/observed failure, stale analysis, and storage binding wording.
+- `125382c` flattens PodGroups for calculations/selection, handles standalone/observed rules and raw.status, adds `isCurrentAnalysis` guards in both labs, and changes storage text to declared intent. `88422c4` closes the remaining 11→12 / 11→10 selector-threshold accounting case with direct grouped-failure evidence.
+- Final independent verdict: **no critical, high, or medium findings remain**. Static reviewer verification was independent; all quoted test results were executed separately in the main session.
+
+### M4 final gates and M5 boundary
+
+- `npm test` — 39 files, **311 tests passed**; typecheck/lint/build exit 0.
+- `npm run test:e2e -- --reporter=line` — **75 passed** in the final complete run, including all previous M1–M3 workflows.
+- `npm run test:bundle` — **243,828 gzip bytes**, limit 350,000; no forbidden Monaco assets.
+- `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m4-performance.json` — direct analysis 57.6/75.5 ms, worker 62.6/100.1 ms, **0 tasks over 100 ms, maximum 92 ms**. Initial entry and final bundle check are both 243,828 gzip bytes. Raw/profile evidence is in `docs/M4_PERFORMANCE.md`.
+- Updated README, ROADMAP, ARCHITECTURE, API, FUNCTIONALITY, ACCEPTANCE, DEPENDENCIES, SECURITY_REVIEW, performance evidence, and this worklog. No functionality entry was removed and no changes were pushed.
+- Proposed M5 design and threat model are in `docs/M5_DESIGN.md`: official Helm/Kustomize only, loopback helper, Host/Origin/session/argument controls, plugin restrictions, traversal/archive isolation, process-group cancellation, Secret-safe logs/output, and helper-absent behavior. M5 is not approved and no implementation or dependency work started.
+
+**Done:** all M3 carry-overs and all approved M4 tasks, full curriculum, every scenario, real diff summaries, independent reviews, documentation, and final gates.
+
+**In progress:** none. Status will be set to `WAITING` after the documentation commit.
+
+**Exact next step:** wait for an explicit M5 instruction. M6 is not included in the M5 proposal.

@@ -257,3 +257,90 @@ Command: `node scripts/measure-m2.mjs --production --assert-targets --profile --
 - CRDs, Gateway resources, Knative, and custom resources report `schema unavailable`; no live state, traffic, readiness, or exact scheduler outcome is fabricated.
 - Production performance is measured on one machine/browser. Cold-offline installation and exhaustive reduced-motion/Monaco interaction audits remain outside this acceptance.
 - M4 learning/simulation, M5 Helm/Kustomize, and M6 cluster/telemetry/AI are not implemented. The proposed six-task M4 plan is in `docs/ROADMAP.md` and requires a new explicit instruction.
+
+# M4 acceptance: complete learning curriculum and analytical simulation
+
+## Decision
+
+**M4 is complete.** All six approved roadmap tasks and the expanded section 8 scope are implemented locally: 27 complete lessons, every section 12 scenario, guided scenario G, real configuration-change summaries, saved progress, and safe learning export. No whole module or required lesson part is deferred to M5/M6. M5 is not approved or started.
+
+M3 carry-over is also complete: independent tasks 3/4 review drove failing-first fixes for two high layout defects and every reported medium issue (`1fbd6d0`). The 61 full-suite and 16 focused-axe commands are explicitly documented above and are not additive.
+
+## Scope evidence
+
+| Item | Implementation and evidence |
+| --- | --- |
+| Simulation model and provenance | Pure evaluators return immutable `Simulated` graphs, ordered expected/blocked/unknown steps, and no observed nodes/edges. Source YAML is unchanged; diagram/relationship exporters reject simulated graphs. |
+| Scaling, failure, and configuration errors | Real-engine scaling/container/selector diffs, controller-backed replacement, selector/port/namespace/reference/key/resource/image scenarios. Standalone or observed Pods cannot invent replacement; invalid/stale input is blocked. |
+| Scheduling, networking, and storage | Actual candidate/blocker fields, request paths, ports/backends, claims/classes/mounts, and declared binding intent. Live capacity, scoring, traffic, attachment, and topology remain unknown. |
+| Complete curriculum | All 8 beginner, 10 intermediate, and 9 advanced modules have real YAML and all eight parts. Every experiment/challenge is validated by actual analysis. Gateway/mesh uses weighted intent, GitOps compares desired snapshots, and east/west contexts stay isolated. |
+| Progress and learning export | Sanitized lesson/part/answer IDs and completion persist by project with per-lesson/global reset and reload/resume. `kubecanvas-learning-v1` contains no source, simulation, or Secret values. |
+| Labs and real change summaries | Dedicated lesson variants preserve Architecture source. What changed compares actual nodes, edges, replicas, containers, validation, and recursive field paths while omitting scalar values. Both labs reuse real Monaco/GraphCanvas/Inspector. |
+| Independent review | Initial M4 review found no critical/high and four medium findings. `125382c` and `88422c4` closed all findings plus threshold selector accounting. Final verdict: **no critical, high, or medium findings remain**. |
+
+## Exact final verification
+
+```text
+npm test
+Test Files  39 passed (39)
+Tests       311 passed (311)
+
+npm run typecheck
+tsc -b --pretty false
+(exit 0)
+
+npm run lint
+eslint .
+(exit 0)
+
+npm run build -- --logLevel error
+tsc -b && vite build --logLevel error
+(exit 0)
+
+npm run test:bundle
+initialGzipBytes: 243828
+limit: 350000
+forbiddenLanguages: []
+forbiddenWorkers: []
+
+npm run test:e2e -- --reporter=line
+Running 75 tests using 1 worker
+75 passed (8.8m)
+
+npx playwright test e2e/labs-responsive.spec.ts e2e/simulation.spec.ts --reporter=line
+Running 8 tests using 1 worker
+8 passed (1.2m)
+```
+
+The **75** count is the complete browser suite; the **8** count is the focused M4 accessibility subset and is already included, not additional. The first three lessons each complete all eight parts in both themes with real Monaco, 8/8 saved progress, reload/resume, and Architecture source restoration. Every simulation runs in both themes with axe. Responsive learning/simulation checks pass at 375/768/1280 in both themes.
+
+## Production performance
+
+Command: `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m4-performance.json` (exit 0). Environment: Windows 10.0.26300 x64, Intel i7-8750H, 12 logical CPUs, 15.9 GiB RAM, Node v26.13.1, Chromium 159.0.8154.6, 500 Pods at 1280×900 served by `vite preview`.
+
+| Measurement | Final | Target |
+| --- | ---: | --- |
+| Direct analysis median / max | 57.6 / 75.5 ms | <200 ms |
+| Worker analysis median / max | 62.6 / 100.1 ms | <200 ms |
+| Import + layout wall time | 2283 ms | Record only |
+| Import + layout longest task | 92 ms | No task over 100 ms |
+| All measured tasks over 100 ms | **0** | **0** |
+| Initial JavaScript gzip | 243,828 bytes | <350,000 bytes |
+
+Raw results and the CPU profile are committed as `docs/m4-performance.json` and `docs/m4-performance-cpu.json`. This is one machine/browser measurement, not a cross-browser guarantee.
+
+## FUNCTIONALITY.md no-loss difference
+
+No entry was removed. M4 adds the complete curriculum, six simulation families, real diff summaries, sanitized progress/export, and both lab workspaces. Related corrections preserve or clarify existing behavior: saved graph positions survive filters, HTTPRoute rules backends resolve, DaemonSet scheduling uses the Pod template, dense labels keep separation, compact primary buttons retain contrast, PodGroup selector evidence is exact, and storage text says declared intent rather than actual binding. Standalone Pod recreation and invalid/stale analysis are now explicitly unknown/blocked instead of fabricated. See the full M4 table in `docs/FUNCTIONALITY.md`.
+
+## Not verified and limitations
+
+- Production performance is measured on one Chromium version and machine; no cross-browser performance claim is made.
+- Learning and simulations do not provide live readiness, controller/scheduler outcomes, traffic, telemetry, GitOps drift, or cross-cluster connectivity. Those remain M6 capabilities.
+- GitOps lessons compare local desired snapshots only. Mesh canaries are intent, not measured traffic. Multi-cluster contexts are independent simulations, not kubeconfig connections.
+- CRDs, Gateway resources, Knative, and custom resources remain `schema unavailable`; cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance.
+- `npm audit` still reports the two documented moderate Monaco/dompurify advisories; no breaking downgrade was forced.
+
+## Proposed M5 design and threat model
+
+`docs/M5_DESIGN.md` is complete and explicitly unapproved. It proposes an optional loopback Go helper using actual official Helm/Kustomize behavior, typed job APIs, Host/Origin/session checks, argument allowlists, disabled plugins/cluster calls, traversal/archive controls, process-group timeout/cancellation, concurrent-job isolation, and Secret-safe logs/output. It includes a six-task implementation order and failing-first malicious-input verification. No helper, dependency, or M5 implementation has started.
