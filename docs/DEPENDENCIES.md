@@ -42,6 +42,19 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - Lab components and Monaco remain lazy: the final build emitted `LearningLab` at 9.40 kB raw / 3.34 kB gzip and `SimulationLab` at 4.41 kB raw / 1.67 kB gzip. Catalog data shared with the export menu is included in the initial-entry measurement rather than hidden from the budget.
 - Final initial production entry: **243,828 gzip bytes**, under the unchanged 350,000-byte limit. Analysis/main-thread evidence is in `docs/M4_PERFORMANCE.md`.
 
+## M5 official system toolchain
+
+Installed with `winget install --id <ID> --exact --version <version>` using only the approved official publisher IDs. These tools are development/test tools; the browser has no runtime dependency on them.
+
+| Tool | Pinned version | Licence | Official source | Why it is needed |
+| --- | --- | --- | --- | --- |
+| Go (`GoLang.Go`) | 1.27.4 | BSD-3-Clause | `https://go.dev/dl/go1.27.4.windows-amd64.msi`, hash verified by winget | Builds and tests the optional loopback helper and Windows isolation controls. |
+| Helm (`Helm.Helm`) | 3.20.0 | Apache-2.0 | `https://get.helm.sh/helm-v3.20.0-windows-amd64.zip`, hash verified by winget | Official CLI oracle for Helm SDK fixtures; never executed by the helper or browser. Helm 3 is pinned deliberately instead of the currently offered Helm 4 because the approved SDK is `helm.sh/helm/v3`. |
+| Kustomize (`Kubernetes.kustomize`) | 5.8.3 | Apache-2.0 | `https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_windows_amd64.zip`, hash verified by winget | Official CLI oracle for Kustomize SDK overlay fixtures; never executed by the helper or browser. |
+| kubectl (`Kubernetes.kubectl`) | 1.37.3 | Apache-2.0 | `https://dl.k8s.io/release/v1.37.3/bin/windows/amd64/kubectl.exe`, hash verified by winget | Independent official Kubernetes client for compatibility/output cross-checks only; M5 enables no cluster access. Its embedded Kustomize is v5.8.1, so the pinned v5.8.3 CLI/API is the rendering oracle. |
+
+Verification observed: `go version go1.27.4 windows/amd64`, `helm v3.20.0+gb2e4314`, `kustomize v5.8.3`, and `kubectl Client Version: v1.37.3`. Docker and kind were not installed.
+
 ## Advisory note
 
 After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.
