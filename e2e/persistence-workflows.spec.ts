@@ -216,8 +216,11 @@ test('layout edits made during initialization are not replaced by hydration', as
 })
 
 test('a second tab cannot silently overwrite a newer saved revision', async ({ page }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
   await freshProject(page)
   const second = await page.context().newPage()
+  second.on('pageerror', (error) => pageErrors.push(error.message))
   await second.goto('/')
   await expect(second.locator('.persistence-status')).toHaveText('Saved locally')
   await renameCurrent(page, 'Newer name')
@@ -225,6 +228,7 @@ test('a second tab cannot silently overwrite a newer saved revision', async ({ p
   await renameCurrent(second, 'Stale name', 'Save conflict')
   await expect(second.locator('.persistence-status')).toHaveText('Save conflict')
   expect((await storedProject(page)).name).toBe('Newer name')
+  expect(pageErrors).toEqual([])
 })
 
 test('quota failure keeps the graph and leave-page warning', async ({ page }) => {

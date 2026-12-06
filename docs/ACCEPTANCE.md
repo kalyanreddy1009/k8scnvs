@@ -422,7 +422,7 @@ initialGzipBytes: 244617
 (exit 0)
 ```
 
-The 10 helper-enabled tests include both Helm and Kustomize in both themes, real Monaco edits and graph comparisons, axe, and 375/768/1280 responsive coverage. The 79 helper-free tests include all M1–M4 workflows, explicit helper absence, and analysis/layout/Monaco error regressions. The original Vite unhandled `[object Event]` line is absent. One separate ResizeObserver warning was logged during the final persistence workflow and was not independently reproduced; it is not counted as a passing proof of that warning's root cause.
+The 10 helper-enabled tests include both Helm and Kustomize in both themes, real Monaco edits and graph comparisons, axe, and 375/768/1280 responsive coverage. The 79 helper-free tests include all M1–M4 workflows, explicit helper absence, and analysis/layout/Monaco error regressions. The original Vite unhandled `[object Event]` line is absent. A separate ResizeObserver warning recurred during second-tab persistence in two full runs; the isolated second-tab regression passed with no `pageerror`, so its longer-sequence root is unconfirmed rather than claimed fixed.
 
 ## FUNCTIONALITY.md no-loss difference
 
@@ -436,7 +436,7 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 - Remote content is intentionally not downloaded. M5 does not support live cluster access, kubeconfig, telemetry, observed state, or AI. Docker/kind were not installed.
 - Production performance is one Chromium/machine result, not a cross-browser guarantee. Go SDK render latency is bounded by job deadlines but not separately benchmarked for every chart size.
 - Cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance. The final transitive DOMPurify override is 3.5.1 (Apache-2.0); `npm audit --omit=dev` reports **0 vulnerabilities** and Monaco remains 0.58.0.
-- The final helper-free run emitted one separate `ResizeObserver loop completed with undelivered notifications` warning during persistence tests. All 79 tests passed and the original worker error did not recur; this distinct warning was not independently reproduced.
+- Full helper-free runs emitted a separate `ResizeObserver loop completed with undelivered notifications` warning during the second-tab persistence workflow. All 79 tests passed and the original worker error did not recur. The isolated second-tab regression passed with no `pageerror`; the longer-sequence warning's root is unconfirmed.
 
 ## M6 boundary
 

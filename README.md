@@ -95,7 +95,7 @@ M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learni
 - No kubeconfig, live cluster, telemetry, or AI modules. Learning and simulation remain local and analytical; they do not claim live controller, scheduler, traffic, GitOps, or multi-cluster outcomes.
 - SDK cancellation is cooperative rather than hard goroutine preemption. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed; Linux compilation checks passed without execution.
 - Production analysis and main-thread targets pass in `docs/M5_PERFORMANCE.md`. This is one Chromium/machine benchmark, not a cross-browser guarantee; M2 development long-task misses remain historical evidence.
-- The final 79-test helper-free run logged one separate `ResizeObserver loop completed with undelivered notifications` warning during persistence workflows. It did not fail a test or reproduce the fixed worker `[object Event]`; the warning was not independently reproduced.
+- Full helper-free runs logged a separate `ResizeObserver loop completed with undelivered notifications` warning during the second-tab persistence workflow. It did not fail a test or reproduce the fixed worker `[object Event]`. The isolated second-tab regression passed with no `pageerror`; the longer-sequence warning's root is unconfirmed.
 - Diagram export captures the selected view and saved layout, not transient search/highlight/collapse state. PDF is a single-page raster document, not selectable vector text.
 - Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
 - Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, and reduced-motion-specific checks.
