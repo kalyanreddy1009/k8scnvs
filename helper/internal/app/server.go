@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -105,6 +106,10 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 		writeError(writer, http.StatusNotFound, "", "failed", validationError("NOT_FOUND", "endpoint not found"))
 		return
 	}
+	if request.Method == http.MethodOptions {
+		server.handlePreflight(writer, request)
+		return
+	}
 	if status, err := server.authorize(writer, request); err != nil {
 		writeError(writer, status, "", "failed", err)
 		return
@@ -166,6 +171,47 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 		}
 		server.jobStatus(writer, payload.JobID)
 	}
+}
+
+func (server *Server) handlePreflight(writer http.ResponseWriter, request *http.Request) {
+	if request.Host != server.host {
+		writeError(writer, http.StatusForbidden, "", "failed", validationError("FORBIDDEN", "loopback Host header is invalid"))
+		return
+	}
+	origins := request.Header.Values("Origin")
+	if len(origins) != 1 || origins[0] != server.origin {
+		writeError(writer, http.StatusForbidden, "", "failed", validationError("FORBIDDEN", "Origin header is invalid"))
+		return
+	}
+	methods := request.Header.Values("Access-Control-Request-Method")
+	if len(methods) != 1 || methods[0] != http.MethodPost {
+		writeError(writer, http.StatusBadRequest, "", "failed", validationError("INVALID_PREFLIGHT", "Access-Control-Request-Method must be POST"))
+		return
+	}
+	if !validPreflightHeaders(request.Header.Values("Access-Control-Request-Headers")) {
+		writeError(writer, http.StatusBadRequest, "", "failed", validationError("INVALID_PREFLIGHT", "preflight requested unsupported headers"))
+		return
+	}
+	writer.Header().Set("Access-Control-Allow-Origin", server.origin)
+	writer.Header().Set("Access-Control-Allow-Methods", http.MethodPost)
+	writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-KubeCanvas-Session")
+	writer.Header().Set("Access-Control-Max-Age", "300")
+	writer.Header().Set("Vary", "Origin")
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func validPreflightHeaders(values []string) bool {
+	seen := make(map[string]bool, 2)
+	for _, value := range values {
+		for _, item := range strings.Split(value, ",") {
+			name := strings.ToLower(strings.TrimSpace(item))
+			if (name != "content-type" && name != "x-kubecanvas-session") || seen[name] {
+				return false
+			}
+			seen[name] = true
+		}
+	}
+	return len(seen) == 2
 }
 
 func (server *Server) authorize(writer http.ResponseWriter, request *http.Request) (int, *Error) {

@@ -52,7 +52,7 @@ func TestLoopbackHealthAndAuthenticationBoundary(t *testing.T) {
 		{name: "wrong token", path: "/v1/health", method: http.MethodPost, origin: testOrigin, token: "wrong", contentType: "application/json"},
 		{name: "missing content type", path: "/v1/health", method: http.MethodPost, origin: testOrigin, token: testToken},
 		{name: "content type parameters", path: "/v1/health", method: http.MethodPost, origin: testOrigin, token: testToken, contentType: "application/json; charset=utf-8"},
-		{name: "preflight", path: "/v1/health", method: http.MethodOptions, origin: testOrigin, token: testToken, contentType: "application/json"},
+		{name: "preflight missing requested method", path: "/v1/health", method: http.MethodOptions, origin: testOrigin, token: testToken, contentType: "application/json"},
 		{name: "get", path: "/v1/health", method: http.MethodGet, origin: testOrigin, token: testToken, contentType: "application/json"},
 		{name: "generic exec route", path: "/v1/exec", method: http.MethodPost, origin: testOrigin, token: testToken, contentType: "application/json"},
 	}
@@ -74,6 +74,131 @@ func TestLoopbackHealthAndAuthenticationBoundary(t *testing.T) {
 				t.Fatal("hostile origin was reflected in CORS")
 			}
 		})
+	}
+}
+
+func TestExactCORSPreflightOnAllRoutes(t *testing.T) {
+	_, testServer, client := newTestServer(t, ServerConfig{})
+	routes := []string{"/v1/health", "/v1/render/helm", "/v1/render/kustomize", "/v1/jobs/status", "/v1/jobs/cancel"}
+	for index, route := range routes {
+		t.Run(route, func(t *testing.T) {
+			response, body := requestPreflight(t, client, testServer.URL+route, http.MethodOptions, func(request *http.Request) {
+				if index%2 == 0 {
+					request.Header.Set("Access-Control-Request-Headers", "X-KUBECANVAS-SESSION, CONTENT-TYPE")
+				} else {
+					request.Header.Set("Access-Control-Request-Headers", "content-type")
+					request.Header.Add("Access-Control-Request-Headers", "x-kubecanvas-session")
+				}
+				if route == "/v1/health" {
+					request.Header.Set("X-KubeCanvas-Session", "not-authenticated-for-preflight")
+					request.Header.Set("Content-Type", "text/plain")
+				}
+			})
+			if response.StatusCode != http.StatusNoContent || len(body) != 0 {
+				t.Fatalf("preflight returned status=%d bodyLength=%d", response.StatusCode, len(body))
+			}
+			if got := response.Header.Get("Access-Control-Allow-Origin"); got != testOrigin {
+				t.Errorf("Allow-Origin = %q", got)
+			}
+			if got := response.Header.Get("Access-Control-Allow-Methods"); got != "POST" {
+				t.Errorf("Allow-Methods = %q", got)
+			}
+			if got := response.Header.Get("Access-Control-Allow-Headers"); got != "Content-Type, X-KubeCanvas-Session" {
+				t.Errorf("Allow-Headers = %q", got)
+			}
+			if got := response.Header.Get("Vary"); got != "Origin" {
+				t.Errorf("Vary = %q", got)
+			}
+			if got := response.Header.Get("Access-Control-Max-Age"); got != "300" {
+				t.Errorf("Max-Age = %q, want bounded 300", got)
+			}
+		})
+	}
+}
+
+func TestCORSPreflightRejectsHostileRequests(t *testing.T) {
+	_, testServer, client := newTestServer(t, ServerConfig{})
+	tests := []struct {
+		name   string
+		path   string
+		method string
+		mutate func(*http.Request)
+	}{
+		{name: "wrong Host", mutate: func(r *http.Request) { r.Host = "localhost" }},
+		{name: "wrong Host port", mutate: func(r *http.Request) { r.Host = "127.0.0.1:1" }},
+		{name: "missing Origin", mutate: func(r *http.Request) { r.Header.Del("Origin") }},
+		{name: "wrong Origin", mutate: func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") }},
+		{name: "null Origin", mutate: func(r *http.Request) { r.Header.Set("Origin", "null") }},
+		{name: "wildcard Origin", mutate: func(r *http.Request) { r.Header.Set("Origin", "*") }},
+		{name: "missing requested method", mutate: func(r *http.Request) { r.Header.Del("Access-Control-Request-Method") }},
+		{name: "wrong requested method", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Method", "GET") }},
+		{name: "lowercase requested method", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Method", "post") }},
+		{name: "missing requested headers", mutate: func(r *http.Request) { r.Header.Del("Access-Control-Request-Headers") }},
+		{name: "missing session header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "content-type") }},
+		{name: "missing content type header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "x-kubecanvas-session") }},
+		{name: "extra authorization header", mutate: func(r *http.Request) {
+			r.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session, authorization")
+		}},
+		{name: "unknown requested header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "x-csrf") }},
+		{name: "unknown route", path: "/v1/exec"},
+		{name: "other method", method: http.MethodPut},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := test.path
+			if path == "" {
+				path = "/v1/health"
+			}
+			method := test.method
+			if method == "" {
+				method = http.MethodOptions
+			}
+			response, _ := requestPreflight(t, client, testServer.URL+path, method, test.mutate)
+			if response.StatusCode < 400 {
+				t.Fatalf("hostile preflight succeeded with %d", response.StatusCode)
+			}
+			if got := response.Header.Get("Access-Control-Allow-Origin"); got != "" {
+				t.Fatalf("rejected preflight reflected origin %q", got)
+			}
+		})
+	}
+}
+
+func TestCORSPreflightRejectsMissingHost(t *testing.T) {
+	server, testServer, _ := newTestServer(t, ServerConfig{})
+	request := httptest.NewRequest(http.MethodOptions, testServer.URL+"/v1/health", nil)
+	request.Host = ""
+	request.Header.Set("Origin", testOrigin)
+	request.Header.Set("Access-Control-Request-Method", "POST")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session")
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	if response.Code < 400 || response.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("missing Host was accepted: status=%d", response.Code)
+	}
+}
+
+func TestPreflightDoesNotAuthenticateActualRequest(t *testing.T) {
+	_, testServer, client := newTestServer(t, ServerConfig{})
+	response, _ := requestPreflight(t, client, testServer.URL+"/v1/health", http.MethodOptions, nil)
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("preflight failed with %d", response.StatusCode)
+	}
+	response, _ = requestJSON(t, client, testServer.URL+"/v1/health", http.MethodPost, []byte(`{"version":1}`), func(request *http.Request) {
+		request.Header.Del("X-KubeCanvas-Session")
+	})
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("preflight substituted for session authentication: %d", response.StatusCode)
+	}
+	response, _ = requestJSON(t, client, testServer.URL+"/v1/health", http.MethodPost, []byte(`{"version":1}`), func(request *http.Request) {
+		request.Header.Set("Content-Type", "text/plain")
+	})
+	if response.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("preflight substituted for actual JSON requirement: %d", response.StatusCode)
+	}
+	response, _ = requestJSON(t, client, testServer.URL+"/v1/health", http.MethodPost, []byte(`{"version":1}`), nil)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("fully authorized actual request failed: %d", response.StatusCode)
 	}
 }
 
@@ -388,6 +513,30 @@ func requestJSON(t *testing.T, client *http.Client, url, method string, body []b
 		t.Fatal(err)
 	}
 	return response, responseBody
+}
+
+func requestPreflight(t *testing.T, client *http.Client, url, method string, mutate func(*http.Request)) (*http.Response, []byte) {
+	t.Helper()
+	request, err := http.NewRequest(method, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Origin", testOrigin)
+	request.Header.Set("Access-Control-Request-Method", "POST")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session")
+	if mutate != nil {
+		mutate(request)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response, body
 }
 
 func setAuthorizedHeaders(request *http.Request) {
