@@ -93,8 +93,8 @@ func redactNode(node *kyaml.RNode) error {
 					return err
 				}
 			}
-		} else if node.GetKind() == "List" || node.GetKind() == "ResourceList" {
-			return fmt.Errorf("list items are not a sequence")
+		} else if strings.HasSuffix(node.GetKind(), "List") {
+			return fmt.Errorf("typed list items are not a sequence")
 		}
 	}
 	if node.GetKind() == "Secret" {

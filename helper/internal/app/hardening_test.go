@@ -131,6 +131,49 @@ func TestHelperHTTPServerHasActiveIOTimeouts(t *testing.T) {
 	}
 }
 
+func TestCaseVariedKustomizeFieldsCannotEscapeContainment(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		source string
+		code   string
+	}{
+		{name: "generator", source: "ConfigMapGenerator:\n  - name: host-copy\n    files:\n      - leak=/etc/passwd\n", code: "INVALID_PATH"},
+		{name: "resources", source: "Resources:\n  - github.com/example/repository\n", code: "REMOTE_CONTENT_NOT_DOWNLOADED"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			files := []VirtualFile{{Path: "kustomization.yaml", Source: test.source}}
+			assertErrorCode(t, preflightKustomize(files), test.code)
+		})
+	}
+}
+
+func TestHelmDependencyExpansionHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := helmRequest([]VirtualFile{
+		{Path: "chart/Chart.yaml", Source: "apiVersion: v2\nname: root\nversion: 0.1.0\ndependencies:\n  - name: child\n    repository: file://local/child\n"},
+		{Path: "chart/local/child/Chart.yaml", Source: "apiVersion: v2\nname: child\nversion: 0.1.0\n"},
+	})
+	_, _, err := prepareHelmDependenciesContext(ctx, req)
+	assertErrorCode(t, err, "JOB_CANCELLED")
+}
+
+func TestMalformedTypedSecretListFailsClosed(t *testing.T) {
+	const canary = "MALFORMED-TYPED-LIST-CANARY"
+	documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: SecretList
+items:
+  apiVersion: v1
+  kind: Secret
+  stringData:
+    password: `+canary+`
+`)
+	if documents != nil {
+		t.Fatal("malformed typed SecretList produced documents")
+	}
+	assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+}
+
 func TestManifestAndMalformedSecretAnnotationsAreRedacted(t *testing.T) {
 	const canary = "ANNOTATION-SECRET-CANARY"
 	documents, err := processRenderedManifests("helm", `apiVersion: v1

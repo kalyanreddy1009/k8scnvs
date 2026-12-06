@@ -26,16 +26,28 @@ type helmChartMetadata struct {
 var templateLocationPattern = regexp.MustCompile(`(?:execution|parse) error (?:at|in) \(([A-Za-z0-9._/-]+):([0-9]+)(?::([0-9]+))?\)`)
 
 func prepareHelmDependencies(req Envelope) ([]VirtualFile, []Warning, *Error) {
+	return prepareHelmDependenciesContext(context.Background(), req)
+}
+
+func prepareHelmDependenciesContext(ctx context.Context, req Envelope) ([]VirtualFile, []Warning, *Error) {
+	if ctx.Err() != nil {
+		return nil, nil, contextError(ctx)
+	}
 	root := req.Helm.Root
 	original := append([]VirtualFile(nil), req.Files...)
 	byPath := make(map[string]VirtualFile, len(original))
+	totalSource := 0
 	for _, file := range original {
 		byPath[file.Path] = file
+		totalSource += len(file.Source)
 	}
 	extra := make([]VirtualFile, 0)
 	copied := make(map[string]struct{})
 	remoteVendored := false
 	for _, file := range original {
+		if ctx.Err() != nil {
+			return nil, nil, contextError(ctx)
+		}
 		if path.Base(file.Path) != "Chart.yaml" || !pathWithin(root, file.Path) {
 			continue
 		}
@@ -45,6 +57,9 @@ func prepareHelmDependencies(req Envelope) ([]VirtualFile, []Warning, *Error) {
 		}
 		chartDir := path.Dir(file.Path)
 		for _, dependency := range metadata.Dependencies {
+			if ctx.Err() != nil {
+				return nil, nil, contextError(ctx)
+			}
 			name := dependency.Name
 			if dependency.Alias != "" {
 				name = dependency.Alias
@@ -93,6 +108,9 @@ func prepareHelmDependencies(req Envelope) ([]VirtualFile, []Warning, *Error) {
 			prefix := sourceDir + "/"
 			copiedFiles := 0
 			for _, candidate := range original {
+				if ctx.Err() != nil {
+					return nil, nil, contextError(ctx)
+				}
 				if !strings.HasPrefix(candidate.Path, prefix) {
 					continue
 				}
@@ -103,8 +121,15 @@ func prepareHelmDependencies(req Envelope) ([]VirtualFile, []Warning, *Error) {
 				if _, exists := copied[destination]; exists {
 					return nil, nil, validationError("INVALID_DEPENDENCY", "local chart dependencies overlap")
 				}
+				if len(original)+len(extra)+1 > maxFiles {
+					return nil, nil, validationError("TOO_MANY_FILES", "expanded chart dependencies exceed the virtual file limit")
+				}
+				if totalSource+len(candidate.Source) > maxSourceBytes {
+					return nil, nil, validationError("REQUEST_TOO_LARGE", "expanded chart dependencies exceed the source size limit")
+				}
 				copied[destination] = struct{}{}
 				extra = append(extra, VirtualFile{Path: destination, Source: candidate.Source})
+				totalSource += len(candidate.Source)
 				copiedFiles++
 			}
 			if copiedFiles == 0 {

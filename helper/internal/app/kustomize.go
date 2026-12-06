@@ -29,42 +29,53 @@ func preflightKustomize(files []VirtualFile) *Error {
 		if base != "kustomization.yaml" && base != "kustomization.yml" && base != "Kustomization" {
 			continue
 		}
-		var kustomization map[string]interface{}
-		if yaml.Unmarshal([]byte(file.Source), &kustomization) != nil {
+		var kustomization types.Kustomization
+		if err := yaml.Unmarshal([]byte(file.Source), &kustomization); err != nil {
 			return validationError("INVALID_KUSTOMIZATION", "Kustomization YAML is invalid")
 		}
-		for _, field := range []string{"generators", "transformers", "validators"} {
-			if kustomizationFieldPresent(kustomization[field]) {
-				return validationError("PLUGINS_DISABLED", "Kustomize exec, function, and external plugins are disabled")
-			}
+		if len(kustomization.Generators)+len(kustomization.Transformers)+len(kustomization.Validators) > 0 {
+			return validationError("PLUGINS_DISABLED", "Kustomize exec, function, and external plugins are disabled")
 		}
-		for _, field := range []string{"helmCharts", "helmGlobals", "helmChartInflationGenerator"} {
-			if kustomizationFieldPresent(kustomization[field]) {
-				return validationError("HELM_INFLATION_DISABLED", "Kustomize Helm inflation is disabled")
-			}
+		if kustomization.HelmGlobals != nil || len(kustomization.HelmCharts)+len(kustomization.HelmChartInflationGenerator) > 0 {
+			return validationError("HELM_INFLATION_DISABLED", "Kustomize Helm inflation is disabled")
 		}
 
 		var references []string
-		for _, field := range []string{"resources", "bases", "components", "crds", "configurations"} {
-			references = append(references, stringReferences(kustomization[field], false)...)
-		}
-		for _, field := range []string{"patches", "patchesJson6902", "replacements"} {
-			references = append(references, pathFieldReferences(kustomization[field])...)
-		}
-		// Strategic-merge entries may be either file names or inline YAML documents.
-		references = append(references, stringReferences(kustomization["patchesStrategicMerge"], true)...)
-		if openapi, ok := kustomization["openapi"].(map[string]interface{}); ok {
-			if reference, ok := openapi["path"].(string); ok {
-				references = append(references, reference)
+		references = append(references, kustomization.Resources...)
+		references = append(references, kustomization.Bases...)
+		references = append(references, kustomization.Components...)
+		references = append(references, kustomization.Crds...)
+		references = append(references, kustomization.Configurations...)
+		for _, patch := range append(append([]types.Patch{}, kustomization.Patches...), kustomization.PatchesJson6902...) {
+			if patch.Path != "" {
+				references = append(references, patch.Path)
 			}
 		}
-		for _, generator := range []string{"configMapGenerator", "secretGenerator"} {
-			entries, _ := kustomization[generator].([]interface{})
-			for _, entry := range entries {
-				fields, _ := entry.(map[string]interface{})
-				references = append(references, generatorReferences(fields["files"], true)...)
-				references = append(references, generatorReferences(fields["envs"], false)...)
-				references = append(references, generatorReferences(fields["env"], false)...)
+		for _, replacement := range kustomization.Replacements {
+			if replacement.Path != "" {
+				references = append(references, replacement.Path)
+			}
+		}
+		for _, patch := range kustomization.PatchesStrategicMerge {
+			if !inlineKustomizeDocument(string(patch)) {
+				references = append(references, string(patch))
+			}
+		}
+		if reference := kustomization.OpenAPI["path"]; reference != "" {
+			references = append(references, reference)
+		}
+		for _, generator := range kustomization.ConfigMapGenerator {
+			references = append(references, generatorReferences(generator.FileSources, true)...)
+			references = append(references, generatorReferences(generator.EnvSources, false)...)
+			if generator.EnvSource != "" {
+				references = append(references, generatorReferences([]string{generator.EnvSource}, false)...)
+			}
+		}
+		for _, generator := range kustomization.SecretGenerator {
+			references = append(references, generatorReferences(generator.FileSources, true)...)
+			references = append(references, generatorReferences(generator.EnvSources, false)...)
+			if generator.EnvSource != "" {
+				references = append(references, generatorReferences([]string{generator.EnvSource}, false)...)
 			}
 		}
 		for _, reference := range references {
@@ -114,64 +125,21 @@ func virtualContentPresent(present map[string]struct{}, resolved string) bool {
 	return false
 }
 
-func stringReferences(value interface{}, skipInlineYAML bool) []string {
-	var result []string
-	switch typed := value.(type) {
-	case string:
-		trimmed := strings.TrimSpace(typed)
-		inlineDocument := strings.ContainsAny(typed, "\r\n") || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "--- ")
-		if !skipInlineYAML || !inlineDocument {
-			result = append(result, typed)
-		}
-	case []interface{}:
-		for _, item := range typed {
-			result = append(result, stringReferences(item, skipInlineYAML)...)
-		}
-	}
-	return result
+func inlineKustomizeDocument(value string) bool {
+	trimmed := strings.TrimSpace(value)
+	return strings.ContainsAny(value, "\r\n") || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "--- ")
 }
 
-func pathFieldReferences(value interface{}) []string {
-	var result []string
-	entries, _ := value.([]interface{})
-	for _, entry := range entries {
-		switch typed := entry.(type) {
-		case string:
-			result = append(result, typed)
-		case map[string]interface{}:
-			if reference, ok := typed["path"].(string); ok {
-				result = append(result, reference)
-			}
-		}
-	}
-	return result
-}
-
-func generatorReferences(value interface{}, stripKeyPrefix bool) []string {
-	references := stringReferences(value, false)
-	for index, reference := range references {
+func generatorReferences(references []string, stripKeyPrefix bool) []string {
+	result := append([]string(nil), references...)
+	for index, reference := range result {
 		if stripKeyPrefix {
 			if _, fileName, found := strings.Cut(reference, "="); found {
-				references[index] = fileName
+				result[index] = fileName
 			}
 		}
 	}
-	return references
-}
-
-func kustomizationFieldPresent(value interface{}) bool {
-	switch typed := value.(type) {
-	case nil:
-		return false
-	case []interface{}:
-		return len(typed) != 0
-	case map[string]interface{}:
-		return len(typed) != 0
-	case string:
-		return typed != ""
-	default:
-		return true
-	}
+	return result
 }
 
 func renderKustomize(ctx context.Context, jobDir *isolate.Dir, req Envelope) (string, *Error) {
