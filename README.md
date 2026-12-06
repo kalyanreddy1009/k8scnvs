@@ -115,6 +115,7 @@ M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learni
 - [M5 design and threat model](docs/M5_DESIGN.md)
 - [Dependency decisions](docs/DEPENDENCIES.md)
 - [All M5 Go module licences](docs/M5_GO_DEPENDENCIES.md)
+- [Proposed M6 design and threat model](docs/M6_DESIGN.md)
 - [Functionality inventory](docs/FUNCTIONALITY.md)
 - [- [Worklog](WORKLOG.md)
 

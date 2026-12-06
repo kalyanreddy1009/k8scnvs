@@ -405,7 +405,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/isolate
 
 npm run test:e2e:helper -- --reporter=line
 Running 10 tests using 1 worker
-10 passed (1.2m)
+10 passed (1.8m final run; 1.2m previous run)
 
 npm run test:e2e -- --reporter=line
 Running 79 tests using 1 worker
@@ -440,4 +440,4 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 
 ## M6 boundary
 
-No M6 implementation is approved. `docs/M6_DESIGN.md` will provide a separate design and threat model only after M5 acceptance is complete.
+No M6 implementation is approved. `docs/M6_DESIGN.md` is a proposal only and starts no dependency or implementation work.
