@@ -97,7 +97,7 @@ No `docs/FUNCTIONALITY.md` entry was removed. M4 adds the capabilities above and
 | Helper-absent compatibility | Ordinary `npm run dev` has no pairing middleware or helper. YAML editing, projects, graph, learning, simulation and exports remain usable; Helm Explorer shows an explicit unavailable state without fake rendering. The complete 79-test helper-free suite passes. |
 | M4 worker/Monaco carry-over | Analysis/layout handlers consume recovered worker ErrorEvents. A separately reproduced Monaco raw worker Event is consumed only at Monaco's global boundary while genuine errors retain Monaco's original handler. The original Vite `[object Event]` no longer appears; direct and offline regressions pass. |
 | Go dependency and gate evidence | Official winget tools and all 117 direct/transitive Go modules are version/licence/purpose documented. Native Go tests, vet and gofmt pass; Linux compilation passes without execution. Race was attempted and is unsupported because CGO is disabled and no C compiler is installed. |
-| Production performance | The unchanged 500-node production assertion passes: direct max 63.5 ms, worker max 109.6 ms, 0 tasks over 100 ms (maximum 86 ms), and 244,617 initial gzip bytes. Lazy M5 chunks are measured separately in `docs/M5_PERFORMANCE.md`. |
+| Production performance | The unchanged 500-node production assertion passes on rerun: direct max 80.5 ms, worker max 100.7 ms, 0 tasks over 100 ms (maximum 100 ms), and 244,716 initial gzip bytes. An immediately preceding identical run reported 1 task at 102 ms; the miss and passing rerun are both retained in `docs/M5_PERFORMANCE.md`. |
 
 ## Inventory difference at M5 completion
 

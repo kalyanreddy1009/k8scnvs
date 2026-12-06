@@ -465,8 +465,8 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 
 ### Production evidence
 
-- `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m5-performance.json` exited 0: direct 49.7/63.5 ms, worker 61.6/109.6 ms, **0 tasks over 100 ms** (maximum 86 ms).
-- `npm run test:bundle` — **244,617 / 350,000 gzip bytes**, `forbiddenLanguages: []`, `forbiddenWorkers: []`. M5 lazy chunks and method are recorded in `docs/M5_PERFORMANCE.md`.
-- Current full unit/static gates: **46 files, 406 tests passed**; typecheck/lint/build exit 0. The existing transitive DOMPurify package is overridden to 3.5.1 (Apache-2.0) without changing Monaco; `npm audit --omit=dev` reports **0 vulnerabilities**, both schema E2E tests pass, and the initial entry is unchanged.
+- `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m5-performance.json` exited 0 on the final rerun: direct 54.1/80.5 ms, worker 62.4/100.7 ms, **0 tasks over 100 ms** (maximum 100 ms). An immediately preceding identical run reported **1 task at 102 ms** and exited 1; the miss is retained in `docs/M5_PERFORMANCE.md` and was not used to change the assertion.
+- `npm run test:bundle` — **244,716 / 350,000 gzip bytes**, `forbiddenLanguages: []`, `forbiddenWorkers: []`. M5 lazy chunks and method are recorded in `docs/M5_PERFORMANCE.md`.
+- Current full unit/static gates: **46 files, 409 tests passed**; typecheck/lint/build exit 0. The existing transitive DOMPurify package is overridden to 3.5.1 (Apache-2.0) without changing Monaco; `npm audit --omit=dev` reports **0 vulnerabilities**, both schema E2E tests pass, and the initial entry is unchanged.
 
-**In progress:** final independent helper/API/Secret review, any required remediation, final documentation, and M6 proposal.
+**In progress:** isolated render-worker remediation for four high helper findings, independent re-review, and final acceptance documentation. Browser review's three medium findings are fixed in `e74fcae`; M6 proposal is committed.

@@ -349,7 +349,7 @@ No entry was removed. M4 adds the complete curriculum, six simulation families, 
 
 ## Decision
 
-**M5 implementation and technical gates are complete; final independent security acceptance is pending.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
+**M5 implementation and technical gates are complete, but M5 is not accepted: the independent helper review found four high findings and isolated-worker remediation is in progress.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
 
 ## Scope evidence
 
@@ -370,7 +370,7 @@ No entry was removed. M4 adds the complete curriculum, six simulation families, 
 ```text
 npm test
 Test Files  46 passed (46)
-Tests       406 passed (406)
+Tests       409 passed (409)
 
 npm run typecheck
 npm run lint
@@ -378,7 +378,7 @@ npm run build
 (exit 0 for all three)
 
 npm run test:bundle
-initialGzipBytes: 244617
+initialGzipBytes: 244716
 limit: 350000
 forbiddenLanguages: []
 forbiddenWorkers: []
@@ -412,15 +412,17 @@ Running 79 tests using 1 worker
 79 passed (8.4m)
 
 node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m5-performance.json
-analysisMedianMs: 49.7
-analysisMaxMs: 63.5
-workerAnalysisMedianMs: 61.6
-workerAnalysisMaxMs: 109.6
+analysisMedianMs: 54.1
+analysisMaxMs: 80.5
+workerAnalysisMedianMs: 62.4
+workerAnalysisMaxMs: 100.7
 longTasksOver100Ms: 0
-importAndLayoutMaxLongTaskMs: 86
-initialGzipBytes: 244617
-(exit 0)
+importAndLayoutMaxLongTaskMs: 100
+initialGzipBytes: 244716
+(exit 0 on the final rerun)
 ```
+
+An immediately preceding identical production run reported **1 task at 102 ms** and exited 1; the unchanged rerun above passed with 0 tasks over 100 ms. That measured miss is retained in `docs/M5_PERFORMANCE.md` and `WORKLOG.md`, and the assertion was not changed.
 
 The 10 helper-enabled tests include both Helm and Kustomize in both themes, real Monaco edits and graph comparisons, axe, and 375/768/1280 responsive coverage. The 79 helper-free tests include all M1–M4 workflows, explicit helper absence, and analysis/layout/Monaco error regressions. The original Vite unhandled `[object Event]` line is absent. A separate ResizeObserver warning recurred during second-tab persistence in two full runs; the isolated second-tab regression passed with no `pageerror`, so its longer-sequence root is unconfirmed rather than claimed fixed.
 
@@ -430,7 +432,7 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 
 ## Not verified and limitations
 
-- Final independent helper/API/Secret verdict is pending a provider retry; acceptance is not claimed until it succeeds with no open critical/high finding.
+- The independent helper review found four high findings: legacy env containment, remote/Git behavior, hard SDK resource/cancellation isolation, and expanded-input/IO resource controls. Those remain open until bounded render-worker remediation and independent re-review complete. The browser review's three medium findings have fixes with regressions.
 - Race testing is unsupported on this host because CGO is disabled and no gcc/clang/cl compiler is installed. Native tests and Linux compilation are not Linux runtime or race evidence.
 - SDK cancellation is cooperative; there is no hard goroutine preemption. Cleanup waits for in-flight SDK return rather than abandoning unsafe directory use. Normal rendering starts no child process.
 - Remote content is intentionally not downloaded. M5 does not support live cluster access, kubeconfig, telemetry, observed state, or AI. Docker/kind were not installed.

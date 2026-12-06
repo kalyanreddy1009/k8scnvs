@@ -77,16 +77,16 @@ npm run test:bundle # Initial JavaScript and Monaco asset budget
 
 Verification for this slice:
 
-- `npm test`: **406 tests passed in 46 files**, including all M1–M4 checks and the M5 rendering/client/ingestion suites.
+- `npm test`: **409 tests passed in 46 files**, including all M1–M4 checks and the M5 rendering/client/ingestion suites.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
 - `npm run test:go`, `npm run vet:go`, and `npm run fmt:go`: passed. Linux build/test compilation passed. Race execution was attempted but is unsupported with CGO disabled and no C compiler.
 - `npm run test:e2e`: **79 Playwright tests passed**, including all previous workflows, helper absence, and worker/Monaco error regressions.
 - `npm run test:e2e:helper`: **10 Playwright tests passed**, covering both renderers/themes, real Monaco comparisons, axe, and responsive widths.
-- `npm run test:bundle`: **244,617 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
-- Production analysis at 500 nodes: **49.7 ms median / 63.5 ms maximum** direct and **61.6 / 109.6 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 86 ms**.
+- `npm run test:bundle`: **244,716 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
+- Production analysis at 500 nodes: **54.1 ms median / 80.5 ms maximum** direct and **62.4 / 100.7 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 100 ms**. An immediately preceding identical run reported 1 task at 102 ms; that measured miss is retained in the performance evidence.
 - `npm audit --omit=dev`: **0 vulnerabilities** after pinning the existing transitive DOMPurify package to 3.5.1 with an npm override; Monaco remains 0.58.0. See `docs/DEPENDENCIES.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 implementation and verification are complete; its final independent security verdict is pending. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 implementation and technical gates are complete, but M5 is **not accepted**: the independent helper review found four high findings and isolated-worker remediation is in progress. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
 
 ## Known limitations
 
