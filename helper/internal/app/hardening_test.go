@@ -174,6 +174,46 @@ items:
 	assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
 }
 
+func TestCaseVariedSecretFieldsCannotBypassRedaction(t *testing.T) {
+	const canary = "CASE-VARIED-SECRET-CANARY"
+	t.Run("Secret fields", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+Kind: Secret
+metadata:
+  name: varied
+StringData:
+  password: `+canary+`
+`)
+		if err != nil {
+			t.Fatalf("case-varied Secret processing failed: %+v", err)
+		}
+		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
+			t.Fatal("case-varied Secret fields escaped redaction")
+		}
+	})
+	t.Run("typed list items", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+Kind: SecretList
+Items:
+  apiVersion: v1
+  kind: Secret
+  stringData:
+    password: `+canary+`
+`)
+		if documents != nil {
+			t.Fatal("case-varied malformed typed list produced documents")
+		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+	})
+	t.Run("case-insensitive duplicates", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", "apiVersion: v1\nkind: ConfigMap\nKind: Secret\nmetadata:\n  name: duplicate\n")
+		if documents != nil {
+			t.Fatal("case-varied duplicate kind keys produced documents")
+		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+	})
+}
+
 func TestManifestAndMalformedSecretAnnotationsAreRedacted(t *testing.T) {
 	const canary = "ANNOTATION-SECRET-CANARY"
 	documents, err := processRenderedManifests("helm", `apiVersion: v1

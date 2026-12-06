@@ -61,10 +61,11 @@ func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool) 
 			if key.Kind != kyaml.ScalarNode {
 				return fmt.Errorf("complex mapping keys are not supported")
 			}
-			if _, exists := seen[key.Value]; exists {
+			canonicalKey := strings.ToLower(key.Value)
+			if _, exists := seen[canonicalKey]; exists {
 				return fmt.Errorf("duplicate mapping key")
 			}
-			seen[key.Value] = struct{}{}
+			seen[canonicalKey] = struct{}{}
 			if err := rejectDuplicateMappingKeys(node.Content[index+1], visited); err != nil {
 				return err
 			}
@@ -81,11 +82,29 @@ func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool) 
 	return nil
 }
 
-func redactNode(node *kyaml.RNode) error {
-	items, err := node.Pipe(kyaml.Lookup("items"))
-	if err != nil {
-		return err
+func lookupManifestField(node *kyaml.RNode, name string) *kyaml.RNode {
+	if node == nil || node.YNode() == nil || node.YNode().Kind != kyaml.MappingNode {
+		return nil
 	}
+	for index := 0; index+1 < len(node.YNode().Content); index += 2 {
+		if strings.EqualFold(node.YNode().Content[index].Value, name) {
+			return kyaml.NewRNode(node.YNode().Content[index+1])
+		}
+	}
+	return nil
+}
+
+func manifestKind(node *kyaml.RNode) string {
+	kind := lookupManifestField(node, "kind")
+	if kind == nil {
+		return ""
+	}
+	return kind.YNode().Value
+}
+
+func redactNode(node *kyaml.RNode) error {
+	kind := manifestKind(node)
+	items := lookupManifestField(node, "items")
 	if items != nil {
 		if items.YNode().Kind == kyaml.SequenceNode {
 			for _, item := range items.YNode().Content {
@@ -93,16 +112,13 @@ func redactNode(node *kyaml.RNode) error {
 					return err
 				}
 			}
-		} else if strings.HasSuffix(node.GetKind(), "List") {
+		} else if strings.HasSuffix(strings.ToLower(kind), "list") {
 			return fmt.Errorf("typed list items are not a sequence")
 		}
 	}
-	if node.GetKind() == "Secret" {
+	if strings.EqualFold(kind, "Secret") {
 		for _, fieldName := range []string{"data", "stringData"} {
-			field, err := node.Pipe(kyaml.Lookup(fieldName))
-			if err != nil {
-				return err
-			}
+			field := lookupManifestField(node, fieldName)
 			if field == nil {
 				continue
 			}
@@ -120,14 +136,18 @@ func redactNode(node *kyaml.RNode) error {
 			}
 		}
 	}
-	annotations, err := node.Pipe(kyaml.Lookup("metadata", "annotations"))
-	if err != nil || annotations == nil {
-		return err
+	metadata := lookupManifestField(node, "metadata")
+	if metadata == nil {
+		return nil
+	}
+	annotations := lookupManifestField(metadata, "annotations")
+	if annotations == nil {
+		return nil
 	}
 	return annotations.VisitFields(func(field *kyaml.MapNode) error {
 		name := field.Key.YNode().Value
 		value := field.Value.YNode()
-		redact := name == "kubectl.kubernetes.io/last-applied-configuration" || value.Kind != kyaml.ScalarNode
+		redact := strings.EqualFold(name, "kubectl.kubernetes.io/last-applied-configuration") || value.Kind != kyaml.ScalarNode
 		if !redact {
 			redact = annotationIsManifest(value.Value) || annotationHasSecretHint(name, value.Value)
 		}
