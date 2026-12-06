@@ -31,4 +31,4 @@ The lazy M5 additions are outside that initial entry: `HelmExplorer` 23.18 kB ra
 
 ## Limits
 
-This benchmark measures the helper-free production application. It does not measure Helm/Kustomize SDK render time inside Go, cross-browser performance, or every chart/archive size. Helper jobs have separate 10-second deadlines, two active/eight queued limits, source/output budgets, and cancellation tests. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed.
+This benchmark measures the helper-free production application. It does not measure Helm/Kustomize SDK render time inside Go, cross-browser performance, or every chart/archive size. Helper jobs have separate 10-second deadlines, two active/eight queued limits, source/output budgets, and parent-enforced worker termination/cleanup. Windows uses a verified 512 MiB Job Object limit; POSIX uses process groups and rlimits. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed.

@@ -19,8 +19,8 @@ Implementation order and checks:
 
 - `helm.sh/helm/v3@v3.20.0` and `sigs.k8s.io/kustomize/api@v0.21.3` execute inside the helper. No independently written Go-template or Kustomize imitation is permitted.
 - Helm CLI v3.20.0 and Kustomize CLI v5.8.3 are development test oracles only. Rendering never shells out to them. kubectl is not used by the helper.
-- There is no generic command endpoint, caller-controlled executable, shell, flag list, post-renderer, repository update, Helm plugin, Kustomize exec/function/alpha plugin, or Helm inflation. Consequently normal rendering spawns no child processes.
-- The helper still provides an OS process-isolation primitive for any child process it ever must start. Windows uses a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`; POSIX uses a separate process group. Any future binary exception requires a written justification, fixed executable and arguments, scrubbed environment, and the same timeout/tree-cleanup controls.
+- There is no generic command endpoint, caller-controlled executable, shell, flag list, post-renderer, repository update, Helm plugin, Kustomize exec/function/alpha plugin, or Helm inflation. Actual SDK rendering runs in a hidden `render-worker` mode of the same pinned executable, spawned directly with no shell. Parent HTTP code never calls the SDK in-process.
+- The parent creates the current-user job directory, validates/expands bounded virtual files, and passes only that operator-owned path plus a bounded request to the worker. Production workers receive a scrubbed environment with empty `PATH`, job-local home/temp directories, and only the required Windows `SystemRoot`; parent credentials are not inherited. It caps worker output, terminates and waits for the entire worker tree on timeout/disconnect/cancel, then cleans the directory. Windows assigns the suspended worker and descendants to a kill-on-close Job Object with a verified 512 MiB process-memory limit; POSIX uses a dedicated process group plus 512 MiB address-space and 10-second CPU limits. POSIX descendants that deliberately call `setsid` remain a documented limitation.
 
 ## Transport, pairing, and API
 
