@@ -55,6 +55,22 @@ Installed with `winget install --id <ID> --exact --version <version>` using only
 
 Verification observed: `go version go1.27.4 windows/amd64`, `helm v3.20.0+gb2e4314`, `kustomize v5.8.3`, and `kubectl Client Version: v1.37.3`. Docker and kind were not installed.
 
+## M5 Go modules
+
+The helper uses no web framework and never executes Helm, Kustomize, kubectl, or a shell for rendering. Five direct modules are pinned in `helper/go.mod`:
+
+| Module | Version | Licence | Why it is needed |
+| --- | --- | --- | --- |
+| `helm.sh/helm/v3` | v3.20.0 | Apache-2.0 | Actual Helm chart loading, values merging, capabilities and template rendering. |
+| `sigs.k8s.io/kustomize/api` | v0.21.3 | Apache-2.0 | Actual Kustomize bases, overlays, patches, generators and transformations. |
+| `sigs.k8s.io/kustomize/kyaml` | v0.21.3 | Apache-2.0 | Official Kustomize YAML filesystem and resource output/redaction support. |
+| `sigs.k8s.io/yaml` | v1.6.0 | Apache-2.0 | Kubernetes YAML decoding and rendered Secret redaction. |
+| `golang.org/x/sys` | v0.48.0 | BSD-3-Clause | Native Windows DACL, reparse-point and Job Object controls. |
+
+`docs/M5_GO_DEPENDENCIES.md` records **all 117 declared direct and transitive modules** with pinned versions, licences and reasons. The inventory is reproducible with `node scripts/go-dependencies.mjs --output docs/M5_GO_DEPENDENCIES.md`; its licence classifier also has a `--self-check` gate. No licence was left unknown.
+
+One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-589584f1c912` (Apache-2.0): Kustomize's newer commit otherwise causes structured-merge-diff v6/v7 API conflicts with Helm's Kubernetes modules. The required Helm/Kustomize versions remain unchanged.
+
 ## Advisory note
 
 After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.
