@@ -492,4 +492,12 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - Five consecutive production runs passed with longest tasks **69, 68, 60, 85, and 64 ms** — maximum **85 ms**, zero tasks over 100 ms. Raw before/after results and CPU profiles are committed in `docs/m5-before-m6*` and `docs/m5-after-m6-{1..5}*`, with analysis in `docs/M5_PERFORMANCE.md`.
 - Final gates for this carry-over: **410 unit tests in 46 files**, typecheck/lint/build, **244,756 gzip bytes**, and 2/2 graph-advanced browser tests. No assertion, measurement method, fixture, or functionality changed.
 
+### Toolchain and real test control planes
+
+- Official research/pins: client-go/apimachinery v0.37.3, setup-envtest v0.25.3, envtest v1.37.0 with etcd v3.7.0, Prometheus v3.16.0, and otelcol v0.166.0. Go module versions/licences/purposes are recorded as they are integrated.
+- Envtest assets downloaded through setup-envtest with checksum verification enabled. Independent SHA-512 matches the published value; `kube-apiserver --version` reports Kubernetes v1.37.0 and `etcd --version` reports 3.7.0. Assets are under `%LOCALAPPDATA%\kubebuilder-envtest`.
+- Prometheus and otelcol Windows archives are extracted only after published SHA-256 matches, using `scripts/install-m6-tools.mjs` (`--offline` re-verification). They are ignored under `tools/m6/` and not started by default.
+- kind 0.33.0 installed successfully through `Kubernetes.kind`. Docker Desktop 4.101.0 installation failed with exit `2316632070` because its installer requested an administrator/UAC prompt. No elevation, WSL workaround, reboot, or licence workaround was attempted. Envtest work continues; if the blocker remains, final status will be `BLOCKED` with the exact user commands.
+- Separate `cluster:dev` launcher and `/__kubecanvas/cluster-session` pairing route are committed. Ordinary `npm run dev` and M5 `helper:dev` are unchanged.
+
 **In progress:** M6 cluster read path first, then watch/drift, telemetry, AI, and final acceptance. M7 is plan-only.

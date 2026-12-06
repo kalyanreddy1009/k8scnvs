@@ -1,6 +1,6 @@
 # Proposed M6 design and threat model — live cluster, telemetry and optional AI
 
-**Status: proposal only. M6 is not approved. No M6 dependency, cluster connection, Docker, kind, telemetry, or AI implementation has started.**
+**Status: approved; cluster read path implementation in progress. M7 is not approved.** Docker Desktop installation failed with an administrator/UAC prompt and will not be bypassed; envtest is the active real-API-server test bed. No M7 implementation is authorized.
 
 ## Scope and hard boundary
 
