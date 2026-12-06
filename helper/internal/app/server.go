@@ -414,7 +414,7 @@ func errorHTTPStatus(err *Error) int {
 		return http.StatusNotFound
 	case "INVALID_REQUEST", "INVALID_JOB_ID", "INVALID_OPTIONS", "INVALID_PATH", "TOO_MANY_FILES", "FILE_TOO_LARGE", "REQUEST_TOO_LARGE":
 		return http.StatusBadRequest
-	case "ISOLATION_FAILED", "CLEANUP_FAILED", "RENDER_FAILED":
+	case "ISOLATION_FAILED", "CLEANUP_FAILED", "RENDER_FAILED", "RENDER_WORKER_FAILED", "INVALID_WORKER_REQUEST":
 		return http.StatusInternalServerError
 	default:
 		return http.StatusUnprocessableEntity

@@ -1,0 +1,156 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestLegacyGeneratorEnvCannotReadHostFiles(t *testing.T) {
+	for _, generator := range []string{"configMapGenerator", "secretGenerator"} {
+		t.Run(generator, func(t *testing.T) {
+			const canary = "LEGACY-ENV-HOST-CANARY"
+			outside, err := os.CreateTemp(os.TempDir(), "m5-legacy-env-*.txt")
+			if err != nil {
+				t.Fatal(err)
+			}
+			outsideName := outside.Name()
+			defer os.Remove(outsideName)
+			if _, err := outside.WriteString("password=" + canary + "\n"); err != nil {
+				_ = outside.Close()
+				t.Fatal(err)
+			}
+			if err := outside.Close(); err != nil {
+				t.Fatal(err)
+			}
+			req := Envelope{Version: 1, JobID: "legacy-env", Operation: kustomizeRenderOperation,
+				Files:     []VirtualFile{{Path: "overlays/staging/kustomization.yaml", Source: fmt.Sprintf("%s:\n  - name: app\n    env: ../../../%s\n", generator, filepath.Base(outsideName))}},
+				Kustomize: &KustomizeOptions{Root: "overlays/staging"}}
+			got, renderErr := renderRequest(context.Background(), req)
+			if got != nil {
+				t.Fatal("legacy generator env read a host file")
+			}
+			assertErrorCode(t, renderErr, "INVALID_PATH")
+		})
+	}
+}
+
+func TestRemoteShorthandVariantsFailBeforeSDK(t *testing.T) {
+	for _, reference := range []string{
+		"GitHub.Com/example/repo",
+		"GITHUB.COM/example/repo",
+		"nobody@example.invalid:example/repo",
+		"build.user@127.0.0.1:example/repo",
+	} {
+		t.Run(reference, func(t *testing.T) {
+			files := []VirtualFile{{Path: "kustomization.yaml", Source: "resources: [" + reference + "]\n"}}
+			assertErrorCode(t, preflightKustomize(files), "REMOTE_CONTENT_NOT_DOWNLOADED")
+		})
+	}
+}
+
+func TestMissingKustomizeContentFailsBeforeSDK(t *testing.T) {
+	files := []VirtualFile{{Path: "overlays/staging/kustomization.yaml", Source: "resources: [../../base]\n"}}
+	err := preflightKustomize(files)
+	assertErrorCode(t, err, "LOCAL_CONTENT_NOT_AVAILABLE")
+	if !strings.Contains(err.Message, "unavailable") {
+		t.Fatal("missing content error does not explain local unavailability")
+	}
+}
+
+func TestTypedSecretListItemsAreRedacted(t *testing.T) {
+	const canary = "TYPED-SECRET-LIST-CANARY"
+	documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: SecretList
+items:
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: nested
+    stringData:
+      password: `+canary+`
+`)
+	if err != nil {
+		t.Fatalf("typed SecretList processing failed: %+v", err)
+	}
+	if len(documents) != 1 || strings.Contains(documents[0].Source, canary) || !strings.Contains(documents[0].Source, "password: ••••••") {
+		t.Fatal("typed SecretList item was not redacted")
+	}
+}
+
+func TestDuplicateMappingKeysFailClosed(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		source string
+	}{
+		{name: "kind", source: "apiVersion: v1\nkind: ConfigMap\nkind: Secret\nmetadata:\n  name: duplicate\n"},
+		{name: "data", source: "apiVersion: v1\nkind: Secret\nmetadata:\n  name: duplicate\ndata:\n  password: first\n  password: second\n"},
+		{name: "annotations", source: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: duplicate\n  annotations:\n    example.com/key: first\n    example.com/key: second\n"},
+		{name: "nested list", source: "apiVersion: v1\nkind: List\nitems:\n  - apiVersion: v1\n    kind: ConfigMap\n    metadata:\n      name: first\n      name: second\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			documents, err := processRenderedManifests("helm", test.source)
+			if documents != nil {
+				t.Fatal("duplicate mapping keys produced documents")
+			}
+			assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+		})
+	}
+}
+
+func TestHelmAliasExpansionRechecksVirtualFileCap(t *testing.T) {
+	var chart strings.Builder
+	chart.WriteString("apiVersion: v2\nname: root\nversion: 0.1.0\ndependencies:\n")
+	for index := 0; index < maxFiles+1; index++ {
+		fmt.Fprintf(&chart, "  - name: child\n    alias: a%03d\n    version: 0.1.0\n    repository: file://local/child\n", index)
+	}
+	req := helmRequest([]VirtualFile{
+		{Path: "chart/Chart.yaml", Source: chart.String()},
+		{Path: "chart/templates/configmap.yaml", Source: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: root\n"},
+		{Path: "chart/local/child/Chart.yaml", Source: "apiVersion: v2\nname: child\nversion: 0.1.0\n"},
+	})
+	got, err := renderRequest(context.Background(), req)
+	if got != nil {
+		t.Fatal("expanded aliases bypassed the virtual file cap")
+	}
+	assertErrorCode(t, err, "TOO_MANY_FILES")
+}
+
+func TestHelperHTTPServerHasActiveIOTimeouts(t *testing.T) {
+	running, err := startHelper(testOrigin, filepath.Join(t.TempDir(), "session.json"), 0, os.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer running.Close()
+	if running.server.ReadTimeout != 15*time.Second || running.server.WriteTimeout != 15*time.Second {
+		t.Fatalf("active HTTP timeouts are not configured: read=%v write=%v", running.server.ReadTimeout, running.server.WriteTimeout)
+	}
+}
+
+func TestManifestAndMalformedSecretAnnotationsAreRedacted(t *testing.T) {
+	const canary = "ANNOTATION-SECRET-CANARY"
+	documents, err := processRenderedManifests("helm", `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: annotations
+  annotations:
+    example.com/embedded: '{"apiVersion":"v1","kind":"Secret","stringData":{"password":"`+canary+`"}}'
+    example.com/malformed: '{"apiVersion":"v1","kind":"Secret","stringData":{"password":"`+canary+`"}'
+    example.com/plain: ordinary
+data:
+  visible: retained
+`)
+	if err != nil {
+		t.Fatalf("annotation processing failed: %+v", err)
+	}
+	if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
+		t.Fatal("manifest-bearing annotation escaped redaction")
+	}
+	if !strings.Contains(documents[0].Source, "example.com/plain: ordinary") || !strings.Contains(documents[0].Source, "visible: retained") {
+		t.Fatal("ordinary annotations or data were damaged")
+	}
+}

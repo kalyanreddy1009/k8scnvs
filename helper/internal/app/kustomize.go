@@ -14,9 +14,16 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-var remoteReferencePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+var (
+	remoteReferencePattern    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	scpRemoteReferencePattern = regexp.MustCompile(`^[^/@:\s]+@[^/:\s]+:`)
+)
 
 func preflightKustomize(files []VirtualFile) *Error {
+	present := make(map[string]struct{}, len(files))
+	for _, file := range files {
+		present[file.Path] = struct{}{}
+	}
 	for _, file := range files {
 		base := path.Base(file.Path)
 		if base != "kustomization.yaml" && base != "kustomization.yml" && base != "Kustomization" {
@@ -24,14 +31,14 @@ func preflightKustomize(files []VirtualFile) *Error {
 		}
 		var kustomization map[string]interface{}
 		if yaml.Unmarshal([]byte(file.Source), &kustomization) != nil {
-			continue
+			return validationError("INVALID_KUSTOMIZATION", "Kustomization YAML is invalid")
 		}
 		for _, field := range []string{"generators", "transformers", "validators"} {
 			if kustomizationFieldPresent(kustomization[field]) {
 				return validationError("PLUGINS_DISABLED", "Kustomize exec, function, and external plugins are disabled")
 			}
 		}
-		for _, field := range []string{"helmCharts", "helmGlobals"} {
+		for _, field := range []string{"helmCharts", "helmGlobals", "helmChartInflationGenerator"} {
 			if kustomizationFieldPresent(kustomization[field]) {
 				return validationError("HELM_INFLATION_DISABLED", "Kustomize Helm inflation is disabled")
 			}
@@ -41,7 +48,7 @@ func preflightKustomize(files []VirtualFile) *Error {
 		for _, field := range []string{"resources", "bases", "components", "crds", "configurations"} {
 			references = append(references, stringReferences(kustomization[field], false)...)
 		}
-		for _, field := range []string{"patches", "patchesJson6902"} {
+		for _, field := range []string{"patches", "patchesJson6902", "replacements"} {
 			references = append(references, pathFieldReferences(kustomization[field])...)
 		}
 		// Strategic-merge entries may be either file names or inline YAML documents.
@@ -57,10 +64,11 @@ func preflightKustomize(files []VirtualFile) *Error {
 				fields, _ := entry.(map[string]interface{})
 				references = append(references, generatorReferences(fields["files"], true)...)
 				references = append(references, generatorReferences(fields["envs"], false)...)
+				references = append(references, generatorReferences(fields["env"], false)...)
 			}
 		}
 		for _, reference := range references {
-			if err := validateKustomizeReference(path.Dir(file.Path), reference); err != nil {
+			if err := validateKustomizeReference(path.Dir(file.Path), reference, present); err != nil {
 				return err
 			}
 		}
@@ -68,28 +76,51 @@ func preflightKustomize(files []VirtualFile) *Error {
 	return nil
 }
 
-func validateKustomizeReference(kustomizationDir, reference string) *Error {
+func validateKustomizeReference(kustomizationDir, reference string, present map[string]struct{}) *Error {
 	if reference == "" || strings.HasPrefix(reference, "/") || strings.ContainsAny(reference, "\\\x00\r\n") ||
 		(len(reference) >= 2 && reference[1] == ':') {
 		return validationError("INVALID_PATH", "Kustomize references must use local relative POSIX paths")
 	}
-	if remoteReferencePattern.MatchString(reference) || strings.HasPrefix(reference, "git@") ||
-		strings.HasPrefix(reference, "github.com/") || strings.HasPrefix(reference, "gitlab.com/") ||
-		strings.HasPrefix(reference, "bitbucket.org/") {
+	lowerReference := strings.ToLower(reference)
+	if remoteReferencePattern.MatchString(reference) || scpRemoteReferencePattern.MatchString(reference) ||
+		strings.HasPrefix(reference, "git@") || strings.HasPrefix(lowerReference, "github.com/") ||
+		strings.HasPrefix(lowerReference, "github.com:") || strings.HasPrefix(lowerReference, "gitlab.com/") ||
+		strings.HasPrefix(lowerReference, "bitbucket.org/") || strings.ContainsAny(reference, ":?#") {
 		return validationError("REMOTE_CONTENT_NOT_DOWNLOADED", "remote Kustomize content was not downloaded; use local files for offline rendering")
 	}
 	resolved := path.Clean(path.Join(kustomizationDir, reference))
 	if resolved == ".." || strings.HasPrefix(resolved, "../") {
 		return validationError("INVALID_PATH", "Kustomize reference escapes the virtual job root")
 	}
+	if !virtualContentPresent(present, resolved) {
+		return validationError("LOCAL_CONTENT_NOT_AVAILABLE", "local Kustomize content is unavailable in the virtual files; remote content was not downloaded")
+	}
 	return nil
+}
+
+func virtualContentPresent(present map[string]struct{}, resolved string) bool {
+	if _, ok := present[resolved]; ok {
+		return true
+	}
+	prefix := ""
+	if resolved != "." {
+		prefix = resolved + "/"
+	}
+	for name := range present {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func stringReferences(value interface{}, skipInlineYAML bool) []string {
 	var result []string
 	switch typed := value.(type) {
 	case string:
-		if !skipInlineYAML || !strings.ContainsAny(typed, "\r\n") {
+		trimmed := strings.TrimSpace(typed)
+		inlineDocument := strings.ContainsAny(typed, "\r\n") || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "--- ")
+		if !skipInlineYAML || !inlineDocument {
 			result = append(result, typed)
 		}
 	case []interface{}:

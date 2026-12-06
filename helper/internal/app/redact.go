@@ -24,6 +24,9 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 	documents := make([]Document, 0, len(nodes))
 	total := 0
 	for index, node := range nodes {
+		if err := rejectDuplicateMappingKeys(node.YNode(), make(map[*kyaml.Node]bool)); err != nil {
+			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output contains duplicate YAML mapping keys")
+		}
 		if err := redactNode(node); err != nil {
 			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be redacted safely")
 		}
@@ -45,21 +48,53 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 	return documents, nil
 }
 
-func redactNode(node *kyaml.RNode) error {
-	if node.GetKind() == "List" || node.GetKind() == "ResourceList" {
-		items, err := node.Pipe(kyaml.Lookup("items"))
-		if err != nil {
-			return err
-		}
-		if items != nil {
-			if items.YNode().Kind != kyaml.SequenceNode {
-				return fmt.Errorf("list items are not a sequence")
+func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool) error {
+	if node == nil || visited[node] {
+		return nil
+	}
+	visited[node] = true
+	switch node.Kind {
+	case kyaml.MappingNode:
+		seen := make(map[string]struct{}, len(node.Content)/2)
+		for index := 0; index+1 < len(node.Content); index += 2 {
+			key := node.Content[index]
+			if key.Kind != kyaml.ScalarNode {
+				return fmt.Errorf("complex mapping keys are not supported")
 			}
+			if _, exists := seen[key.Value]; exists {
+				return fmt.Errorf("duplicate mapping key")
+			}
+			seen[key.Value] = struct{}{}
+			if err := rejectDuplicateMappingKeys(node.Content[index+1], visited); err != nil {
+				return err
+			}
+		}
+	case kyaml.DocumentNode, kyaml.SequenceNode:
+		for _, child := range node.Content {
+			if err := rejectDuplicateMappingKeys(child, visited); err != nil {
+				return err
+			}
+		}
+	case kyaml.AliasNode:
+		return rejectDuplicateMappingKeys(node.Alias, visited)
+	}
+	return nil
+}
+
+func redactNode(node *kyaml.RNode) error {
+	items, err := node.Pipe(kyaml.Lookup("items"))
+	if err != nil {
+		return err
+	}
+	if items != nil {
+		if items.YNode().Kind == kyaml.SequenceNode {
 			for _, item := range items.YNode().Content {
 				if err := redactNode(kyaml.NewRNode(item)); err != nil {
 					return err
 				}
 			}
+		} else if node.GetKind() == "List" || node.GetKind() == "ResourceList" {
+			return fmt.Errorf("list items are not a sequence")
 		}
 	}
 	if node.GetKind() == "Secret" {
@@ -85,14 +120,38 @@ func redactNode(node *kyaml.RNode) error {
 			}
 		}
 	}
-	annotation, err := node.Pipe(kyaml.Lookup("metadata", "annotations", "kubectl.kubernetes.io/last-applied-configuration"))
-	if err != nil {
+	annotations, err := node.Pipe(kyaml.Lookup("metadata", "annotations"))
+	if err != nil || annotations == nil {
 		return err
 	}
-	if annotation != nil {
-		if _, err := annotation.Pipe(kyaml.Set(kyaml.NewStringRNode(redactedValue))); err != nil {
-			return err
+	return annotations.VisitFields(func(field *kyaml.MapNode) error {
+		name := field.Key.YNode().Value
+		value := field.Value.YNode()
+		redact := name == "kubectl.kubernetes.io/last-applied-configuration" || value.Kind != kyaml.ScalarNode
+		if !redact {
+			redact = annotationIsManifest(value.Value) || annotationHasSecretHint(name, value.Value)
+		}
+		if !redact {
+			return nil
+		}
+		_, err := field.Value.Pipe(kyaml.Set(kyaml.NewStringRNode(redactedValue)))
+		return err
+	})
+}
+
+func annotationIsManifest(source string) bool {
+	nodes, err := (&kio.ByteReader{Reader: strings.NewReader(source), OmitReaderAnnotations: true, DisableUnwrapping: true}).Read()
+	if err != nil {
+		return false
+	}
+	for _, node := range nodes {
+		if node.GetApiVersion() != "" && node.GetKind() != "" {
+			return true
 		}
 	}
-	return nil
+	return false
+}
+
+func annotationHasSecretHint(name, source string) bool {
+	return strings.Contains(strings.ToLower(name+"\n"+source), "secret")
 }

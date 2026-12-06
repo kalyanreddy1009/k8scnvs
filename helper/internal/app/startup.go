@@ -73,6 +73,7 @@ func startHelper(origin, sessionPath string, port int, output io.Writer) (*runni
 	}
 	httpServer := &http.Server{
 		Handler: application, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
 	}
 	running := &runningHelper{listener: listener, server: httpServer, serveErr: make(chan error, 1)}
@@ -95,6 +96,9 @@ func (running *runningHelper) Close() error {
 }
 
 func Main(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && args[0] == renderWorkerMode {
+		return RunRenderWorker(os.Stdin, stdout)
+	}
 	flags := flag.NewFlagSet("kubecanvas-helper", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	origin := flags.String("origin", "", "exact browser origin")

@@ -13,6 +13,7 @@ import (
 )
 
 type ProcessJob struct {
+	mu       sync.Mutex
 	handle   windows.Handle
 	command  *exec.Cmd
 	waitOnce sync.Once
@@ -24,14 +25,21 @@ func NewProcessJob() (*ProcessJob, error) {
 	if err != nil {
 		return nil, err
 	}
+	job := &ProcessJob{handle: handle}
 	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | windows.JOB_OBJECT_LIMIT_PROCESS_MEMORY
+	limits.ProcessMemoryLimit = RenderWorkerMemoryBytes
 	if _, err := windows.SetInformationJobObject(handle, windows.JobObjectExtendedLimitInformation,
 		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
-		_ = windows.CloseHandle(handle)
+		_ = job.closeHandle()
 		return nil, err
 	}
-	return &ProcessJob{handle: handle}, nil
+	actual, err := job.processMemoryLimit()
+	if err != nil || actual != RenderWorkerMemoryBytes {
+		_ = job.closeHandle()
+		return nil, errors.New("render worker memory limit could not be verified")
+	}
+	return job, nil
 }
 
 func StartProcessJob(command *exec.Cmd) (*ProcessJob, error) {
@@ -107,11 +115,17 @@ func (job *ProcessJob) Wait() error {
 	return errors.Join(waitErr, closeErr)
 }
 
-func (job *ProcessJob) Stop() error {
-	var terminateErr error
-	if job.handle != 0 {
-		terminateErr = windows.TerminateJobObject(job.handle, 1)
+func (job *ProcessJob) Terminate() error {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	if job.handle == 0 {
+		return nil
 	}
+	return windows.TerminateJobObject(job.handle, 1)
+}
+
+func (job *ProcessJob) Stop() error {
+	terminateErr := job.Terminate()
 	waitErr := job.wait()
 	var exitErr *exec.ExitError
 	if errors.As(waitErr, &exitErr) {
@@ -128,11 +142,33 @@ func (job *ProcessJob) Close() error {
 	return job.closeHandle()
 }
 
+func (job *ProcessJob) processMemoryLimit() (uintptr, error) {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	if job.handle == 0 {
+		return 0, errors.New("process job is closed")
+	}
+	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	var returned uint32
+	if err := windows.QueryInformationJobObject(job.handle, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)), &returned); err != nil {
+		return 0, err
+	}
+	return limits.ProcessMemoryLimit, nil
+}
+
 func (job *ProcessJob) closeHandle() error {
+	job.mu.Lock()
+	defer job.mu.Unlock()
 	if job.handle == 0 {
 		return nil
 	}
 	handle := job.handle
 	job.handle = 0
 	return windows.CloseHandle(handle)
+}
+
+func SetRenderWorkerLimits() error {
+	// The parent assigns the suspended worker to a verified per-process Job Object.
+	return nil
 }

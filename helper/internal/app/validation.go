@@ -26,29 +26,9 @@ func ValidateEnvelope(req Envelope) *Error {
 	if !jobIDPattern.MatchString(req.JobID) {
 		return validationError("INVALID_JOB_ID", "jobId must contain 1 to 128 allowed identifier characters")
 	}
-	if len(req.Files) == 0 {
-		return validationError("INVALID_REQUEST", "at least one virtual file is required")
-	}
-	if len(req.Files) > maxFiles {
-		return validationError("TOO_MANY_FILES", "the request contains too many virtual files")
-	}
-	seen := make(map[string]struct{}, len(req.Files))
-	total := 0
-	for _, file := range req.Files {
-		if !validRelativeFile(file.Path) {
-			return validationError("INVALID_PATH", "virtual file paths must be unique normalized relative POSIX paths")
-		}
-		if _, exists := seen[file.Path]; exists {
-			return validationError("INVALID_PATH", "virtual file paths must be unique normalized relative POSIX paths")
-		}
-		seen[file.Path] = struct{}{}
-		if len(file.Source) > maxFileBytes {
-			return validationError("FILE_TOO_LARGE", "a virtual file exceeds the source size limit")
-		}
-		total += len(file.Source)
-		if total > maxSourceBytes {
-			return validationError("REQUEST_TOO_LARGE", "virtual file sources exceed the total size limit")
-		}
+	seen, err := validateVirtualFiles(req.Files)
+	if err != nil {
+		return err
 	}
 	switch req.Operation {
 	case helmRenderOperation:
@@ -93,6 +73,34 @@ func ValidateEnvelope(req Envelope) *Error {
 		}
 	}
 	return nil
+}
+
+func validateVirtualFiles(files []VirtualFile) (map[string]struct{}, *Error) {
+	if len(files) == 0 {
+		return nil, validationError("INVALID_REQUEST", "at least one virtual file is required")
+	}
+	if len(files) > maxFiles {
+		return nil, validationError("TOO_MANY_FILES", "the request contains too many virtual files")
+	}
+	seen := make(map[string]struct{}, len(files))
+	total := 0
+	for _, file := range files {
+		if !validRelativeFile(file.Path) {
+			return nil, validationError("INVALID_PATH", "virtual file paths must be unique normalized relative POSIX paths")
+		}
+		if _, exists := seen[file.Path]; exists {
+			return nil, validationError("INVALID_PATH", "virtual file paths must be unique normalized relative POSIX paths")
+		}
+		seen[file.Path] = struct{}{}
+		if len(file.Source) > maxFileBytes {
+			return nil, validationError("FILE_TOO_LARGE", "a virtual file exceeds the source size limit")
+		}
+		total += len(file.Source)
+		if total > maxSourceBytes {
+			return nil, validationError("REQUEST_TOO_LARGE", "virtual file sources exceed the total size limit")
+		}
+	}
+	return seen, nil
 }
 
 func validRoot(root string) bool {

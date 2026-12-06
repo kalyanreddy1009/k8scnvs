@@ -25,9 +25,13 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 		if err != nil {
 			return nil, err
 		}
+		if _, err := validateVirtualFiles(files); err != nil {
+			return nil, err
+		}
 	} else if err := preflightKustomize(req.Files); err != nil {
 		return nil, err
 	}
+	req.Files = files
 
 	jobDir, err := isolate.NewDir("kubecanvas-render-")
 	if err != nil {
@@ -48,6 +52,16 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 		}
 	}
 
+	success, resultErr = renderRequestWorker(ctx, jobDir, req)
+	if resultErr != nil {
+		return nil, resultErr
+	}
+	success.Warnings = warnings
+	return success, nil
+}
+
+// renderRequestInJob runs only inside the isolated worker. The parent owns jobDir.
+func renderRequestInJob(ctx context.Context, jobDir *isolate.Dir, req Envelope) (*RenderSuccess, *Error) {
 	var raw string
 	var renderErr *Error
 	switch req.Operation {
@@ -55,6 +69,8 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 		raw, renderErr = renderHelm(ctx, jobDir, req)
 	case kustomizeRenderOperation:
 		raw, renderErr = renderKustomize(ctx, jobDir, req)
+	default:
+		return nil, validationError("INVALID_REQUEST", "request operation is not supported")
 	}
 	if renderErr != nil {
 		return nil, renderErr
@@ -72,7 +88,7 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 	if outputErr != nil {
 		return nil, outputErr
 	}
-	return &RenderSuccess{Documents: documents, Warnings: warnings,
+	return &RenderSuccess{Documents: documents, Warnings: make([]Warning, 0),
 		Provenance: Provenance{Tool: tool, Version: version, Rendered: true}}, nil
 }
 

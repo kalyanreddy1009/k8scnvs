@@ -89,6 +89,21 @@ func TestWindowsJobObjectKillsChildTree(t *testing.T) {
 	_ = windows.CloseHandle(grandchild)
 }
 
+func TestWindowsJobObjectMemoryLimitIsApplied(t *testing.T) {
+	job, err := NewProcessJob()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer job.Close()
+	limit, err := job.processMemoryLimit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit != RenderWorkerMemoryBytes {
+		t.Fatalf("process memory limit = %d, want %d", limit, RenderWorkerMemoryBytes)
+	}
+}
+
 func assertPrivateDirectory(t *testing.T, name string) {
 	t.Helper()
 	assertCurrentUserACL(t, name, 2)

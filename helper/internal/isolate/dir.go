@@ -27,6 +27,23 @@ func NewDir(prefix string) (*Dir, error) {
 	return &Dir{root: root}, nil
 }
 
+func UseDir(root string) (*Dir, error) {
+	if root == "" || !filepath.IsAbs(root) || filepath.Clean(root) != root {
+		return nil, errors.New("invalid existing isolated directory")
+	}
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() {
+		return nil, errors.New("existing isolated directory is unavailable")
+	}
+	if err := verifyNotReparse(root); err != nil {
+		return nil, err
+	}
+	if err := protectPrivate(root, true); err != nil {
+		return nil, err
+	}
+	return &Dir{root: root}, nil
+}
+
 func (d *Dir) Root() string { return d.root }
 
 func (d *Dir) resolve(name string) (string, error) {
