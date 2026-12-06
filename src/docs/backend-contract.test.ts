@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
-describe('M2 future helper boundary', () => {
-  it('documents the complete contract without claiming an implementation', async () => {
+describe('Local helper boundary', () => {
+  it('documents the complete contract and implementation status', async () => {
     const document = await readFile('docs/ARCHITECTURE.md', 'utf8')
     for (const required of [
-      'Future local helper contract (documentation only)',
+      'Local helper contract and M5 implementation',
       '127.0.0.1',
       '::1',
       'Host',

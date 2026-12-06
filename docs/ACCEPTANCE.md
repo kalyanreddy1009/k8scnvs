@@ -344,3 +344,100 @@ No entry was removed. M4 adds the complete curriculum, six simulation families, 
 ## Proposed M5 design and threat model
 
 `docs/M5_DESIGN.md` is complete and explicitly unapproved. It proposes an optional loopback Go helper using actual official Helm/Kustomize behavior, typed job APIs, Host/Origin/session checks, argument allowlists, disabled plugins/cluster calls, traversal/archive controls, process-group timeout/cancellation, concurrent-job isolation, and Secret-safe logs/output. It includes a six-task implementation order and failing-first malicious-input verification. No helper, dependency, or M5 implementation has started.
+
+# M5 acceptance — official Helm and Kustomize rendering
+
+## Decision
+
+**M5 implementation and technical gates are complete; final independent security acceptance is pending.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
+
+## Scope evidence
+
+| Item | Implementation and proof |
+| --- | --- |
+| Helm | Chart structure/helpers, values and ordered overrides, release/namespace/version/capabilities, vendored dependencies, real rendered resources and safe diagnostics. Production/staging values render and compare through real Monaco in both themes. |
+| Kustomize | Project-internal bases/overlays, patches, generators, namespaces, common labels and images. Both overlays render four resources and compare correctly. Every file-bearing reference is contained before SDK loading. |
+| Local-only and remote behavior | Vendored remote dependencies warn that nothing was downloaded; absent remote dependencies/bases fail explicitly. HTTP canaries prove no requests. No plugins, post-renderers, repo updates, DNS/cluster lookup, or exec functions. |
+| Helper security | Exact Host/Origin/session authentication, constant-time token comparison, strict routes/JSON/options, exact safe preflight, bounded bodies and jobs, cooperative cancellation and cleanup. Windows DACL/junction/reparse and Job Object tests pass; POSIX compilation succeeds. |
+| Browser resource controls | Separate virtual-file ingestion with pre-read archive caps and streamed actual output/ratio/count/depth limits. Helper response bodies are streamed with 64 KiB/9 MiB caps and 10/15-second deadlines; warning/provenance shapes are allowlisted. |
+| Rendered graph and diff | Atomic separate variants preserve source on failure, permit intentional empty renders, retain layouts and real summaries, and use the existing parser/redaction/graph/export pipeline. Comparisons show added/removed/modified resources and relationships without scalar values. |
+| Secret and export safety | Helper and browser redaction run before preview/store. Model URIs prevent original/rendered cross-contamination. Errors/warnings are browser-owned safe text. Existing source/project confirmations and Secret persistence behavior are unchanged. |
+| Helper absent | Ordinary Vite startup has no helper or pairing endpoint. All existing workflows plus an explicit unavailable Explorer state pass without fake renders. |
+| M4 carry-over | Analysis/layout worker events and the independently reproduced Monaco raw Event are handled. The original Vite `[object Event]` is gone; browser recovery and offline schema workflows still pass. |
+
+## Exact verification commands and results
+
+```text
+npm test
+Test Files  46 passed (46)
+Tests       406 passed (406)
+
+npm run typecheck
+npm run lint
+npm run build
+(exit 0 for all three)
+
+npm run test:bundle
+initialGzipBytes: 244617
+limit: 350000
+forbiddenLanguages: []
+forbiddenWorkers: []
+
+npm run test:go
+? kubecanvas.local/helper/cmd/kubecanvas-helper [no test files]
+ok kubecanvas.local/helper/internal/app
+ok kubecanvas.local/helper/internal/isolate
+
+npm run vet:go
+(no output, exit 0)
+
+npm run fmt:go
+gofmt check passed
+
+npm run test:go:race
+go: -race requires cgo; enable cgo by setting CGO_ENABLED=1
+(unsupported on this host; not claimed as a pass)
+
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/app
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/isolate
+(all compile; Linux binaries not executed on Windows)
+
+npm run test:e2e:helper -- --reporter=line
+Running 10 tests using 1 worker
+10 passed (1.2m)
+
+npm run test:e2e -- --reporter=line
+Running 79 tests using 1 worker
+79 passed (8.4m)
+
+node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m5-performance.json
+analysisMedianMs: 49.7
+analysisMaxMs: 63.5
+workerAnalysisMedianMs: 61.6
+workerAnalysisMaxMs: 109.6
+longTasksOver100Ms: 0
+importAndLayoutMaxLongTaskMs: 86
+initialGzipBytes: 244617
+(exit 0)
+```
+
+The 10 helper-enabled tests include both Helm and Kustomize in both themes, real Monaco edits and graph comparisons, axe, and 375/768/1280 responsive coverage. The 79 helper-free tests include all M1–M4 workflows, explicit helper absence, and analysis/layout/Monaco error regressions. The original Vite unhandled `[object Event]` line is absent. One separate ResizeObserver warning was logged during the final persistence workflow and was not independently reproduced; it is not counted as a passing proof of that warning's root cause.
+
+## FUNCTIONALITY.md no-loss difference
+
+No entry was removed. M5 adds official rendering, bounded ingestion, helper/API security, Windows/POSIX isolation, lazy editing, rendered variants/comparisons, layered redaction, helper-absent compatibility, and dependency/performance evidence. Review corrections preserve behavior: namespaced Monaco models, bounded streamed responses, intentional empty renders, `.env` inputs, pre-read File limits, stale-import isolation, persistent render summaries, roving tabs, empty warning arrays, and exact preflight. See the complete M5 table in `docs/FUNCTIONALITY.md`.
+
+## Not verified and limitations
+
+- Final independent helper/API/Secret verdict is pending a provider retry; acceptance is not claimed until it succeeds with no open critical/high finding.
+- Race testing is unsupported on this host because CGO is disabled and no gcc/clang/cl compiler is installed. Native tests and Linux compilation are not Linux runtime or race evidence.
+- SDK cancellation is cooperative; there is no hard goroutine preemption. Cleanup waits for in-flight SDK return rather than abandoning unsafe directory use. Normal rendering starts no child process.
+- Remote content is intentionally not downloaded. M5 does not support live cluster access, kubeconfig, telemetry, observed state, or AI. Docker/kind were not installed.
+- Production performance is one Chromium/machine result, not a cross-browser guarantee. Go SDK render latency is bounded by job deadlines but not separately benchmarked for every chart size.
+- Cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance. The two documented moderate Monaco/dompurify advisories remain.
+- The final helper-free run emitted one separate `ResizeObserver loop completed with undelivered notifications` warning during persistence tests. All 79 tests passed and the original worker error did not recur; this distinct warning was not independently reproduced.
+
+## M6 boundary
+
+No M6 implementation is approved. `docs/M6_DESIGN.md` will provide a separate design and threat model only after M5 acceptance is complete.

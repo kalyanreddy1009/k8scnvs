@@ -2,7 +2,7 @@
 
 ## Support means two different things
 
-KubeCanvas currently accepts multi-file, multi-document Kubernetes-style YAML and gives every valid resource a declared graph node in the active variant. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below are implemented. Real bundled v1.34.12 schema validation is limited to Pod, Service, and Deployment; other kinds return informational `schema unavailable` and remain editable.
+KubeCanvas currently accepts multi-file, multi-document Kubernetes-style YAML and gives every valid resource a declared graph node in the active variant. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below and the kind-registry modules are implemented. Bundled v1.34.12 schema coverage is kind-specific and lazy; CRDs, Gateway resources, Knative resources, and unknown custom resources return informational `schema unavailable` and remain editable.
 
 All parsed resources retain identity, source location, labels, annotations, `spec`, and normalized source `raw`. Namespaced resources default to the `default` namespace when no namespace is supplied; the core's known cluster-scoped kinds use an empty namespace. Input is limited to 1 MiB and 200 YAML documents.
 
@@ -52,9 +52,16 @@ Normalized `AnalysisResult.resources[].raw` deliberately retains the source valu
 
 Secret persistence is separately default-deny. Direct, List-nested, embedded-annotation, and unparseable suspect Secrets are not stored unless the user explicitly opts in for that project. The file and project remain **Not saved**, leave-page warnings remain, and other files still save. Revoking opt-in deletes stored Secret source across variants. IndexedDB opt-in is not encrypted credential storage.
 
+## Helm and Kustomize rendered inputs
+
+Local Helm charts and Kustomize configurations are not new Kubernetes kinds. The optional helper renders them with official SDKs, redacts Secrets, and sends the resulting documents through the same normalization, relationship, graph, schema, inspector, persistence, and export boundaries as hand-written YAML. Rendered resources remain declared/expected configuration and receive tool provenance in the explorer, never observed-state provenance.
+
+Supported Helm inputs include Chart.yaml, templates and helpers, base values, ordered custom values overrides, release name, namespace, Kubernetes version, API capabilities, and local vendored dependencies (unpacked or packed). Supported Kustomize inputs include project-internal bases/overlays, patches, ConfigMap/Secret generators, namespace/common-label and image transformations. Remote chart dependencies and remote Kustomize bases/resources are **not downloaded**; missing remote content fails explicitly and vendored content produces a no-network warning.
+
+Folder, ZIP, tar, and tar-gzip ingestion preserves templates, `.env` and extensionless text. Limits are 10 MiB compressed input, 200 logical entries, 1 MiB/file, 8 MiB actual source, 200:1 compression ratio, 16 MiB inflated tar stream, and four packed-dependency levels. Browser and helper both redact rendered Secret `data`/`stringData`; original values/source editors retain their documented raw-source risk. No plugin, post-renderer, repository update, cluster lookup, exec function, or live cluster call is enabled.
+
 ## Not implemented
 
-- Schema validation/completion for kinds other than Pod, Service, and Deployment; admission checks or cluster-version negotiation.
-- Semantic relationships for kinds other than the Deployment/Service/Pod behavior listed above.
-- Helm charts, Kustomize overlays, kubeconfig, live cluster input, or any optional Go helper.
-- Observed status, metrics, logs, events, endpoints, rollout health, or traffic.
+- Schema validation/completion for CRDs, Gateway resources, Knative, and unknown custom resources; admission checks or cluster-version negotiation.
+- Semantic relationships beyond the implemented kind-registry behavior.
+- Kubeconfig, live cluster input, telemetry, observed status, metrics, logs, events, endpoints, rollout health, or traffic.

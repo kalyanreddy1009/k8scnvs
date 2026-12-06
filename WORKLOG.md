@@ -448,4 +448,25 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - The direct Monaco raw-event regression plus both application-worker aborts and both schema workflows passed **6/6 in 43.3s**. The offline fallback warnings remain, but `[vite] (client) [Unhandled error] Unknown Error: [object Event]` is gone. This proves and closes a matching Monaco source; the exact worker in the old single log cannot be established retroactively.
 - M5 is approved with official Go SDKs, no helper network, Windows ACL/Job Object controls, and helper-absent compatibility. M6 remains design-only.
 
-**In progress:** M5 helper and browser integration, full gates, and independent security review.
+### Toolchain and helper
+
+- Installed official winget packages Go 1.27.4, Helm 3.20.0, Kustomize 5.8.3, and kubectl 1.37.3; Docker/kind were not installed. Exact sources, licences, purposes, all five direct Go modules, and all 117 declared Go modules are recorded in `docs/DEPENDENCIES.md` and `docs/M5_GO_DEPENDENCIES.md`.
+- `3566dce` added the loopback Go helper using in-process `helm.sh/helm/v3` and `sigs.k8s.io/kustomize/api`; `529522b` added exact browser-only CORS preflight. No render shells out to a binary or downloads remote content. Native tests cover hostile headers/tokens, limits, cancellation/concurrency, remote HTTP canaries, Secret/log canaries, official goldens, Windows DACLs/junctions and Job Object child-tree termination.
+- Follow-up corrections covered versioned health, chart-root-relative values, project-internal `../../base` containment, empty warning arrays, and LF-only Go formatting. Main-session `npm run test:go`, `npm run vet:go`, and `npm run fmt:go` pass. Linux build/test compilation passes without execution. `npm run test:go:race` was attempted and is unsupported: `go: -race requires cgo`; CGO is 0 and no C compiler is installed.
+- In-process SDK cancellation is cooperative: cleanup waits for the SDK call to return instead of abandoning a goroutine that still uses the job directory. Production rendering starts no child process; the Job Object control covers any child helper.
+
+### Browser integration and review remediation
+
+- Bounded folder/ZIP/tar/tgz ingestion retains templates, values, `.env`/extensionless inputs, and packed vendored dependencies. Legacy YAML-only import behavior is unchanged. Archive tests cover actual streamed size/ratio/count/depth limits, traversal, links, collisions, invalid UTF-8, and pre-read oversized-File rejection.
+- The lazy Helm Explorer uses real Monaco with separate model namespaces, chart structure/options, ordered values files, overlays, cancellation, and named snapshots. Successful output is helper-redacted then browser-redacted before store/Monaco/diffs. Rendered variants use the existing parser/graph/export pipeline; original render inputs remain in-memory and separate.
+- Independent browser review found a critical Monaco model collision and high/medium resource/diff defects. Regressions and fixes cover model URIs, streamed JSON caps/deadlines, warning-code validation, intentional empty renders, env inputs, archive preflight, import races, render-summary preservation, and roving tabs. Commits `1291173`, `db6113b`, and `869f335` include the final corrections.
+- Live integration corrections covered exact preflight, nil warning arrays, accessible select names, values paths, and visible-workbench test scoping. The complete helper-enabled command `npm run test:e2e:helper -- --reporter=line` passed **10/10 in 1.2m**: both tools in both themes, real Monaco edits and comparisons, axe, and 375/768/1280 responsive coverage.
+- The complete helper-free command `npm run test:e2e -- --reporter=line` passed **79/79 in 11.7m**, including all prior workflows, helper absence, and the Monaco/worker regressions; no Vite unhandled-event line appeared.
+
+### Production evidence
+
+- `node scripts/measure-m2.mjs --production --assert-targets --profile --output docs/m5-performance.json` exited 0: direct 49.7/63.5 ms, worker 61.6/109.6 ms, **0 tasks over 100 ms** (maximum 86 ms).
+- `npm run test:bundle` — **244,617 / 350,000 gzip bytes**, `forbiddenLanguages: []`, `forbiddenWorkers: []`. M5 lazy chunks and method are recorded in `docs/M5_PERFORMANCE.md`.
+- Current full unit/static gates: **46 files, 406 tests passed**; typecheck/lint/build exit 0.
+
+**In progress:** final independent helper/API/Secret review, any required remediation, final documentation, and M6 proposal.

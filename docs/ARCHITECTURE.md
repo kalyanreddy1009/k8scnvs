@@ -2,7 +2,7 @@
 
 ## Status and boundary
 
-KubeCanvas is a **local-first browser application** with a working Deployment + Service vertical slice. YAML analysis and graph generation run in the browser. There is no KubeCanvas backend, cluster connection, Helm/Kustomize renderer, telemetry source, or AI provider.
+KubeCanvas is a **local-first browser application** with an optional loopback-only M5 rendering helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the helper when explicitly enabled; ordinary browser workflows need no backend. There is no cluster connection, telemetry source, or AI provider.
 
 The application distinguishes declared configuration from expected Kubernetes behavior. It does not produce observed state.
 
@@ -18,7 +18,7 @@ The application distinguishes declared configuration from expected Kubernetes be
 | Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; initial non-Monaco JavaScript is 212,825 gzip bytes. |
 | Native IndexedDB | Versioned local projects without a storage dependency or migration abstraction. | Revisions, migration backups, conflict detection, and failure states are explicit. |
 | Plain semantic CSS tokens | Precise dark/light design without a component-framework dependency. | Components must use the established tokens and provenance patterns. |
-| No backend yet | Go, Helm, Kustomize, kubectl, and Docker are absent; browser-only YAML visualization does not need them. | Only the future helper contract is documented; no listener or cluster capability exists. |
+| Optional Go helper + official SDKs | Helm/Kustomize need actual official rendering without a JavaScript template imitation. | A loopback-only helper renders virtual files in-process; ordinary browser YAML workflows never require it and no cluster capability exists. |
 
 These choices are reversible. They do not prevent a future Go implementation for Helm, Kustomize, and read-only client-go access.
 
@@ -34,6 +34,10 @@ YAML/folder/ZIP files
   → React Flow, explorer, inspector, diagnostics
                     ↕
        versioned IndexedDB project adapter
+
+Optional local chart/overlay sources
+  → bounded virtual-file ingestion → loopback Go helper (official SDKs)
+  → redacted rendered documents → the same analysis/graph/export pipeline
 ```
 
 1. **Ingestion:** validates real file/archive bytes and paths during streaming decompression, then imports exact source text without replacing the current graph on failure.
@@ -90,7 +94,7 @@ src/
   index.css                  # Semantic tokens, layout, components, themes
 testdata/                    # Real browser-acceptance YAML inputs
 docs/                        # Architecture, API, support, design, evidence
-server/                      # Not implemented; reserved for a future local helper
+helper/                      # Optional Go loopback helper, SDK renderers, isolation and tests
 ```
 
 `src/core/index.ts` is the stable public barrel. Implementation is split into pure model, parser, relationship, graph, redaction, and analysis modules; existing consumers keep their imports unchanged. Dependency direction stays UI → core barrel → implementation modules, with no React, Zustand, Monaco, or React Flow imports in core.
@@ -143,7 +147,7 @@ Enter/Space opens nodes or relationships. Escape closes the inspector and restor
 - Unsaved or Secret-blocked work requires confirmation before replacement or project switching. Leave-page warnings remain for blocked Secrets and storage errors.
 - Secret persistence is default-deny. Direct, List-nested, embedded-annotation, and unparseable suspect Secrets keep file/project **Not saved** states while other files save. Opt-in is explicit and informed; revocation sanitizes the stored project and deletes Secret source across variants.
 - IndexedDB is not secure credential storage. Schema version 2 migrations keep readable backups; revision-checked writes prevent stale-tab overwrites. Quota, unavailable storage, and blocked upgrades are explicit states.
-- No manifest is uploaded, logged, or sent to a remote service. Monaco, schemas, workers, and fonts are served locally; the future helper is not implemented.
+- No manifest is uploaded, logged, or sent to a remote service. Monaco, schemas, workers, and fonts are served locally. The optional M5 helper accepts only authenticated loopback virtual-file jobs and has no remote dependency/base downloads or cluster credentials.
 - React text rendering is used for resource-derived values; YAML is never executed. Schema and worker diagnostics do not serialize resource values into messages.
 - Every resource's graph `raw` is sanitized at the core boundary. Non-mapping Secret fields fail closed, and prototype-free clones prevent inherited-property bypasses. Secrets nested in Lists, last-applied configuration, and other manifest-bearing annotations are redacted. Parser/conversion details are sanitized when input may contain Secrets.
 - Normalized source `raw` intentionally remains available for fidelity. Only the source editor and source download operate on original user source and can contain Secret values.
@@ -155,9 +159,9 @@ Redaction is a presentation-boundary guarantee, not encryption or secure credent
 
 All original M1 tests remain: 97 unit/component tests and 18 Playwright tests, including adversarial Secret cases, keyboard inspection, Pod groups, incremental layout, both themes, and responsive axe checks. M2 adds multi-file identity, real IndexedDB/migration/conflict workflows, streamed malicious archives, offline schemas, worker races, lazy editor loading, and the bundle-budget gate. Current counts and exact output are maintained in `WORKLOG.md` and `docs/ACCEPTANCE.md`.
 
-## Future local helper contract (documentation only)
+## Local helper contract and M5 implementation
 
-**Status: not implemented.** M2 defines this boundary for the optional M5 Go helper. There is no listener, helper binary, Helm/Kustomize renderer, or cluster client, and this document makes **no cluster capability** claim. Browser-only analysis remains fully usable without a helper.
+**Status: implemented for local M5 rendering.** The optional Go helper uses official in-process Helm/Kustomize SDKs and the controls below. There is **no cluster capability**. Browser-only analysis remains fully usable without a helper.
 
 ### Threat model
 
@@ -165,14 +169,14 @@ The helper must assume that charts, YAML, archive paths, browser origins, and ca
 
 ### Transport and caller authentication
 
-- Bind only to literal `127.0.0.1` and `::1`, never `0.0.0.0`, a LAN address, or a Unix socket shared with other users. Use an OS-assigned port and HTTP/1.1 JSON with a 1 MiB request limit.
+- Bind only to literal `127.0.0.1`, never `0.0.0.0`, a LAN address, or a shared socket. IPv6 `::1` is not enabled in this Windows-focused helper. Use an OS-assigned port and HTTP/1.1 JSON with a 10 MiB transport cap (8 MiB source plus bounded JSON overhead).
 - Validate `Host` as an allowed loopback literal plus the actual port; ignore forwarding headers. Validate `Origin` against an exact allowlist of the running KubeCanvas origin. Reject `*`, `null`, missing browser origins, and unexpected preflights; do not reflect origins.
 - Generate a cryptographically random **256-bit** session secret at startup. Require it in the `X-KubeCanvas-Session` header on every request, including health checks. Deliver it through an explicit local pairing step, not a URL, log, screenshot, or persistent project. Keep it in `sessionStorage`, rotate it on restart, and compare in constant time.
 - A request needs all three checks: loopback `Host`, exact `Origin`, and valid session header. CORS permission is never authentication by itself. Health, render, and future cluster endpoints use the same checks.
 
 ### API and argument allowlist
 
-Initial M5 routes are limited to `POST /v1/health`, `POST /v1/render/helm`, and `POST /v1/render/kustomize`. No generic exec, filesystem, environment, proxy, log-download, or credential endpoint is permitted.
+M5 routes are limited to `POST /v1/health`, `POST /v1/render/helm`, `POST /v1/render/kustomize`, `POST /v1/jobs/status`, and `POST /v1/jobs/cancel`. Exact `OPTIONS` preflight permits only POST with `Content-Type` and `X-KubeCanvas-Session`; it never authenticates an actual request. No generic exec, filesystem, environment, proxy, log-download, or credential endpoint is permitted.
 
 Requests use a versioned envelope with `jobId`, `operation`, and virtual `files: [{ path, source }]`. Reject unknown fields and operations. Paths must be normalized relative POSIX paths: reject absolute paths, drive letters, `..`, nulls, duplicate outputs, excessive depth, and symlink escape. Helm/Kustomize options use a per-operation **argument allowlist**; unknown flags and arbitrary values are errors. Network fetches, plugins, repository updates, and arbitrary kubeconfig flags are disabled by default.
 
@@ -184,14 +188,14 @@ Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, messa
 
 - Enforce the same actual-byte archive limits as the browser plus request/file count/output limits. Initial limits are 200 virtual files, 1 MiB per input, 8 MiB total input, and 8 MiB rendered output, checked while reading/writing rather than from declared sizes.
 - Allow at most two active jobs and eight queued jobs per session; reject excess work without unbounded queues. Apply per-job memory/CPU limits where the host OS supports them.
-- Give every job a deadline (initially 10 seconds) and a server-side **timeout**. Return `504` on deadline and `499` on client cancellation without partial documents.
+- Give every job a deadline (10 seconds) and a server-side **timeout**. Return `504` on deadline and `499` on client cancellation without partial documents. In-process SDK cancellation is cooperative; cleanup waits for the SDK call to return rather than abandoning a goroutine still using its directory.
 - Support explicit **cancellation** by `jobId`, request-context cancellation on disconnect, and queue cancellation. Cancel the entire child **process group**, not only the parent, and wait for it before returning or reusing the directory. One job cannot cancel another.
 
 ### Isolation and lifecycle
 
-Create a fresh directory with mode `0700` for each job, reject **symlink** components and hard-link tricks, and recursively remove it only after the process group exits. Never follow a path outside that directory. Run with a dedicated unprivileged OS identity where practical, no network namespace by default, and no host mounts. Do not persist charts, rendered source, or credentials.
+Create a fresh directory for each job: POSIX uses mode `0700`; Windows applies a protected current-user-only DACL. Reject **symlink**, junction/reparse-point and hard-link tricks, and recursively remove the directory only after any process group exits. Windows child helpers start suspended, join a kill-on-close Job Object, then resume; POSIX uses process groups. Normal SDK rendering starts no child. Project-internal `../` Kustomize bases are allowed only after every file-bearing reference is proven to remain inside the virtual job root. Remote content is never downloaded. Do not persist charts, rendered source, or credentials.
 
-M6 read-only cluster work requires a separately approved design: explicit kubeconfig/context selection, least-privilege read-only RBAC, no secret-resource watches by default, and observed-at/source provenance. This M2 contract does not enable that work.
+M6 read-only cluster work is **not implemented** and requires a separately approved design: explicit kubeconfig/context selection, least-privilege read-only RBAC, no secret-resource watches by default, and observed-at/source provenance. This M5 helper does not enable that work.
 
 ### Required future security verification
 

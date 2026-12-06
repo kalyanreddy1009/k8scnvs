@@ -53,11 +53,11 @@ Helm and Kustomize are **not** part of this phase and remain in Phase 4.
 
 ## Phase 4 — Helm and Kustomize integration
 
-**Status: Not done**
+**Status: Implemented locally; final security review pending**
 
-- Evaluate an optional local Go helper for rendering explicitly selected Helm charts and Kustomize overlays.
-- Keep browser-local YAML analysis usable without the helper.
-- Go, Helm, Kustomize, kubectl, and Docker are absent in the current environment; no helper or integration exists.
+- Official in-process Helm/Kustomize SDKs render local charts, values, vendored dependencies, bases and overlays through an authenticated loopback helper.
+- Bounded folder/archive ingestion, real Monaco values/patch editing, rendered variants, graph comparisons, and helper-absent behavior are implemented.
+- Remote content is never downloaded; Windows ACL/reparse/Job Object controls and POSIX equivalents are tested. Docker and kind remain uninstalled and M6 is not approved.
 
 ## Phase 5 — Learning and simulation
 
@@ -301,6 +301,6 @@ M4 is approved; M5 is not approved. The complete section 12 scenario set and gra
 
 M4 is complete locally. The 27-module catalog, first three eight-part lessons, scenario G, all six simulation families, real field-level change summaries, saved progress, learning export, and both lab workspaces are implemented. The independent M3 carry-over review closed its two high findings. The independent M4 review ended with no critical/high/medium findings remaining; all medium correctness findings and the final PodGroup selector-threshold case have regressions. Exact final gates are in `docs/ACCEPTANCE.md` and `WORKLOG.md`; production evidence is in `docs/M4_PERFORMANCE.md`. No runtime dependency was added and nothing was pushed.
 
-### Proposed M5 design — not approved
+### M5 execution status
 
-`docs/M5_DESIGN.md` defines the optional loopback Go helper, official Helm/Kustomize rendering boundary, task order, API, and threat model. It covers Host/Origin/session validation, argument allowlists, plugin/cluster-call restrictions, traversal and archive safety, process-group timeout/cancellation, concurrent-job isolation, Secret-safe logs/output, and helper-absent browser behavior. No M5 implementation or dependency installation has started.
+M5 is implemented locally with official SDKs, bounded ingestion, a lazy Helm Explorer, real graph diffs, and the optional authenticated helper. Native Go tests/vet/gofmt and Linux compilation pass; race execution is unavailable because this host has CGO disabled and no C compiler. Helper-enabled E2E passed 10/10 and helper-free E2E passed 79/79. Production assertions pass with 0 tasks over 100 ms and a 244,617-byte initial gzip entry. Final independent security review and acceptance documentation are pending. M6 remains design-only.

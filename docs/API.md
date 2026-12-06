@@ -336,4 +336,31 @@ Validation and completion lazily load Ajv plus the pinned v1.34.12 Pod, Service,
 
 ## Worker clients
 
-`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas)` returns the newest core analysis and schema diagnostics. `cancel()` terminates only an active superseded job; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions.
+`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas)` returns the newest core analysis and schema diagnostics. `cancel()` terminates only an active superseded job; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions. Worker `ErrorEvent`s are consumed after recovery so Vite does not report them as unhandled; Monaco's raw worker event has the same bounded handling.
+
+## M5 rendering client and comparison API
+
+`src/rendering/client.ts` exports:
+
+```ts
+checkHelperHealth(): Promise<void>
+renderWithHelper(input: RenderInput, signal?: AbortSignal): Promise<RenderResult>
+```
+
+`RenderInput` is a discriminated Helm/Kustomize union over `{ jobId?, files: [{ path, source }] }`. Helm options are `root`, `releaseName`, `namespace`, `kubeVersion`, `apiVersions`, and ordered chart-root-relative `valuesFiles`; Kustomize options contain `root`. The client pairs through the development-only same-origin `/__kubecanvas/helper-session` middleware, accepts only literal `127.0.0.1` URLs with explicit ports, and keeps the session token in `sessionStorage` under `kubecanvas-helper-session-v1`. Pairing, authentication, network, and response failures never include source or token text.
+
+Pairing/error JSON is streamed with a 64 KiB cap and 10-second deadline. Render JSON has a 9 MiB cap and 15-second deadline. Document, warning, provenance, path, and aggregate source limits are validated after reading; malformed warning codes and raw error text are rejected/suppressed. Caller cancellation sends `{ version: 1, jobId, operation: 'job.cancel' }` best-effort and returns `AbortError`. A stale pairing is cleared so the next explicit operation can pair again; renders are not automatically retried.
+
+`src/rendering/redact.ts` applies core Secret redaction again to every rendered YAML document before analysis or Monaco. `analyzeRenderedDocuments` maps validated documents to `analyzeManifestSet`. `buildRenderComparison(previous, next)` returns the real `ConfigurationChangeSummary` plus a union of current/previous nodes and edges tagged `added`, `removed`, `modified`, or `unchanged`. `ConfigurationChangeSummary.modifiedNodeIds` is additive; all previous added/removed fields remain, and no old/new scalar values are emitted.
+
+`commitRenderedFiles({ variantId?, name, files, allowEmpty? })` is the store's atomic rendered-variant boundary. It creates or replaces a separate variant only for valid analysis, preserves layout, and returns its ID or `null`. `allowEmpty: true` permits an intentional empty render to remove all resources; the default empty-input rejection remains. One redundant post-commit analysis preserves the render summary, while subsequent edits/variant switches compute normal diffs.
+
+## Loopback helper HTTP API
+
+The helper binds `127.0.0.1` on an ephemeral port. Actual requests require POST, exact Host/Origin, `application/json`, and `X-KubeCanvas-Session`. Exact preflight permits only the same two POST headers and never authenticates a request. Routes are `/v1/health`, `/v1/render/helm`, `/v1/render/kustomize`, `/v1/jobs/status`, and `/v1/jobs/cancel`.
+
+Render JSON is `{ version: 1, jobId, operation: 'helm.render' | 'kustomize.render', files, helm? , kustomize? }`. Success is `{ jobId, status: 'complete', documents: [{ fileName, source }], warnings: [], provenance: { tool, version, rendered: true } }`; warnings are always an array, including when empty. Errors are `{ jobId, status: 'failed' | 'cancelled', error: { code, message, retryable } }` with stable safe messages. Status/cancel use `job.status`/`job.cancel` operations. Jobs are limited to two active plus eight queued with a 10-second deadline, isolated directories, and cleanup after success/error/cancellation.
+
+## M5 virtual-file ingestion
+
+`src/ingestion/renderFiles.ts` exports `readRenderFolder`, `readRenderArchive(name, bytes)`, and `readRenderArchiveFile(file)`. They retain chart/overlay text, `.env` and extensionless inputs, and unpack packed vendored chart dependencies. Compressed input is capped before `File.arrayBuffer()` at 10 MiB; actual streamed output is limited to 200 logical entries, 1 MiB per file, 8 MiB source, 200:1 ratio, ten path segments, 16 MiB inflated tar stream, and four packed-chart levels. Traversal, links, duplicates, collisions, invalid UTF-8, remote paths, and malformed `Chart.yaml` errors are rejected without source excerpts. Existing YAML-only `readZipArchive`/`readFolderFiles` behavior is unchanged.
