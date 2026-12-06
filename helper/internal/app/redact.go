@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"sigs.k8s.io/kustomize/kyaml/kio"
 	kyaml "sigs.k8s.io/kustomize/kyaml/yaml"
@@ -24,7 +25,7 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 	documents := make([]Document, 0, len(nodes))
 	total := 0
 	for index, node := range nodes {
-		if err := rejectDuplicateMappingKeys(node.YNode(), make(map[*kyaml.Node]bool)); err != nil {
+		if err := rejectDuplicateMappingKeys(node.YNode(), make(map[*kyaml.Node]bool), nil); err != nil {
 			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output contains duplicate YAML mapping keys")
 		}
 		if err := redactNode(node); err != nil {
@@ -48,7 +49,51 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 	return documents, nil
 }
 
-func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool) error {
+func canonicalFold(value string) string {
+	return strings.Map(func(r rune) rune {
+		minimum := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			if next < minimum {
+				minimum = next
+			}
+		}
+		return minimum
+	}, value)
+}
+
+func rootManifestKey(value string) bool {
+	switch canonicalFold(value) {
+	case canonicalFold("apiVersion"), canonicalFold("kind"), canonicalFold("metadata"), canonicalFold("items"),
+		canonicalFold("data"), canonicalFold("stringData"), canonicalFold("spec"), canonicalFold("status"), canonicalFold("type"):
+		return true
+	}
+	return false
+}
+
+func structuralDuplicateKey(path []string, value string) bool {
+	if len(path) == 0 {
+		return rootManifestKey(value)
+	}
+	switch canonicalFold(path[len(path)-1]) {
+	case canonicalFold("items"), canonicalFold("<<"):
+		return rootManifestKey(value)
+	case canonicalFold("metadata"):
+		switch canonicalFold(value) {
+		case canonicalFold("annotations"), canonicalFold("labels"), canonicalFold("name"), canonicalFold("namespace"), canonicalFold("generateName"):
+			return true
+		}
+	}
+	return false
+}
+
+func duplicateMappingKey(path []string, value string) string {
+	if structuralDuplicateKey(path, value) {
+		return canonicalFold(value)
+	}
+	return value
+}
+
+func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool, path []string) error {
 	if node == nil || visited[node] {
 		return nil
 	}
@@ -61,34 +106,69 @@ func rejectDuplicateMappingKeys(node *kyaml.Node, visited map[*kyaml.Node]bool) 
 			if key.Kind != kyaml.ScalarNode {
 				return fmt.Errorf("complex mapping keys are not supported")
 			}
-			canonicalKey := strings.ToLower(key.Value)
+			canonicalKey := duplicateMappingKey(path, key.Value)
 			if _, exists := seen[canonicalKey]; exists {
 				return fmt.Errorf("duplicate mapping key")
 			}
 			seen[canonicalKey] = struct{}{}
-			if err := rejectDuplicateMappingKeys(node.Content[index+1], visited); err != nil {
+			nextPath := append(append([]string(nil), path...), key.Value)
+			if err := rejectDuplicateMappingKeys(node.Content[index+1], visited, nextPath); err != nil {
 				return err
 			}
 		}
-	case kyaml.DocumentNode, kyaml.SequenceNode:
+	case kyaml.DocumentNode:
 		for _, child := range node.Content {
-			if err := rejectDuplicateMappingKeys(child, visited); err != nil {
+			if err := rejectDuplicateMappingKeys(child, visited, nil); err != nil {
+				return err
+			}
+		}
+	case kyaml.SequenceNode:
+		for _, child := range node.Content {
+			if err := rejectDuplicateMappingKeys(child, visited, path); err != nil {
 				return err
 			}
 		}
 	case kyaml.AliasNode:
-		return rejectDuplicateMappingKeys(node.Alias, visited)
+		return rejectDuplicateMappingKeys(node.Alias, visited, path)
 	}
 	return nil
 }
 
 func lookupManifestField(node *kyaml.RNode, name string) *kyaml.RNode {
-	if node == nil || node.YNode() == nil || node.YNode().Kind != kyaml.MappingNode {
+	return lookupManifestFieldSeen(node, name, make(map[*kyaml.Node]bool))
+}
+
+func lookupManifestFieldSeen(node *kyaml.RNode, name string, visited map[*kyaml.Node]bool) *kyaml.RNode {
+	if node == nil || node.YNode() == nil || visited[node.YNode()] {
 		return nil
 	}
-	for index := 0; index+1 < len(node.YNode().Content); index += 2 {
-		if strings.EqualFold(node.YNode().Content[index].Value, name) {
-			return kyaml.NewRNode(node.YNode().Content[index+1])
+	visited[node.YNode()] = true
+	current := node.YNode()
+	if current.Kind == kyaml.DocumentNode || current.Kind == kyaml.SequenceNode {
+		for _, child := range current.Content {
+			if found := lookupManifestFieldSeen(kyaml.NewRNode(child), name, visited); found != nil {
+				return found
+			}
+		}
+		return nil
+	}
+	if current.Kind == kyaml.AliasNode {
+		return lookupManifestFieldSeen(kyaml.NewRNode(current.Alias), name, visited)
+	}
+	if current.Kind != kyaml.MappingNode {
+		return nil
+	}
+	for index := 0; index+1 < len(current.Content); index += 2 {
+		if strings.EqualFold(current.Content[index].Value, name) {
+			return kyaml.NewRNode(current.Content[index+1])
+		}
+	}
+	for index := 0; index+1 < len(current.Content); index += 2 {
+		if current.Content[index].Value != "<<" {
+			continue
+		}
+		if found := lookupManifestFieldSeen(kyaml.NewRNode(current.Content[index+1]), name, visited); found != nil {
+			return found
 		}
 	}
 	return nil

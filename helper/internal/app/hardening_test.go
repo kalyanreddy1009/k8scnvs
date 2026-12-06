@@ -214,6 +214,53 @@ Items:
 	})
 }
 
+func TestMergeAndUnicodeSecretHandling(t *testing.T) {
+	t.Run("merge keys redact inherited Secret fields", func(t *testing.T) {
+		const canary = "MERGE-SECRET-CANARY"
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: Secret
+<<: &secret_defaults
+  stringData:
+    password: `+canary+`
+metadata:
+  name: merged
+`)
+		if err != nil {
+			t.Fatalf("merge-aware Secret processing failed: %+v", err)
+		}
+		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
+			t.Fatal("merged Secret field escaped redaction")
+		}
+	})
+	t.Run("unicode fold duplicates fail closed", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: Secret
+stringData:
+  password: benign
+ſtringData:
+  password: UNICODE-CANARY
+`)
+		if documents != nil {
+			t.Fatal("unicode simple-fold duplicate fields produced documents")
+		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+	})
+	t.Run("case-sensitive data keys remain valid", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: Secret
+stringData:
+  password: first
+  Password: second
+`)
+		if err != nil {
+			t.Fatalf("case-sensitive Secret keys were rejected: %+v", err)
+		}
+		if len(documents) != 1 || !strings.Contains(documents[0].Source, "password: ••••••") || !strings.Contains(documents[0].Source, "Password: ••••••") {
+			t.Fatal("case-sensitive Secret keys were not preserved and redacted")
+		}
+	})
+}
+
 func TestManifestAndMalformedSecretAnnotationsAreRedacted(t *testing.T) {
 	const canary = "ANNOTATION-SECRET-CANARY"
 	documents, err := processRenderedManifests("helm", `apiVersion: v1
