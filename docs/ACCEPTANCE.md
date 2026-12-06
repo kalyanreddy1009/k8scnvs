@@ -435,7 +435,7 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 - SDK cancellation is cooperative; there is no hard goroutine preemption. Cleanup waits for in-flight SDK return rather than abandoning unsafe directory use. Normal rendering starts no child process.
 - Remote content is intentionally not downloaded. M5 does not support live cluster access, kubeconfig, telemetry, observed state, or AI. Docker/kind were not installed.
 - Production performance is one Chromium/machine result, not a cross-browser guarantee. Go SDK render latency is bounded by job deadlines but not separately benchmarked for every chart size.
-- Cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance. The two documented moderate Monaco/dompurify advisories remain.
+- Cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance. The final transitive DOMPurify override is 3.5.1 (Apache-2.0); `npm audit --omit=dev` reports **0 vulnerabilities** and Monaco remains 0.58.0.
 - The final helper-free run emitted one separate `ResizeObserver loop completed with undelivered notifications` warning during persistence tests. All 79 tests passed and the original worker error did not recur; this distinct warning was not independently reproduced.
 
 ## M6 boundary

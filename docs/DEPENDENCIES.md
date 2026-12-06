@@ -71,6 +71,8 @@ The helper uses no web framework and never executes Helm, Kustomize, kubectl, or
 
 One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-589584f1c912` (Apache-2.0): Kustomize's newer commit otherwise causes structured-merge-diff v6/v7 API conflicts with Helm's Kubernetes modules. The required Helm/Kustomize versions remain unchanged.
 
-## Advisory note
+## DOMPurify security override — M5 final
 
-After adding fflate, `npm audit` reported two moderate advisories in `dompurify <3.4.18`, reached through the existing `monaco-editor@0.58.0` dependency. The suggested forced fix installs `monaco-editor@0.53.0`, a breaking downgrade, and was not applied. KubeCanvas does not render Secret or manifest content as HTML. This remains a tracked dependency risk, not a claim of zero vulnerabilities.
+- **Installed through the existing Monaco dependency:** `dompurify@3.5.1`, Apache-2.0, using the root npm `overrides` field. Monaco remains `monaco-editor@0.58.0`; no direct dependency was added and the suggested breaking Monaco downgrade was not used.
+- **Reason:** Monaco pins 3.4.17, which the final audit reported with one moderate and one high SAFE_FOR_TEMPLATES advisory. Version 3.5.1 is the patched compatible transitive release.
+- **Verification:** `npm ls dompurify monaco-editor` shows 3.5.1 `overridden`; `npm audit --omit=dev` reports **0 vulnerabilities**. All 406 unit tests, typecheck/lint/build, and both real-Monaco schema workflows pass. Initial entry remains **244,617 gzip bytes**. KubeCanvas does not render Secret or manifest content as HTML.

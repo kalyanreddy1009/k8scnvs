@@ -84,7 +84,7 @@ Verification for this slice:
 - `npm run test:e2e:helper`: **10 Playwright tests passed**, covering both renderers/themes, real Monaco comparisons, axe, and responsive widths.
 - `npm run test:bundle`: **244,617 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
 - Production analysis at 500 nodes: **49.7 ms median / 63.5 ms maximum** direct and **61.6 / 109.6 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 86 ms**.
-- `npm audit`: two moderate advisories in Monaco's existing dompurify dependency; no breaking forced downgrade was applied. See `docs/DEPENDENCIES.md`.
+- `npm audit --omit=dev`: **0 vulnerabilities** after pinning the existing transitive DOMPurify package to 3.5.1 with an npm override; Monaco remains 0.58.0. See `docs/DEPENDENCIES.md`.
 
 M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 implementation and verification are complete; its final independent security verdict is pending. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
 
