@@ -75,4 +75,4 @@ One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-
 
 - **Installed through the existing Monaco dependency:** `dompurify@3.5.1`, Apache-2.0, using the root npm `overrides` field. Monaco remains `monaco-editor@0.58.0`; no direct dependency was added and the suggested breaking Monaco downgrade was not used.
 - **Reason:** Monaco pins 3.4.17, which the final audit reported with one moderate and one high SAFE_FOR_TEMPLATES advisory. Version 3.5.1 is the patched compatible transitive release.
-- **Verification:** `npm ls dompurify monaco-editor` shows 3.5.1 `overridden`; `npm audit --omit=dev` reports **0 vulnerabilities**. All 406 unit tests, typecheck/lint/build, and both real-Monaco schema workflows pass. Initial entry remains **244,716 gzip bytes**. KubeCanvas does not render Secret or manifest content as HTML.
+- **Verification:** `npm ls dompurify monaco-editor` shows 3.5.1 `overridden`; `npm audit --omit=dev` reports **0 vulnerabilities**. All 409 unit tests, typecheck/lint/build, and both real-Monaco schema workflows pass. Initial entry remains **244,716 gzip bytes**. KubeCanvas does not render Secret or manifest content as HTML.

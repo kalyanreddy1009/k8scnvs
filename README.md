@@ -80,7 +80,7 @@ Verification for this slice:
 - `npm test`: **409 tests passed in 46 files**, including all M1–M4 checks and the M5 rendering/client/ingestion suites.
 - `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
 - `npm run test:go`, `npm run vet:go`, and `npm run fmt:go`: passed. Linux build/test compilation passed. Race execution was attempted but is unsupported with CGO disabled and no C compiler.
-- `npm run test:e2e`: **79 Playwright tests passed**, including all previous workflows, helper absence, and worker/Monaco error regressions.
+- `npm run test:e2e`: **80 Playwright tests passed**, including all previous workflows, helper absence, the pending-import race, and worker/Monaco error regressions.
 - `npm run test:e2e:helper`: **10 Playwright tests passed**, covering both renderers/themes, real Monaco comparisons, axe, and responsive widths.
 - `npm run test:bundle`: **244,716 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
 - Production analysis at 500 nodes: **54.1 ms median / 80.5 ms maximum** direct and **62.4 / 100.7 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 100 ms**. An immediately preceding identical run reported 1 task at 102 ms; that measured miss is retained in the performance evidence.
