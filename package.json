@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:helper": "playwright test --config playwright.helper.config.ts",
+    "test:e2e:cluster": "playwright test --config playwright.cluster.config.ts",
     "test:bundle": "node scripts/check-bundle.mjs",
     "test:go": "cd helper && go test ./...",
     "test:go:race": "cd helper && go test -race ./...",
@@ -18,6 +19,7 @@
     "fmt:go": "node scripts/check-gofmt.mjs",
     "check:go": "npm run fmt:go && npm run vet:go && npm run test:go && npm run test:go:race",
     "helper:dev": "node scripts/helper-dev.mjs",
+    "cluster:dev": "node scripts/cluster-dev.mjs",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint ."
   },

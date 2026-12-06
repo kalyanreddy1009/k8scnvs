@@ -13,6 +13,14 @@ export default defineConfig({
         '/__kubecanvas/helper-session',
         createHelperPairingMiddleware(sessionFile, origin),
       )
+      const clusterSessionFile = process.env.KUBECANVAS_CLUSTER_SESSION_FILE
+      const clusterOrigin = process.env.KUBECANVAS_CLUSTER_ORIGIN
+      if (clusterSessionFile && clusterOrigin) {
+        server.middlewares.use(
+          '/__kubecanvas/cluster-session',
+          createHelperPairingMiddleware(clusterSessionFile, clusterOrigin),
+        )
+      }
     },
   }],
   test: {
