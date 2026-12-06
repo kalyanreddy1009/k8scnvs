@@ -20,6 +20,7 @@ const SourceEditor = lazy(() => import('./components/SourceEditor').then((module
 const LearningLab = lazy(() => import('./components/LearningLab').then((module) => ({ default: module.LearningLab })))
 const SimulationLab = lazy(() => import('./components/SimulationLab').then((module) => ({ default: module.SimulationLab })))
 const HelmExplorer = lazy(() => import('./components/HelmExplorer').then((module) => ({ default: module.HelmExplorer })))
+const ClusterExplorer = lazy(() => import('./components/ClusterExplorer').then((module) => ({ default: module.ClusterExplorer })))
 
 type Theme = 'dark' | 'light'
 const THEME_STORAGE_KEY = 'kubecanvas-theme'
@@ -260,7 +261,13 @@ export default function App() {
             <DiagnosticsPanel />
           </ErrorBoundary>
         </main>
-        ) : destination === 'helm' ? null : (
+        ) : destination === 'helm' ? null : destination === 'cluster' ? (
+          <ErrorBoundary>
+            <Suspense fallback={<div className="lab-loading" role="status">Loading Cluster Explorer…</div>}>
+              <ClusterExplorer theme={theme} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
           <ErrorBoundary>
             <Suspense fallback={<div className="lab-loading" role="status">Loading {destination === 'learning' ? 'Learning' : 'Simulation'} Lab…</div>}>
               {destination === 'learning' ? <LearningLab key={projectId} theme={theme} /> : <SimulationLab theme={theme} />}

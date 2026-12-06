@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-export type ProductDestination = 'architecture' | 'learning' | 'simulation' | 'helm'
+export type ProductDestination = 'architecture' | 'learning' | 'simulation' | 'helm' | 'cluster'
 
 const plannedTitle = 'Planned — not available in this milestone'
 
@@ -24,7 +24,7 @@ const destinations: Array<{
   { id: 'learning', label: 'Learning Lab', icon: GraduationCap },
   { id: 'simulation', label: 'Simulation Lab', icon: Activity },
   { id: 'helm', label: 'Helm Explorer', icon: Package },
-  { label: 'Cluster Explorer', icon: Server },
+  { id: 'cluster', label: 'Cluster Explorer', icon: Server },
   { label: 'Saved Projects', icon: FolderClosed },
 ]
 

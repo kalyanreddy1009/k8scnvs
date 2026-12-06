@@ -1,0 +1,260 @@
+.cluster-workbench {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--canvas);
+}
+
+.cluster-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.cluster-heading h1 {
+  margin: 2px 0 4px;
+  font-size: 20px;
+}
+
+.cluster-heading p,
+.cluster-notice,
+.cluster-context-detail,
+.cluster-credential-state,
+.cluster-provenance span,
+.cluster-empty p {
+  color: var(--secondary);
+}
+
+.cluster-workbench > .stale-banner {
+  margin: 12px 16px 0;
+}
+
+.cluster-connection,
+.cluster-snapshot,
+.cluster-empty {
+  margin: 12px 16px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.cluster-connection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cluster-file-actions,
+.cluster-action-buttons,
+.cluster-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cluster-file-actions .button,
+.cluster-action-buttons .button {
+  min-height: 36px;
+}
+
+.cluster-credential-state,
+.cluster-context-detail {
+  font-size: 12px;
+}
+
+.cluster-options {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.cluster-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.cluster-options select,
+.cluster-options input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  color: var(--text-soft);
+  background: var(--editor);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.cluster-notice,
+.cluster-error {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cluster-error {
+  color: var(--error);
+}
+
+.cluster-snapshot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cluster-provenance {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.cluster-warnings,
+.cluster-diagnostics {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.observed-graph-canvas {
+  height: 460px;
+  overflow: hidden;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.observed-node {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--info);
+}
+
+.observed-node-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.observed-node-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observed-node small {
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observed-edge {
+  stroke: var(--info);
+}
+
+.cluster-resource-details summary {
+  min-height: 32px;
+  color: var(--secondary);
+  cursor: pointer;
+}
+
+.cluster-table-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.cluster-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cluster-table-scroll th,
+.cluster-table-scroll td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.cluster-table-scroll th {
+  position: sticky;
+  top: 0;
+  color: var(--secondary);
+  background: var(--surface-raised);
+}
+
+.cluster-table-scroll td {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.cluster-empty {
+  min-height: 180px;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .cluster-options {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cluster-action-buttons {
+    grid-column: 1 / -1;
+  }
+
+  .observed-graph-canvas {
+    height: 380px;
+  }
+}
+
+@media (max-width: 680px) {
+  .cluster-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .cluster-heading p {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .cluster-connection,
+  .cluster-snapshot,
+  .cluster-empty,
+  .cluster-workbench > .stale-banner {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  .cluster-options {
+    grid-template-columns: 1fr;
+  }
+
+  .cluster-action-buttons .button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .observed-graph-canvas {
+    height: 340px;
+  }
+}
