@@ -227,7 +227,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         aria-labelledby={`file-tab-${activeFileId}`}
       >
         <Editor
-          path={fileName}
+          path={`inmemory://kubecanvas-workspace/${activeFileId}/${fileName}`}
           language="yaml"
           value={source}
           theme={theme === 'dark' ? 'kubecanvas-dark' : 'kubecanvas-light'}

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { gzipSync, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { readRenderArchive, readRenderFolder } from './renderFiles'
+import { readRenderArchive, readRenderArchiveFile, readRenderFolder } from './renderFiles'
 
 const chart = 'apiVersion: v2\nname: root-chart\nversion: 1.0.0\n'
 const values = 'replicaCount: 2\nimage:\n  tag: latest\n'
@@ -133,6 +133,8 @@ describe('render folder ingestion', () => {
       folderFile('project/templates/arbitrary.svg', '<svg>text</svg>\n'),
       folderFile('project/kustomization', 'resources:\n  - templates/config.yaml\n'),
       folderFile('project/patch.json', '{"apiVersion":"v1"}\n'),
+      folderFile('project/credentials.env', 'TOKEN=redacted-at-render\n'),
+      folderFile('project/extensionless-settings', 'enabled=true\n'),
       folderFile('project/README.md', '# Render notes\n'),
       folderFile('project/logo.png', new Uint8Array([0, 255, 1, 2])),
     ]
@@ -148,6 +150,8 @@ describe('render folder ingestion', () => {
       'project/templates/arbitrary.svg',
       'project/kustomization',
       'project/patch.json',
+      'project/credentials.env',
+      'project/extensionless-settings',
       'project/README.md',
     ])
     expect(result[4]).toEqual({ path: 'project/templates/_helpers.tpl', source: helpers })
@@ -165,6 +169,18 @@ describe('render folder ingestion', () => {
 })
 
 describe('render archive ingestion', () => {
+  it('rejects an oversized File before reading its ArrayBuffer', async () => {
+    const file = new File(['small'], 'oversize.tgz')
+    Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 })
+    let reads = 0
+    file.arrayBuffer = async () => {
+      reads += 1
+      return new ArrayBuffer(1)
+    }
+    await expect(readRenderArchiveFile(file)).rejects.toThrow(/compressed input exceeds 10 MiB/)
+    expect(reads).toBe(0)
+  })
+
   it('reads an official-style root tgz with ustar prefix, PAX path, and GNU longname', async () => {
     const longRoot = `root-${'segment'.repeat(16)}`
     const archive = gzipSync(tar([

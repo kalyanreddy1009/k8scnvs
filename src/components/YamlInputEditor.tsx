@@ -18,7 +18,8 @@ const options: monaco.editor.IStandaloneEditorConstructionOptions = {
   fixedOverflowWidgets: true,
 }
 
-export function YamlInputEditor({ fileName, source, theme, onChange }: {
+export function YamlInputEditor({ modelKey, fileName, source, theme, onChange }: {
+  modelKey: string
   fileName: string
   source: string
   theme: 'dark' | 'light'
@@ -27,7 +28,7 @@ export function YamlInputEditor({ fileName, source, theme, onChange }: {
   return (
     <section className="render-source-editor" aria-label="Render input editor">
       <Editor
-        path={fileName}
+        path={`inmemory://kubecanvas-render/${modelKey}/${fileName}`}
         language="yaml"
         value={source}
         theme={`kubecanvas-${theme}`}

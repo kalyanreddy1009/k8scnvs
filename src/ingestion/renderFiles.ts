@@ -81,8 +81,9 @@ function isRenderSource(path: string): boolean {
   const segments = path.split('/')
   const base = segments[segments.length - 1]
   if (segments.slice(0, -1).includes('templates')) return true
-  if (/\.(?:ya?ml|json|tpl|txt|text|md|conf)$/i.test(base)) return true
-  return base === 'Chart.lock' || base === '.helmignore' || base.toLowerCase() === 'kustomization'
+  if (!base.includes('.') || base === '.helmignore') return true
+  if (/\.(?:ya?ml|json|tpl|txt|text|md|conf|env|properties|cfg|ini)$/i.test(base)) return true
+  return base === 'Chart.lock' || base.toLowerCase() === 'kustomization'
 }
 
 function countEntry(budget: Budget, label: string): void {
@@ -572,4 +573,11 @@ export async function readRenderArchive(name: string, data: Uint8Array): Promise
   const budget = newBudget()
   const entries = zip ? await readZip(data, budget, name) : tgz ? readTgz(data, budget, name) : readTar(data, budget, name)
   return expandRoot(entries, budget)
+}
+
+export async function readRenderArchiveFile(file: File): Promise<RenderInputFile[]> {
+  if (file.size > MAX_ARCHIVE_BYTES) throw new Error(`${file.name}: compressed input exceeds 10 MiB.`)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (bytes.byteLength !== file.size) throw new Error(`${file.name}: file changed while being read; retry the import.`)
+  return readRenderArchive(file.name, bytes)
 }

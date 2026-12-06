@@ -63,6 +63,26 @@ describe('rendered workspace variants', () => {
     }
   })
 
+  it('allows an intentional empty render to remove every resource', () => {
+    const store = createWorkspaceStore(initial, 'original.yaml')
+    const id = store.getState().commitRenderedFiles({
+      name: 'Helm: disabled',
+      files: [{ fileName: 'rendered/deployment.yaml', source: deployment(2, 'nginx:1.27') }],
+    })!
+
+    const nextId = store.getState().commitRenderedFiles({
+      variantId: id,
+      name: 'Helm: disabled',
+      allowEmpty: true,
+      files: [{ fileName: 'rendered/empty.yaml', source: '# Intentionally empty render\n' }],
+    })
+
+    expect(nextId).toBe(id)
+    expect(store.getState().currentAnalysis?.resources).toEqual([])
+    expect(store.getState().currentAnalysis?.graph.nodes).toEqual([])
+    expect(store.getState().changeSummary?.removedNodeIds.length).toBeGreaterThan(0)
+  })
+
   it('rerenders one variant with its layout and a real value-free diff', () => {
     const store = createWorkspaceStore(initial, 'original.yaml')
     const id = store.getState().commitRenderedFiles({
@@ -85,5 +105,12 @@ describe('rendered workspace variants', () => {
     expect(store.getState().changeSummary?.headline).toContain('scaled from 1 to 3')
     expect(store.getState().changeSummary?.details.join('\n')).toContain('spec.template.spec.containers[0].image')
     expect(store.getState().changeSummary?.details.join('\n')).not.toContain('nginx:1.27')
+
+    store.getState().analyzeNow()
+    expect(store.getState().changeSummary?.headline).toContain('scaled from 1 to 3')
+
+    store.getState().setSource(deployment(4, 'nginx:1.29'))
+    store.getState().analyzeNow()
+    expect(store.getState().changeSummary?.headline).toContain('scaled from 3 to 4')
   })
 })

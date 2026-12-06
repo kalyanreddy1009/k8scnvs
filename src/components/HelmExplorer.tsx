@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, KeyboardEvent } from 'react'
 import { parse } from 'yaml'
 import { AlertTriangle, FileArchive, FolderUp, Play, Square } from 'lucide-react'
 import { checkHelperHealth, HelperError, renderWithHelper } from '../rendering/client'
@@ -92,6 +92,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const renderSequence = useRef(0)
+  const inputSequence = useRef(0)
 
   useEffect(() => {
     let current = true
@@ -121,9 +122,24 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
     return previous && next ? buildRenderComparison(previous.analysis, next.analysis) : null
   }, [comparisonPair, snapshots])
 
+  function rendererTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const next: Renderer = event.key === 'Home'
+      ? 'helm'
+      : event.key === 'End'
+        ? 'kustomize'
+        : renderer === 'helm' ? 'kustomize' : 'helm'
+    switchRenderer(next)
+    document.getElementById(`renderer-tab-${next}`)?.focus()
+  }
+
   function switchRenderer(next: Renderer) {
     if (next === renderer) return
+    inputSequence.current += 1
+    renderSequence.current += 1
     abortRef.current?.abort()
+    setBusy(false)
     setRenderer(next)
     setFiles([])
     setRoot('')
@@ -159,14 +175,16 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
     const selected = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (selected.length === 0) return
+    const sequence = ++inputSequence.current
     setBusy(true)
     try {
       const { readRenderFolder } = await import('../ingestion/renderFiles')
-      acceptFiles(await readRenderFolder(selected))
+      const imported = await readRenderFolder(selected)
+      if (sequence === inputSequence.current) acceptFiles(imported)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The folder could not be imported.')
+      if (sequence === inputSequence.current) setError(reason instanceof Error ? reason.message : 'The folder could not be imported.')
     } finally {
-      setBusy(false)
+      if (sequence === inputSequence.current) setBusy(false)
     }
   }
 
@@ -174,17 +192,16 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    const sequence = ++inputSequence.current
     setBusy(true)
     try {
-      const [{ readRenderArchive }, bytes] = await Promise.all([
-        import('../ingestion/renderFiles'),
-        file.arrayBuffer(),
-      ])
-      acceptFiles(await readRenderArchive(file.name, new Uint8Array(bytes)))
+      const { readRenderArchiveFile } = await import('../ingestion/renderFiles')
+      const imported = await readRenderArchiveFile(file)
+      if (sequence === inputSequence.current) acceptFiles(imported)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The archive could not be imported.')
+      if (sequence === inputSequence.current) setError(reason instanceof Error ? reason.message : 'The archive could not be imported.')
     } finally {
-      setBusy(false)
+      if (sequence === inputSequence.current) setBusy(false)
     }
   }
 
@@ -210,17 +227,20 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
           namespace,
           kubeVersion,
           apiVersions: apiVersions.split(',').map((value) => value.trim()).filter(Boolean),
-          valuesFiles,
+          valuesFiles: valuesFiles.map((file) => root !== '.' && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file),
         },
       } : { files, kustomize: { root } }, controller.signal)
       if (sequence !== renderSequence.current) return
       const documents = redactRenderedDocuments(result.documents)
       const analysis = analyzeRenderedDocuments(documents)
-      if (!analysis.valid || analysis.resources.length === 0) throw invalidRender()
+      if (!analysis.valid) throw invalidRender()
       const variantId = commitRenderedFiles({
         variantId: snapshots[name]?.variantId,
         name: `${renderer === 'helm' ? 'Helm' : 'Kustomize'}: ${name}`,
-        files: documents.map(({ fileName, source }) => ({ fileName, source })),
+        allowEmpty: true,
+        files: analysis.resources.length === 0
+          ? [{ fileName: 'rendered/empty.yaml', source: '# Intentionally empty rendered configuration\n' }]
+          : documents.map(({ fileName, source }) => ({ fileName, source })),
       })
       if (!variantId) throw invalidRender()
       const snapshot = { name, analysis, result: { ...result, documents }, variantId }
@@ -283,10 +303,10 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
         </div>
       )}
       <div className="render-tabs" role="tablist" aria-label="Renderer">
-        <button type="button" role="tab" aria-selected={renderer === 'helm'} onClick={() => switchRenderer('helm')}>Helm charts</button>
-        <button type="button" role="tab" aria-selected={renderer === 'kustomize'} onClick={() => switchRenderer('kustomize')}>Kustomize</button>
+        <button id="renderer-tab-helm" type="button" role="tab" aria-controls="renderer-panel" aria-selected={renderer === 'helm'} tabIndex={renderer === 'helm' ? 0 : -1} onKeyDown={rendererTabKeyDown} onClick={() => switchRenderer('helm')}>Helm charts</button>
+        <button id="renderer-tab-kustomize" type="button" role="tab" aria-controls="renderer-panel" aria-selected={renderer === 'kustomize'} tabIndex={renderer === 'kustomize' ? 0 : -1} onKeyDown={rendererTabKeyDown} onClick={() => switchRenderer('kustomize')}>Kustomize</button>
       </div>
-      <div className="render-layout">
+      <div className="render-layout" id="renderer-panel" role="tabpanel" aria-labelledby={`renderer-tab-${renderer}`}>
         <section className="render-configuration" aria-label="Render configuration">
           <div className="render-import-actions">
             <button className="button secondary" type="button" disabled={busy} onClick={() => document.getElementById('render-folder-input')?.click()}>
@@ -346,7 +366,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
                   {editableFiles.map((file) => <option value={file.path} key={file.path}>{file.path}</option>)}
                 </select>
               </label>
-              <YamlInputEditor fileName={editFile} source={files.find((file) => file.path === editFile)?.source ?? ''} theme={theme} onChange={(source) => {
+              <YamlInputEditor modelKey={`${projectId}/${renderer}`} fileName={editFile} source={files.find((file) => file.path === editFile)?.source ?? ''} theme={theme} onChange={(source) => {
                 setFiles((existing) => existing.map((file) => file.path === editFile ? { ...file, source } : file))
               }} />
             </>

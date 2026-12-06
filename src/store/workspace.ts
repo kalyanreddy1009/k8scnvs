@@ -131,7 +131,7 @@ interface WorkspaceState {
   activateFile: (fileId: string) => void
   importSource: (fileName: string, source: string) => void
   importFiles: (files: ManifestSource[]) => void
-  commitRenderedFiles: (input: { variantId?: string; name: string; files: ManifestSource[] }) => string | null
+  commitRenderedFiles: (input: { variantId?: string; name: string; files: ManifestSource[]; allowEmpty?: boolean }) => string | null
   analyzeNow: () => void
   markSaved: () => void
   selectNode: (nodeId: string | null) => void
@@ -334,6 +334,7 @@ export function createWorkspaceStore(
   const analysisWorker = new AnalysisWorkerClient()
   let queue: Promise<unknown> = Promise.resolve()
   let schemaSequence = 0
+  let preserveRenderedSummary = false
 
   const store = create<WorkspaceState>()((set, get) => {
     const enqueue = <T,>(operation: () => Promise<T>): Promise<T> => {
@@ -450,14 +451,17 @@ export function createWorkspaceStore(
       persistenceError: null,
       availableProjects: [],
 
-      setSource: (source) => set((state) => {
-        const files = state.files.map((file) => file.id === state.activeFileId ? {
-          ...file, source, revision: file.revision + 1,
-          containsSecret: sourceMayContainSecret(source), secretSourceOmitted: false,
-        } : file)
-        const variants = state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, files } : variant)
-        return { files, variants, ...activeFields(files, state.activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
-      }),
+      setSource: (source) => {
+        preserveRenderedSummary = false
+        set((state) => {
+          const files = state.files.map((file) => file.id === state.activeFileId ? {
+            ...file, source, revision: file.revision + 1,
+            containsSecret: sourceMayContainSecret(source), secretSourceOmitted: false,
+          } : file)
+          const variants = state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, files } : variant)
+          return { files, variants, ...activeFields(files, state.activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
+        })
+      },
 
       addFile: (fileName, source = '# New manifest\n') => set((state) => {
         const existing = state.files.find((file) => file.name === fileName)
@@ -479,6 +483,7 @@ export function createWorkspaceStore(
       importSource: (fileName, source) => get().importFiles([{ fileName, source }]),
 
       importFiles: (inputs) => {
+        preserveRenderedSummary = false
         analysisWorker.cancel()
         schemaSequence += 1
         return set((state) => {
@@ -499,7 +504,7 @@ export function createWorkspaceStore(
       commitRenderedFiles: (input) => {
         if (input.files.length === 0) return null
         const analysis = runAnalysis(input.files)
-        if (!analysis.valid || analysis.resources.length === 0) return null
+        if (!analysis.valid || (!input.allowEmpty && analysis.resources.length === 0)) return null
         const id = input.variantId ?? createId('variant')
         let committed = false
         set((state) => {
@@ -538,18 +543,21 @@ export function createWorkspaceStore(
           }
         })
         if (!committed) return null
+        preserveRenderedSummary = true
         analysisWorker.cancel()
         schemaSequence += 1
         return id
       },
 
       analyzeNow: () => {
+        const preserveSummary = preserveRenderedSummary
+        preserveRenderedSummary = false
         const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
         const previous = get().lastValidAnalysis ?? undefined
         const commit = (analysis: AnalysisResult, schemaDiagnostics: Diagnostic[]) => set((state) => ({
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
-          changeSummary: summarizeConfigurationChange(previous, analysis),
+          changeSummary: preserveSummary ? state.changeSummary : summarizeConfigurationChange(previous, analysis),
           schemaDiagnostics,
           schemaStatus: options.schema ? 'ready' : 'idle',
           selectedNodeId: analysis.graph.nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null,
@@ -625,20 +633,23 @@ export function createWorkspaceStore(
         }
       }),
 
-      activateVariant: (variantId) => set((state) => {
-        const variant = state.variants.find((candidate) => candidate.id === variantId)
-        if (!variant || variant.id === state.activeVariantId) return {}
-        const analysis = analysisForVariant(variant)
-        return {
-          activeVariantId: variant.id, files: variant.files, layout: { ...variant.layout },
-          ...activeFields(variant.files, variant.activeFileId, state.variants),
-          currentAnalysis: analysis,
-          lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
-          changeSummary: summarizeConfigurationChange(state.lastValidAnalysis ?? undefined, analysis),
-          layoutResetSequence: state.layoutResetSequence + 1,
-          selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
-        }
-      }),
+      activateVariant: (variantId) => {
+        preserveRenderedSummary = false
+        set((state) => {
+          const variant = state.variants.find((candidate) => candidate.id === variantId)
+          if (!variant || variant.id === state.activeVariantId) return {}
+          const analysis = analysisForVariant(variant)
+          return {
+            activeVariantId: variant.id, files: variant.files, layout: { ...variant.layout },
+            ...activeFields(variant.files, variant.activeFileId, state.variants),
+            currentAnalysis: analysis,
+            lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+            changeSummary: summarizeConfigurationChange(state.lastValidAnalysis ?? undefined, analysis),
+            layoutResetSequence: state.layoutResetSequence + 1,
+            selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
+          }
+        })
+      },
 
       saveLayout: (layout, options) => set((state) => {
         const currentKeys = Object.keys(state.layout)

@@ -52,7 +52,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Open rendered architecture', exact: true }).click()
     await expect(page.locator('.react-flow__node')).toHaveCount(7)
     await expect(page.locator('.react-flow__node').filter({ hasText: 'storefront-storefront' }).first()).toBeVisible()
-    await expect(page.locator('.monaco-editor')).not.toContainText('helm-secret-canary-never-display')
+    await expect(page.locator('.workbench .monaco-editor')).not.toContainText('helm-secret-canary-never-display')
   })
 
   test(`${theme}: Kustomize overlays render, compare and open a real architecture through Monaco`, async ({ page }) => {
@@ -78,6 +78,6 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Open rendered architecture', exact: true }).click()
     await expect(page.locator('.react-flow__node')).toHaveCount(7)
     await expect(page.locator('.react-flow__node').filter({ hasText: 'storefront' }).first()).toBeVisible()
-    await expect(page.locator('.monaco-editor')).not.toContainText('kustomize-secret-canary-never-display')
+    await expect(page.locator('.workbench .monaco-editor')).not.toContainText('kustomize-secret-canary-never-display')
   })
 }
