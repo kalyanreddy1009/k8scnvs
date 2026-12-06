@@ -482,3 +482,14 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 **Done:** all approved M5 work, review remediation, acceptance evidence, and the M6 design proposal. No changes were pushed.
 
 **In progress:** none. Status will be set to `WAITING` after the final documentation commit.
+
+## M6 — approved cluster, telemetry and AI
+
+### M5 carry-over: import/layout margin closed
+
+- The unchanged 500-node production harness showed 100 ms tasks and intermittent assertion misses in the user's runs; the new local baseline was 78 ms. Profiling showed repeated 50–80 ms tasks around each 100-node commit plus a redundant full 500-node commit.
+- `src/components/graphUtils.ts` now plans 50-node chunks and `GraphCanvas` avoids a duplicate full commit. The regression failed first on missing chunk support, then caught exact-multiple/remainder bugs before passing. Both themed graph-advanced workflows pass with identical final graph semantics.
+- Five consecutive production runs passed with longest tasks **69, 68, 60, 85, and 64 ms** — maximum **85 ms**, zero tasks over 100 ms. Raw before/after results and CPU profiles are committed in `docs/m5-before-m6*` and `docs/m5-after-m6-{1..5}*`, with analysis in `docs/M5_PERFORMANCE.md`.
+- Final gates for this carry-over: **410 unit tests in 46 files**, typecheck/lint/build, **244,756 gzip bytes**, and 2/2 graph-advanced browser tests. No assertion, measurement method, fixture, or functionality changed.
+
+**In progress:** M6 cluster read path first, then watch/drift, telemetry, AI, and final acceptance. M7 is plan-only.

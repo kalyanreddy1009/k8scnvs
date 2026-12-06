@@ -6,6 +6,7 @@ import {
   mergeGraphLayouts,
   planGraphLayout,
   relationshipTypes,
+  initialLayoutCommitEnds,
 } from './graphUtils'
 
 function resource(id: string, kind = 'Pod', name = id): ResourceNode {
@@ -50,6 +51,14 @@ describe('M1.13 incremental graph layout', () => {
     expect(result.fullLayout).toBe(true)
     expect(result.newResourceIds).toEqual(['pod-1', 'pod-2'])
     expect(result.positions.size).toBe(0)
+  })
+})
+
+describe('M5 large layout commit scheduling', () => {
+  it('uses 50-node chunks without a redundant full commit', () => {
+    expect(initialLayoutCommitEnds(500)).toEqual([50, 100, 150, 200, 250, 300, 350, 400, 450, 500])
+    expect(initialLayoutCommitEnds(201)).toEqual([50, 100, 150, 200, 201])
+    expect(initialLayoutCommitEnds(200)).toEqual([])
   })
 })
 

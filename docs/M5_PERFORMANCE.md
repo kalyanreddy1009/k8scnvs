@@ -29,6 +29,24 @@ Environment: Windows 10.0.26300 x64, Intel i7-8750H, 12 logical CPUs, 15.9 GiB R
 
 The lazy M5 additions are outside that initial entry: `HelmExplorer` 23.18 kB raw / 7.99 kB gzip, bounded `renderFiles` 11.27 kB / 4.08 kB, and its CSS 5.14 kB / 1.43 kB. Monaco and schema assets remain lazy. The optional Go helper is not included in the browser bundle and is not started by ordinary development or production-preview commands.
 
+## M6 carry-over: 85 ms import/layout margin
+
+The user independently reproduced one failed assertion and two passing runs, with `importAndLayoutMaxLongTaskMs` exactly 100 in every run. A new baseline in this session passed with a longest task of 78 ms. CPU evidence showed repeated ~50–80 ms tasks around each 100-node commit and a redundant full 500-node commit.
+
+`src/components/graphUtils.ts` now schedules **50-node chunks** for large initial layouts, and `GraphCanvas` avoids a second full commit after the last chunk. The unit regression covers the 500th-node and non-multiple remainder cases. Final nodes, edges, positions, IDs, view state, and functionality are unchanged; both graph-advanced themed workflows pass.
+
+All runs use the identical command, production build, assertion, and 500-Pod fixture:
+
+| Run | Longest main-thread task | Tasks over 100 ms | Result |
+| --- | ---: | ---: | --- |
+| `docs/m5-after-m6-1.json` | **69 ms** | 0 | Pass |
+| `docs/m5-after-m6-2.json` | **68 ms** | 0 | Pass |
+| `docs/m5-after-m6-3.json` | **60 ms** | 0 | Pass |
+| `docs/m5-after-m6-4.json` | **85 ms** | 0 | Pass |
+| `docs/m5-after-m6-5.json` | **64 ms** | 0 | Pass |
+
+**Maximum across five consecutive runs: 85 ms**, meeting the required ≤85 ms margin. Raw results and CPU profiles are committed as `docs/m5-after-m6-{1..5}(-cpu).json`; the new baseline is `docs/m5-before-m6(-cpu).json`. Final initial entry is **244,756 gzip bytes**. Full unit checks are **410 tests in 46 files**, with typecheck/lint/build and both graph-advanced workflows passing.
+
 ## Limits
 
 This benchmark measures the helper-free production application. It does not measure Helm/Kustomize SDK render time inside Go, cross-browser performance, or every chart/archive size. Helper jobs have separate 10-second deadlines, two active/eight queued limits, source/output budgets, and parent-enforced worker termination/cleanup. Windows uses a verified 512 MiB Job Object limit; POSIX uses process groups and rlimits. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed.

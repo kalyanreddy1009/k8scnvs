@@ -49,6 +49,7 @@ import {
 } from '../store/workspace'
 import {
   edgeLabelOffsets,
+  initialLayoutCommitEnds,
   mergeGraphLayouts,
   orderResourceNodes,
   planGraphLayout,
@@ -612,24 +613,25 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           }
         })
         // Large initial commits yield between frames to stay below the 100 ms task budget.
-        if (fullLayout && laidOutNodes.length > 200) {
-          for (let end = 100; end < laidOutNodes.length; end += 100) {
-            if (cancelled || requestVersion !== layoutVersionRef.current) return
-            const chunk = laidOutNodes.slice(0, end)
-            startTransition(() => {
-              setNodes(chunk)
-              setLayoutStatus('ready')
-            })
-            await new Promise<void>((resolveFrame) => {
-              window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolveFrame()))
-            })
-          }
+        const commitEnds = fullLayout ? initialLayoutCommitEnds(laidOutNodes.length) : []
+        for (const end of commitEnds) {
+          if (cancelled || requestVersion !== layoutVersionRef.current) return
+          const chunk = laidOutNodes.slice(0, end)
+          startTransition(() => {
+            setNodes(chunk)
+            setLayoutStatus('ready')
+          })
+          await new Promise<void>((resolveFrame) => {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolveFrame()))
+          })
         }
         if (cancelled || requestVersion !== layoutVersionRef.current) return
-        startTransition(() => {
-          setNodes(laidOutNodes)
-          setLayoutStatus('ready')
-        })
+        if (commitEnds.length === 0) {
+          startTransition(() => {
+            setNodes(laidOutNodes)
+            setLayoutStatus('ready')
+          })
+        }
         saveLayout(
           mergeGraphLayouts(
             useWorkspaceStore.getState().layout,

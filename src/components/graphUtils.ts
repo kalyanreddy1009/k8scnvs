@@ -75,3 +75,11 @@ export function edgeLabelOffsets(relationships: ResourceRelationship[]): Map<str
 export function relationshipTypes(relationships: ResourceRelationship[]): ResourceRelationship['type'][] {
   return [...new Set(relationships.map((relationship) => relationship.type))].sort()
 }
+
+export function initialLayoutCommitEnds(total: number): number[] {
+  if (total <= 200) return []
+  const ends: number[] = []
+  for (let end = 50; end < total; end += 50) ends.push(end)
+  if (ends.at(-1) !== total) ends.push(total)
+  return ends
+}
