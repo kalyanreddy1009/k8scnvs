@@ -86,7 +86,7 @@ Verification for this slice:
 - Production analysis at 500 nodes: **54.1 ms median / 80.5 ms maximum** direct and **62.4 / 100.7 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 100 ms**. An immediately preceding identical run reported 1 task at 102 ms; that measured miss is retained in the performance evidence.
 - `npm audit --omit=dev`: **0 vulnerabilities** after pinning the existing transitive DOMPurify package to 3.5.1 with an npm override; Monaco remains 0.58.0. See `docs/DEPENDENCIES.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 implementation and technical gates are complete, but M5 is **not accepted**: the independent helper review found four high findings and isolated-worker remediation is in progress. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 implementation and technical gates are complete, but M5 is **not accepted**: the independent helper review found four high findings and isolated-worker remediation is implemented and independent re-review is pending. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
 
 ## Known limitations
 

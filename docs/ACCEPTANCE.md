@@ -349,7 +349,7 @@ No entry was removed. M4 adds the complete curriculum, six simulation families, 
 
 ## Decision
 
-**M5 implementation and technical gates are complete, but M5 is not accepted: the independent helper review found four high findings and isolated-worker remediation is in progress.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
+**M5 implementation and technical gates are complete, but M5 is not accepted: the independent helper review found four high findings and isolated-worker remediation is implemented and independent re-review is pending.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
 
 ## Scope evidence
 
