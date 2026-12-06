@@ -286,6 +286,23 @@ func TestRenderHTTPContractAndStableError(t *testing.T) {
 	}
 }
 
+func TestNoWarningRenderUsesEmptyJSONArray(t *testing.T) {
+	_, testServer, client := newTestServer(t, ServerConfig{})
+	req := fixtureEnvelope(t, "testdata/kustomize-overlay", kustomizeRenderOperation, "overlay")
+	body, _ := json.Marshal(req)
+	response, responseBody := requestJSON(t, client, testServer.URL+"/v1/render/kustomize", http.MethodPost, body, nil)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("no-warning render failed with %d", response.StatusCode)
+	}
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(responseBody, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bytes.TrimSpace(envelope["warnings"]), []byte("[]")) {
+		t.Fatalf("no-warning response must contain warnings:[], got %s", envelope["warnings"])
+	}
+}
+
 func TestJobDeadline(t *testing.T) {
 	server, testServer, client := newTestServer(t, ServerConfig{JobDeadline: 30 * time.Millisecond})
 	started := make(chan struct{}, 1)

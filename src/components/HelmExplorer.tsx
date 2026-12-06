@@ -332,7 +332,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
                   <label>API versions<input value={apiVersions} onChange={(event) => setApiVersions(event.target.value)} /></label>
                 </div>
               ) : (
-                <label>Overlay<select value={root} onChange={(event) => {
+                <label>Overlay<select aria-label="Overlay" value={root} onChange={(event) => {
                   setRoot(event.target.value)
                   const kustomization = files.find((file) => parent(file.path) === event.target.value && isKustomization(file.path))
                   if (kustomization) setEditFile(kustomization.path)
@@ -362,7 +362,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
           {editFile && files.some((file) => file.path === editFile) ? (
             <>
               <label>{renderer === 'helm' ? 'Values file to edit' : 'Source file to edit'}
-                <select value={editFile} onChange={(event) => setEditFile(event.target.value)}>
+                <select aria-label={renderer === 'helm' ? 'Values file to edit' : 'Source file to edit'} value={editFile} onChange={(event) => setEditFile(event.target.value)}>
                   {editableFiles.map((file) => <option value={file.path} key={file.path}>{file.path}</option>)}
                 </select>
               </label>

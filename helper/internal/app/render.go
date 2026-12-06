@@ -18,7 +18,7 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 		return nil, err
 	}
 	files := req.Files
-	var warnings []Warning
+	warnings := make([]Warning, 0)
 	if req.Operation == helmRenderOperation {
 		var err *Error
 		files, warnings, err = prepareHelmDependencies(req)
