@@ -71,6 +71,20 @@ The helper uses no web framework and never executes Helm, Kustomize, kubectl, or
 
 One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-589584f1c912` (Apache-2.0): Kustomize's newer commit otherwise causes structured-merge-diff v6/v7 API conflicts with Helm's Kubernetes modules. The required Helm/Kustomize versions remain unchanged.
 
+## M6 system tools and test control planes
+
+| Tool | Pinned version | Licence | Official source and verification | Purpose |
+| --- | --- | --- | --- | --- |
+| setup-envtest | v0.25.3 | Apache-2.0 | `sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.25.3`, installed with `go install` | Downloads and selects the exact envtest control plane; used only for tests. |
+| envtest `kube-apiserver` / `kubectl` | v1.37.0 | Apache-2.0 | `envtest-v1.37.0-windows-amd64.tar.gz`; SHA-512 `e1ec38e950bc442a90f94e5002ef06c833d6434292ec76cc15e6972c0f417017d6282984f578f5b531b7e5e01d28c4b9d02f96c2400238346168be1c99428827` | Main real API-server test bed for discovery, RBAC, paging, watch/reconnect and cleanup. |
+| envtest `etcd` | v3.7.0 | Apache-2.0 | Included in the same verified v1.37.0 envtest bundle | Backing store for the envtest API server. |
+| Prometheus server | v3.16.0 | Apache-2.0 | `prometheus-3.16.0.windows-amd64.zip`; SHA-256 `89c03c2f24400fb58668440b6d7226f68564acda27d657e77acfbda42be32cb3` | Real local scrape/query backend; no fabricated series. |
+| OpenTelemetry Collector (`otelcol`) | v0.166.0 | Apache-2.0 | `otelcol_0.166.0_windows_amd64.tar.gz`; SHA-256 `20462a8d1dc069c5e2727c71ba0fe03370a63edb16f66c4de405696241f6c37c` | Receives real OTLP metrics/traces and exposes the Prometheus exporter. |
+| Docker Desktop | 4.101.0 | Proprietary, Docker Subscription Service Agreement | `Docker.DockerDesktop` winget; installer SHA-256 `a0b3689ecab384bd17db0d34c1ae4c9ff84e3923a309473d42e1d4c7b930a492` | Required only for final kind workload checks. Installation failed with exit `2316632070` because the installer requested an administrator/UAC prompt; it was not bypassed. |
+| kind | 0.33.0 | Apache-2.0 | `Kubernetes.kind` winget; SHA-256 `4b22adaa135368c5a465d56bbd8e520cbea87272a06ca00b6078e7b81515c9fc` | Real workload/owner/EndpointSlice checks if Docker is available. Installed successfully. |
+
+Envtest assets are at `%LOCALAPPDATA%\kubebuilder-envtest\k8s\1.37.0-windows-amd64`. The download logged a non-fatal archive-removal error on Windows, but the published SHA-512 was independently recomputed and matched, and `setup-envtest use -i` resolves the extracted directory. Telemetry binaries are under ignored `tools/m6/`; `node scripts/install-m6-tools.mjs --offline` verifies the downloaded archives before extraction. No telemetry service is started by default.
+
 ## DOMPurify security override — M5 final
 
 - **Installed through the existing Monaco dependency:** `dompurify@3.5.1`, Apache-2.0, using the root npm `overrides` field. Monaco remains `monaco-editor@0.58.0`; no direct dependency was added and the suggested breaking Monaco downgrade was not used.
