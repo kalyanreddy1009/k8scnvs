@@ -59,6 +59,14 @@ export interface ContainerSummary {
   ports: ContainerPortSummary[]
 }
 
+export interface ObservedMetadata {
+  uid: string
+  resourceVersion: string
+  generation: number
+  observedAt: string
+  context: string
+}
+
 export interface ResourceNode {
   id: string
   resourceId?: string
@@ -68,6 +76,7 @@ export interface ResourceNode {
   scope: ResourceScope
   category: ResourceCategory
   provenance: Provenance
+  observed?: ObservedMetadata
   source?: SourceLocation
   labels: Record<string, string>
   replicas?: number

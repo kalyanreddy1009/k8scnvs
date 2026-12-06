@@ -8,6 +8,7 @@ export type {
   LabelSelectorRequirement,
   ManifestSource,
   NormalizedResource,
+  ObservedMetadata,
   Provenance,
   RelationshipType,
   ResourceCategory,
