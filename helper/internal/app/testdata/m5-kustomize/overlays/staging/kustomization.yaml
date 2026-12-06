@@ -1,0 +1,12 @@
+resources:
+  - ../../base
+namespace: boutique
+commonLabels:
+  environment: staging
+patches:
+  - path: replicas.yaml
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - mode=staging

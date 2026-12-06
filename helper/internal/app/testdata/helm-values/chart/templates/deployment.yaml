@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-web
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-web
+    spec:
+      containers:
+        - name: web
+          image: {{ .Values.image | quote }}
+          env:
+            - name: MESSAGE
+              value: {{ .Values.message | quote }}
+            - name: KUBE_MAJOR
+              value: {{ .Capabilities.KubeVersion.Major | quote }}
+            - name: EXTRA_CAPABILITY
+              value: {{ .Capabilities.APIVersions.Has "example.com/v1/Capability" | quote }}

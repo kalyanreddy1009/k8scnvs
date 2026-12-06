@@ -1,0 +1,38 @@
+---
+# Source: demo/charts/child/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: release-child
+  namespace: test-ns
+data:
+  source: vendored
+---
+# Source: demo/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: release-web
+  namespace: test-ns
+  labels:
+    app.kubernetes.io/name: demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: release-web
+  template:
+    metadata:
+      labels:
+        app: release-web
+    spec:
+      containers:
+        - name: web
+          image: "registry.example/first:1.0"
+          env:
+            - name: MESSAGE
+              value: "first"
+            - name: KUBE_MAJOR
+              value: "1"
+            - name: EXTRA_CAPABILITY
+              value: "true"

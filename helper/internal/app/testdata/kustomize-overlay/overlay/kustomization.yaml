@@ -1,0 +1,16 @@
+resources:
+  - ../base
+namespace: staging
+commonLabels:
+  app.kubernetes.io/part-of: demo
+images:
+  - name: nginx
+    newName: registry.example/web
+    newTag: "2.0"
+patches:
+  - path: replicas.yaml
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - mode=overlay

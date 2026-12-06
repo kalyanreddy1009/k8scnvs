@@ -1,0 +1,3 @@
+replicaCount: 4
+image: registry.example/first:1.0
+message: first
