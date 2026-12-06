@@ -62,6 +62,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   resetHelperPairingForTests()
   window.sessionStorage.clear()
   window.localStorage.clear()
@@ -85,6 +86,7 @@ describe('helper pairing', () => {
     expect(fetchMock).toHaveBeenCalledWith('/__kubecanvas/helper-session', {
       method: 'GET',
       credentials: 'same-origin',
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -115,6 +117,145 @@ describe('helper pairing', () => {
     expect(JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')).toEqual(pairingResponse())
     expect(window.localStorage.getItem(storageKey)).toBeNull()
     expect(fetchMock.mock.calls.flat().every((value) => typeof value !== 'string' || !value.includes(sessionToken))).toBe(true)
+  })
+})
+
+describe('response streaming and deadlines', () => {
+  it('uses body readers instead of response.json for pairing, render, and error bodies', async () => {
+    const pairing = response(pairingResponse())
+    const rendered = response(renderResult())
+    const failed = response({
+      jobId,
+      status: 'failed',
+      error: { code: 'RENDER_FAILED', message: 'Do not display', retryable: false },
+    }, 422)
+    const pairingJson = vi.spyOn(pairing, 'json')
+    const renderedJson = vi.spyOn(rendered, 'json')
+    const failedJson = vi.spyOn(failed, 'json')
+    stubFetch(pairing, rendered, failed)
+
+    await renderWithHelper({ files, helm })
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'RENDER_FAILED' })
+    expect(pairingJson).not.toHaveBeenCalled()
+    expect(renderedJson).not.toHaveBeenCalled()
+    expect(failedJson).not.toHaveBeenCalled()
+  })
+
+  it('rejects an over-limit pairing Content-Length before parsing', async () => {
+    const pairing = response(pairingResponse())
+    pairing.headers.set('Content-Length', String(64 * 1024 + 1))
+    const fetchMock = stubFetch(pairing)
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an over-limit error Content-Length without exposing raw text', async () => {
+    const failed = response({
+      jobId,
+      status: 'failed',
+      error: { code: 'RENDER_FAILED', message: 'secret-error-body', retryable: false },
+    }, 422)
+    failed.headers.set('Content-Length', String(64 * 1024 + 1))
+    stubFetch(response(pairingResponse()), failed)
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE' })
+    expect(JSON.stringify(error)).not.toContain('secret-error-body')
+  })
+
+  it('rejects an over-limit render Content-Length', async () => {
+    const rendered = response(renderResult())
+    rendered.headers.set('Content-Length', String(9 * 1024 * 1024 + 1))
+    stubFetch(response(pairingResponse()), rendered)
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE' })
+  })
+
+  it('cancels an actual chunked render stream when its bytes exceed 9 MiB', async () => {
+    let cancelled = false
+    let pulls = 0
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1
+        if (pulls === 1) {
+          controller.enqueue(new Uint8Array(6 * 1024 * 1024))
+        } else if (pulls === 2) {
+          controller.enqueue(new Uint8Array(3 * 1024 * 1024 + 1))
+          return new Promise<void>(() => {})
+        }
+        return undefined
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    const rendered = new Response(stream, { headers: { 'Content-Type': 'application/json' } })
+    const renderedJson = vi.spyOn(rendered, 'json')
+    stubFetch(response(pairingResponse()), rendered)
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE' })
+    expect(cancelled).toBe(true)
+    expect(pulls).toBe(2)
+    expect(renderedJson).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['pairing', () => [new Response(null)], 'HELPER_UNAVAILABLE'],
+    ['render', () => [response(pairingResponse()), new Response(null)], 'HELPER_INVALID_RESPONSE'],
+    ['error', () => [response(pairingResponse()), new Response(null, { status: 422 })], 'HELPER_REQUEST_FAILED'],
+  ])('handles a null %s body safely', async (_name, responses, code) => {
+    stubFetch(...responses())
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(HelperError)
+    expect(error).toMatchObject({ code })
+  })
+
+  it('times out pairing after 10 seconds without retrying or hanging', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const pending = renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const error = await Promise.race([pending, Promise.resolve('still pending')])
+
+    expect(error).toMatchObject({ code: 'HELPER_TIMEOUT', retryable: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('times out render body streaming after 15 seconds and cancels the reader', async () => {
+    vi.useFakeTimers()
+    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    let cancelled = false
+    const stream = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true
+      },
+    })
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(stream))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const pending = renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+    await vi.advanceTimersByTimeAsync(15_000)
+    const error = await Promise.race([pending, Promise.resolve('still pending')])
+
+    expect(error).toMatchObject({ code: 'HELPER_TIMEOUT', retryable: true })
+    expect(cancelled).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 
@@ -270,6 +411,9 @@ describe('helper requests', () => {
     ['wrong tool provenance', { ...renderResult(), provenance: { tool: 'kustomize', version: '1.0.0', rendered: true } }],
     ['an empty provenance version', { ...renderResult(), provenance: { tool: 'helm', version: '', rendered: true } }],
     ['malformed warnings', { ...renderResult(), warnings: [{ code: 42, message: 'bad' }] }],
+    ['a malformed warning code', { ...renderResult(), warnings: [{ code: 'bad-code', message: 'bad' }] }],
+    ['a malformed provenance version', { ...renderResult(), provenance: { tool: 'helm', version: 'v 1.0', rendered: true } }],
+    ['leading provenance punctuation', { ...renderResult(), provenance: { tool: 'helm', version: '.1.0', rendered: true } }],
   ])('rejects malformed render responses with %s', async (_name, body) => {
     stubFetch(response(pairingResponse()), response(body))
 
@@ -277,6 +421,19 @@ describe('helper requests', () => {
 
     expect(error).toBeInstanceOf(HelperError)
     expect(error).toMatchObject({ code: 'HELPER_INVALID_RESPONSE', retryable: false })
+  })
+
+  it('rejects a malformed warning code without reflecting its Secret canary', async () => {
+    const secret = 'warning-code-secret-canary'
+    stubFetch(response(pairingResponse()), response({
+      ...renderResult(),
+      warnings: [{ code: secret, message: 'Safe warning' }],
+    }))
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_INVALID_RESPONSE' })
+    expect(JSON.stringify(error)).not.toContain(secret)
   })
 
   it.each([
@@ -293,6 +450,27 @@ describe('helper requests', () => {
 
     expect(error).toBeInstanceOf(HelperError)
     expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE', retryable: false })
+  })
+
+  it.each([
+    ['more than 32 warnings', {
+      ...renderResult(),
+      warnings: Array.from({ length: 33 }, () => ({ code: 'VALUES_WARNING', message: 'Warning' })),
+    }],
+    ['a warning message over 512 characters', {
+      ...renderResult(),
+      warnings: [{ code: 'VALUES_WARNING', message: 'x'.repeat(513) }],
+    }],
+    ['a document name over 1024 characters', {
+      ...renderResult(),
+      documents: [{ fileName: 'x'.repeat(1025), source: '' }],
+    }],
+  ])('rejects oversized response metadata with %s', async (_name, body) => {
+    stubFetch(response(pairingResponse()), response(body))
+
+    const error = await renderWithHelper({ files, helm }).catch((reason: unknown) => reason)
+
+    expect(error).toMatchObject({ code: 'HELPER_OUTPUT_TOO_LARGE' })
   })
 
   it('does not expose helper raw text, source, response messages, or session tokens in errors', async () => {
@@ -367,7 +545,7 @@ describe('helper requests', () => {
     expect((error as DOMException).message).not.toContain(sessionToken)
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith('/v1/render/helm'))).toHaveLength(1)
     expect(fetchMock.mock.calls[2]?.[0]).toBe(`${helperUrl}/v1/jobs/cancel`)
-    expect(requestBody(fetchMock, 2)).toEqual({ version: 1, jobId })
+    expect(requestBody(fetchMock, 2)).toEqual({ version: 1, jobId, operation: 'job.cancel' })
     expect(fetchMock.mock.calls.flat().every((value) => typeof value !== 'string' || !value.includes(sessionToken))).toBe(true)
   })
 })
