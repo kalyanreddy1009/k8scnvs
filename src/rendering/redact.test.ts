@@ -30,6 +30,30 @@ items:
     expect(result[0]!.source).toContain('image: nginx:1.27')
   })
 
+  it('redacts malformed embedded Secret annotations instead of retaining their source', () => {
+    const result = redactRenderedDocuments([{
+      fileName: 'rendered/configmap.yaml',
+      source: `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo
+  annotations:
+    example.com/embedded: |
+      apiVersion: v1
+      kind: Secret
+      metadata: [broken
+      stringData:
+        password: ${secret}
+data:
+  mode: safe
+`,
+    }])
+
+    expect(result[0]!.source).not.toContain(secret)
+    expect(result[0]!.source).toContain('example.com/embedded: ••••••')
+    expect(result[0]!.source).toContain('mode: safe')
+  })
+
   it('fails closed without echoing malformed rendered source', () => {
     expect(() => redactRenderedDocuments([{
       fileName: 'rendered/invalid.yaml',

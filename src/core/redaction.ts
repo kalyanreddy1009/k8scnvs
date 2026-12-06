@@ -39,11 +39,11 @@ function isEmbeddedManifest(value: unknown): boolean {
   if (typeof value !== 'string' || value.trim() === '') return false
   try {
     const document = parseDocument(value, { prettyErrors: false })
-    if (document.errors.length > 0) return false
+    if (document.errors.length > 0) return sourceHasSecretHint(value)
     const parsed = document.toJS({ maxAliasCount: 20 }) as unknown
     return isManifest(parsed) || (isRecord(parsed) && Array.isArray(parsed.items) && parsed.items.some(isManifest))
   } catch {
-    return false
+    return sourceHasSecretHint(value)
   }
 }
 

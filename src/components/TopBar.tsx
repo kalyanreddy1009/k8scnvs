@@ -36,6 +36,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
   const [projectsOpen, setProjectsOpen] = useState(false)
   const fileName = useWorkspaceStore((state) => state.fileName)
   const projectName = useWorkspaceStore((state) => state.projectName)
+  const workspaceRevision = useWorkspaceStore((state) => state.workspaceRevision)
   const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
   const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
@@ -45,10 +46,17 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
   const dirty = useWorkspaceStore((state) => state.dirty)
   const markSaved = useWorkspaceStore((state) => state.markSaved)
 
+  function workspaceChangedSince(revision: number): boolean {
+    if (useWorkspaceStore.getState().workspaceRevision === revision) return false
+    setNotice('Import cancelled because the workspace changed while reading. Your newer edits were preserved; retry the import.')
+    return true
+  }
+
   async function handleImport(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    const revision = workspaceRevision
 
     if (!/\.ya?ml$/i.test(file.name)) {
       setNotice('Choose a .yaml or .yml file.')
@@ -66,6 +74,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
     setNotice(null)
     try {
       const text = await file.text()
+      if (workspaceChangedSince(revision)) return
       startTransition(() => importSource(file.name, text))
     } catch (error) {
       setNotice(
@@ -82,12 +91,14 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
     const selected = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (selected.length === 0) return
+    const revision = workspaceRevision
     if ((dirty || secretNotSaved) && !window.confirm('Replace unsaved changes with this folder?')) return
     setImporting(true)
     setNotice(null)
     try {
       const { readFolderFiles } = await import('../ingestion/archives')
       const files = await readFolderFiles(selected)
+      if (workspaceChangedSince(revision)) return
       startTransition(() => importFiles(files))
       setNotice(`Imported ${files.length} YAML files from the folder.`)
     } catch (error) {
@@ -101,6 +112,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    const revision = workspaceRevision
     if (!/\.zip$/i.test(file.name)) {
       setNotice('Choose a .zip archive.')
       return
@@ -118,6 +130,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         file.arrayBuffer(),
       ])
       const files = await readZipArchive(new Uint8Array(bytes))
+      if (workspaceChangedSince(revision)) return
       startTransition(() => importFiles(files))
       setNotice(`Imported ${files.length} YAML files from ${file.name}.`)
     } catch (error) {

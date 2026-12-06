@@ -395,10 +395,16 @@ export async function renderWithHelper(input: RenderInput, signal?: AbortSignal)
   } catch (error) {
     if (isAbort(error, signal)) {
       if (pairing) {
+        const deadline = createDeadline(1_000)
         try {
-          await postJson(pairing, '/v1/jobs/cancel', { version: 1, jobId, operation: 'job.cancel' })
+          await withAbort(
+            postJson(pairing, '/v1/jobs/cancel', { version: 1, jobId, operation: 'job.cancel' }, deadline.signal),
+            deadline.signal,
+          )
         } catch {
           // Cancellation is best-effort; preserve the caller's AbortError.
+        } finally {
+          deadline.dispose()
         }
       }
       throw new DOMException('Local rendering was cancelled.', 'AbortError')
@@ -418,17 +424,24 @@ export async function checkHelperHealth(): Promise<void> {
     throw unavailable()
   }
 
+  const deadline = createDeadline(PAIRING_TIMEOUT_MS)
   try {
-    const response = await postJson(pairing, '/v1/health', { version: 1 })
+    const response = await withAbort(
+      postJson(pairing, '/v1/health', { version: 1 }, deadline.signal),
+      deadline.signal,
+    )
     if (response.status === 401 || response.status === 403) {
       clearPairing()
       throw unavailable()
     }
-    if (!response.ok) throw await responseError(response)
+    if (!response.ok) throw await responseError(response, undefined, deadline.signal)
   } catch (error) {
+    if (deadline.expired()) throw timeout()
     if (error instanceof HelperError) throw error
     clearPairing()
     throw unavailable()
+  } finally {
+    deadline.dispose()
   }
 }
 

@@ -548,4 +548,42 @@ describe('helper requests', () => {
     expect(requestBody(fetchMock, 2)).toEqual({ version: 1, jobId, operation: 'job.cancel' })
     expect(fetchMock.mock.calls.flat().every((value) => typeof value !== 'string' || !value.includes(sessionToken))).toBe(true)
   })
+
+  it('times out a stalled health request with cached pairing', async () => {
+    vi.useFakeTimers()
+    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+
+    let settled = false
+    const pending = checkHelperHealth().catch((reason: unknown) => reason).finally(() => { settled = true })
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(settled).toBe(true)
+    await expect(pending).resolves.toMatchObject({ code: 'HELPER_TIMEOUT' })
+  })
+
+  it('bounds best-effort cancellation instead of awaiting it forever', async () => {
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/__kubecanvas/helper-session') return response(pairingResponse())
+      if (url.endsWith('/v1/render/helm')) {
+        controller.abort()
+        throw new DOMException('Aborted', 'AbortError')
+      }
+      if (url.endsWith('/v1/jobs/cancel')) return new Promise<Response>(() => {})
+      throw new Error('Unexpected request')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    let settled = false
+    const pending = renderWithHelper({ files, helm }, controller.signal)
+      .catch((reason: unknown) => reason)
+      .finally(() => { settled = true })
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(settled).toBe(true)
+    await expect(pending).resolves.toMatchObject({ name: 'AbortError' })
+  })
 })
