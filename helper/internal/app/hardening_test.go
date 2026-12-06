@@ -215,7 +215,7 @@ Items:
 }
 
 func TestMergeAndUnicodeSecretHandling(t *testing.T) {
-	t.Run("merge keys redact inherited Secret fields", func(t *testing.T) {
+	t.Run("merge keys fail closed", func(t *testing.T) {
 		const canary = "MERGE-SECRET-CANARY"
 		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
 kind: Secret
@@ -225,12 +225,10 @@ kind: Secret
 metadata:
   name: merged
 `)
-		if err != nil {
-			t.Fatalf("merge-aware Secret processing failed: %+v", err)
+		if documents != nil {
+			t.Fatal("merge keys produced documents instead of failing closed")
 		}
-		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
-			t.Fatal("merged Secret field escaped redaction")
-		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
 	})
 	t.Run("unicode fold duplicates fail closed", func(t *testing.T) {
 		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
@@ -262,7 +260,7 @@ stringData:
 }
 
 func TestAliasAndMergeShadowingCannotBypassRedaction(t *testing.T) {
-	t.Run("aliased scalar kind", func(t *testing.T) {
+	t.Run("aliased scalar kind fails closed", func(t *testing.T) {
 		const canary = "ALIAS-KIND-CANARY"
 		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
 type: &secret_kind Secret
@@ -270,14 +268,12 @@ kind: *secret_kind
 stringData:
   password: `+canary+`
 `)
-		if err != nil {
-			t.Fatalf("aliased kind processing failed: %+v", err)
+		if documents != nil {
+			t.Fatal("aliased kind produced documents instead of failing closed")
 		}
-		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
-			t.Fatal("aliased Secret kind escaped redaction")
-		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
 	})
-	t.Run("shadowed merged fields", func(t *testing.T) {
+	t.Run("shadowed merged fields fail closed", func(t *testing.T) {
 		const canary = "SHADOWED-MERGE-CANARY"
 		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
 kind: Secret
@@ -289,12 +285,10 @@ stringData:
 metadata:
   name: shadowed
 `)
-		if err != nil {
-			t.Fatalf("shadowed merge processing failed: %+v", err)
+		if documents != nil {
+			t.Fatal("shadowed merge produced documents instead of failing closed")
 		}
-		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
-			t.Fatal("shadowed merged Secret escaped redaction")
-		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
 	})
 	t.Run("cyclic list aliases fail safely", func(t *testing.T) {
 		documents, err := processRenderedManifests("kustomize", `apiVersion: v1

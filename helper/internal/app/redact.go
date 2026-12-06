@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -9,7 +8,6 @@ import (
 
 	"sigs.k8s.io/kustomize/kyaml/kio"
 	kyaml "sigs.k8s.io/kustomize/kyaml/yaml"
-	"sigs.k8s.io/yaml"
 )
 
 const redactedValue = "••••••"
@@ -30,6 +28,12 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 		if err := rejectDuplicateMappingKeys(node.YNode(), make(map[*kyaml.Node]bool), nil); err != nil {
 			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output contains duplicate YAML mapping keys")
 		}
+		if usesYAMLReferences(node.YNode(), make(map[*kyaml.Node]bool)) {
+			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output contains YAML aliases or merge keys")
+		}
+		if err := redactNode(node); err != nil {
+			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be redacted safely")
+		}
 		rawDocument, err := node.String()
 		if err != nil {
 			return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be serialized safely")
@@ -38,33 +42,7 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 		if match := helmSourcePattern.FindStringSubmatch(rawDocument); len(match) == 2 && validRelativeFile(match[1]) {
 			name = match[1]
 		}
-		var sourceBytes []byte
-		if usesYAMLReferences(node.YNode(), make(map[*kyaml.Node]bool)) {
-			var value interface{}
-			if err := yaml.Unmarshal([]byte(rawDocument), &value, func(decoder *json.Decoder) *json.Decoder { decoder.UseNumber(); return decoder }); err != nil {
-				return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be resolved safely")
-			}
-			if err := redactGeneric(value, 0); err != nil {
-				return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be redacted safely")
-			}
-			sourceBytes, err = yaml.Marshal(value)
-			if err != nil {
-				return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be serialized safely")
-			}
-			if match := helmSourcePattern.FindString(rawDocument); match != "" {
-				sourceBytes = append([]byte(match+"\n"), sourceBytes...)
-			}
-		} else {
-			if err := redactNode(node); err != nil {
-				return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be redacted safely")
-			}
-			redactedDocument, err := node.String()
-			if err != nil {
-				return nil, validationError("INVALID_RENDERED_OUTPUT", "rendered output could not be serialized safely")
-			}
-			sourceBytes = []byte(redactedDocument)
-		}
-		source := strings.TrimSpace(string(sourceBytes)) + "\n"
+		source := strings.TrimSpace(rawDocument) + "\n"
 		total += len(source)
 		if total > maxRenderedBytes {
 			return nil, validationError("OUTPUT_TOO_LARGE", "rendered output exceeds the total size limit")
@@ -285,89 +263,6 @@ func redactNode(node *kyaml.RNode) error {
 		_, err := field.Value.Pipe(kyaml.Set(kyaml.NewStringRNode(redactedValue)))
 		return err
 	})
-}
-
-func genericField(mapping map[string]interface{}, name string) (interface{}, bool) {
-	for key, value := range mapping {
-		if strings.EqualFold(key, name) {
-			return value, true
-		}
-	}
-	return nil, false
-}
-
-func redactGeneric(value interface{}, depth int) error {
-	if depth > 256 {
-		return fmt.Errorf("rendered YAML nesting exceeds the redaction limit")
-	}
-	switch typed := value.(type) {
-	case []interface{}:
-		for _, item := range typed {
-			if err := redactGeneric(item, depth+1); err != nil {
-				return err
-			}
-		}
-	case map[string]interface{}:
-		kind, _ := genericField(typed, "kind")
-		kindName, _ := kind.(string)
-		if items, exists := genericField(typed, "items"); exists {
-			sequence, ok := items.([]interface{})
-			if !ok && strings.HasSuffix(strings.ToLower(kindName), "list") {
-				return fmt.Errorf("typed list items are not a sequence")
-			}
-			if ok {
-				for _, item := range sequence {
-					if err := redactGeneric(item, depth+1); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		if strings.EqualFold(kindName, "Secret") {
-			for _, fieldName := range []string{"data", "stringData"} {
-				field, exists := genericField(typed, fieldName)
-				if !exists {
-					continue
-				}
-				values, ok := field.(map[string]interface{})
-				if !ok {
-					for key := range typed {
-						if strings.EqualFold(key, fieldName) {
-							typed[key] = redactedValue
-						}
-					}
-					continue
-				}
-				for key := range values {
-					values[key] = redactedValue
-				}
-			}
-		}
-		if metadata, exists := genericField(typed, "metadata"); exists {
-			if fields, ok := metadata.(map[string]interface{}); ok {
-				if annotations, exists := genericField(fields, "annotations"); exists {
-					if values, ok := annotations.(map[string]interface{}); ok {
-						for name, annotation := range values {
-							text, scalar := annotation.(string)
-							redact := strings.EqualFold(name, "kubectl.kubernetes.io/last-applied-configuration") || !scalar
-							if !redact {
-								redact = annotationIsManifest(text) || annotationHasSecretHint(name, text)
-							}
-							if redact {
-								values[name] = redactedValue
-							}
-						}
-					}
-				}
-			}
-		}
-		for _, entry := range typed {
-			if err := redactGeneric(entry, depth+1); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func annotationIsManifest(source string) bool {
