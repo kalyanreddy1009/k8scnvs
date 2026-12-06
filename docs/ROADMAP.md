@@ -53,7 +53,7 @@ Helm and Kustomize are **not** part of this phase and remain in Phase 4.
 
 ## Phase 4 — Helm and Kustomize integration
 
-**Status: Implemented locally; final security review pending**
+**Status: Complete and accepted**
 
 - Official in-process Helm/Kustomize SDKs render local charts, values, vendored dependencies, bases and overlays through an authenticated loopback helper.
 - Bounded folder/archive ingestion, real Monaco values/patch editing, rendered variants, graph comparisons, and helper-absent behavior are implemented.
@@ -303,4 +303,4 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 
 ### M5 execution status
 
-M5 is implemented locally with official SDKs, bounded ingestion, a lazy Helm Explorer, real graph diffs, and the optional authenticated helper. Native Go tests/vet/gofmt and Linux compilation pass; race execution is unavailable because this host has CGO disabled and no C compiler. Helper-enabled E2E passed 10/10 and helper-free E2E passed 80/80. Production assertions pass on rerun with 0 tasks over 100 ms and a 244,716-byte initial gzip entry; an immediately preceding 102 ms miss is retained in the evidence. The independent helper review found four high findings; isolated-worker remediation is implemented and independent re-review is required before acceptance. M6 remains design-only; its separate proposal is `docs/M6_DESIGN.md`.
+M5 is complete and accepted with official SDKs, bounded ingestion, a lazy Helm Explorer, real graph diffs, and an isolated authenticated worker. Independent browser/helper reviews closed all critical/high/medium findings. Native Go tests/vet/gofmt/tidy and Linux compilation pass; race execution is unavailable because this host has CGO disabled and no C compiler. Helper-enabled E2E passed 10/10 and helper-free E2E passed 80/80. Production assertions pass on rerun with 0 tasks over 100 ms and a 244,716-byte initial gzip entry; an immediately preceding 102 ms miss is retained in the evidence. M6 remains design-only; its separate proposal is `docs/M6_DESIGN.md`.

@@ -1,6 +1,6 @@
 # Approved M5 design and threat model — Helm and Kustomize
 
-**Status: approved; implementation in progress. M6 is not approved.**
+**Status: complete and accepted. M6 is not approved.**
 
 ## Scope and acceptance boundary
 

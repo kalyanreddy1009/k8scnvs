@@ -349,7 +349,7 @@ No entry was removed. M4 adds the complete curriculum, six simulation families, 
 
 ## Decision
 
-**M5 implementation and technical gates are complete, but M5 is not accepted: the independent helper review found four high findings and isolated-worker remediation is implemented and independent re-review is pending.** The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
+**M5 is complete and accepted.** Independent browser and helper reviews ended with no remaining critical/high/medium findings in their inspected scopes. The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented. The optional helper and lazy browser explorer implement prompt sections 10–11 with actual official SDKs, no helper network, Windows/POSIX isolation, and unchanged helper-free workflows. M6 is not approved or implemented.
 
 ## Scope evidence
 
@@ -405,7 +405,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/isolate
 
 npm run test:e2e:helper -- --reporter=line
 Running 10 tests using 1 worker
-10 passed (1.8m final run; 1.2m previous run)
+10 passed (1.4m final run)
 
 npm run test:e2e -- --reporter=line
 Running 80 tests using 1 worker
@@ -432,7 +432,7 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 
 ## Not verified and limitations
 
-- The independent helper review found four high findings: legacy env containment, remote/Git behavior, hard SDK resource/cancellation isolation, and expanded-input/IO resource controls. Those remain open until bounded render-worker remediation and independent re-review complete. The browser review's three medium findings have fixes with regressions.
+- Independent browser and helper reviews are closed: all reported critical/high/medium findings were remediated and rechecked, ending with no remaining findings in the inspected scopes. Provider overloads were retried rather than skipped. The final alias/merge policy is an explicit supported-input limitation, not an open finding.
 - Race testing is unsupported on this host because CGO is disabled and no gcc/clang/cl compiler is installed. Native tests and Linux compilation are not Linux runtime or race evidence.
 - Actual SDK work runs in a bounded same-executable worker with parent-enforced timeout/tree cleanup. Windows uses a verified 512 MiB Job Object limit; POSIX uses process groups and rlimits. A descendant that deliberately calls `setsid` can escape the POSIX group. Rendered YAML aliases and merge keys are intentionally rejected with `INVALID_RENDERED_OUTPUT`; full YAML merge/anchor compatibility is not claimed. Race testing and Linux execution remain unverified.
 - Remote content is intentionally not downloaded. M5 does not support live cluster access, kubeconfig, telemetry, observed state, or AI. Docker/kind were not installed.

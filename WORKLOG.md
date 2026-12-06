@@ -472,4 +472,13 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - `npm run test:bundle` — **244,716 / 350,000 gzip bytes**, `forbiddenLanguages: []`, `forbiddenWorkers: []`. M5 lazy chunks and method are recorded in `docs/M5_PERFORMANCE.md`.
 - Current full unit/static gates: **46 files, 409 tests passed**; typecheck/lint/build exit 0. The existing transitive DOMPurify package is overridden to 3.5.1 (Apache-2.0) without changing Monaco; `npm audit --omit=dev` reports **0 vulnerabilities**, both schema E2E tests pass, and the initial entry is unchanged.
 
-**In progress:** independent re-review of completed render-worker remediation and final acceptance documentation. Browser review's three medium findings are fixed in `e74fcae`; M6 proposal is committed.
+### M5 final acceptance
+
+- Independent browser follow-up verdict: all three medium findings closed, no critical/high in scope. Independent helper final verdict at `8d39277`: **CLOSED — no critical, high, or medium findings remain in the inspected scope**. All earlier findings were fixed and rechecked; provider overloads were retried, not skipped.
+- Final main-session gates: **46 files, 409 tests passed**; typecheck/lint/build exit 0. Native uncached Go tests: app **19.479s**, isolate **1.354s**; vet/gofmt/tidy and Linux build/test-package compilation pass. Race remains unsupported (CGO 0, no C compiler); Linux binaries were not executed.
+- Final browser gates: **80/80 helper-free tests in 8.7m** and **10/10 helper-enabled tests in 1.4m**. Final bundle: **244,716 / 350,000 gzip bytes**; `npm audit --omit=dev` reports **0 vulnerabilities**.
+- `docs/ACCEPTANCE.md`, `docs/SECURITY_REVIEW.md`, and all required architecture/API/resource/dependency/performance/functionality documents are updated. `docs/M6_DESIGN.md` proposes a separate opt-in cluster helper, read-only observed state, telemetry and optional AI without approving implementation.
+
+**Done:** all approved M5 work, review remediation, acceptance evidence, and the M6 design proposal. No changes were pushed.
+
+**In progress:** none. Status will be set to `WAITING` after the final documentation commit.
