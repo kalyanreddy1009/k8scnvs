@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -82,6 +83,23 @@ func useTestWorkerMode(t *testing.T, mode, outputName string) {
 		return command, nil
 	}
 	t.Cleanup(func() { renderWorkerCommand = previous })
+}
+
+func TestWorkerEnvironmentIsScrubbed(t *testing.T) {
+	jobDir, err := isolate.NewDir("worker-env-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jobDir.Remove()
+	t.Setenv("SECRET_CREDENTIAL", "must-not-inherit")
+	environment := renderWorkerEnvironment(jobDir)
+	joined := strings.Join(environment, "\n")
+	if strings.Contains(joined, "SECRET_CREDENTIAL") || strings.Contains(joined, "must-not-inherit") {
+		t.Fatal("worker inherited a secret environment value")
+	}
+	if !strings.Contains(joined, "HOME="+jobDir.Root()) || !strings.Contains(joined, "TMPDIR="+jobDir.Root()) || !slices.Contains(environment, "PATH=") {
+		t.Fatalf("worker did not receive a minimal job-local environment: %v", environment)
+	}
 }
 
 func TestProductionServerUsesIsolatedWorker(t *testing.T) {

@@ -40,6 +40,16 @@ var renderWorkerCommand = func() (*exec.Cmd, error) {
 	return exec.Command(executable, renderWorkerMode), nil
 }
 
+func renderWorkerEnvironment(jobDir *isolate.Dir) []string {
+	environment := []string{
+		"HOME=" + jobDir.Root(), "TMPDIR=" + jobDir.Root(), "TMP=" + jobDir.Root(), "TEMP=" + jobDir.Root(), "PATH=",
+	}
+	if systemRoot := os.Getenv("SystemRoot"); systemRoot != "" {
+		environment = append(environment, "SystemRoot="+systemRoot)
+	}
+	return environment
+}
+
 type boundedWorkerOutput struct {
 	buffer   bytes.Buffer
 	limit    int
@@ -73,6 +83,9 @@ func renderRequestWorker(ctx context.Context, jobDir *isolate.Dir, req Envelope)
 	command, commandErr := renderWorkerCommand()
 	if commandErr != nil {
 		return nil, validationError("ISOLATION_FAILED", "could not initialize the isolated render worker")
+	}
+	if command.Env == nil {
+		command.Env = renderWorkerEnvironment(jobDir)
 	}
 	output := &boundedWorkerOutput{limit: maxWorkerResponseBytes}
 	command.Stdin = bytes.NewReader(payload)
