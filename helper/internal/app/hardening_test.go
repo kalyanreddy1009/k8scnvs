@@ -261,6 +261,58 @@ stringData:
 	})
 }
 
+func TestAliasAndMergeShadowingCannotBypassRedaction(t *testing.T) {
+	t.Run("aliased scalar kind", func(t *testing.T) {
+		const canary = "ALIAS-KIND-CANARY"
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+type: &secret_kind Secret
+kind: *secret_kind
+stringData:
+  password: `+canary+`
+`)
+		if err != nil {
+			t.Fatalf("aliased kind processing failed: %+v", err)
+		}
+		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
+			t.Fatal("aliased Secret kind escaped redaction")
+		}
+	})
+	t.Run("shadowed merged fields", func(t *testing.T) {
+		const canary = "SHADOWED-MERGE-CANARY"
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: Secret
+stringData:
+  password: benign
+<<: &defaults
+  stringData:
+    password: `+canary+`
+metadata:
+  name: shadowed
+`)
+		if err != nil {
+			t.Fatalf("shadowed merge processing failed: %+v", err)
+		}
+		if len(documents) != 1 || strings.Contains(documents[0].Source, canary) {
+			t.Fatal("shadowed merged Secret escaped redaction")
+		}
+	})
+	t.Run("cyclic list aliases fail safely", func(t *testing.T) {
+		documents, err := processRenderedManifests("kustomize", `apiVersion: v1
+kind: List
+items:
+  - &item
+    apiVersion: v1
+    kind: List
+    items:
+      - *item
+`)
+		if documents != nil {
+			t.Fatal("cyclic list aliases produced documents")
+		}
+		assertErrorCode(t, err, "INVALID_RENDERED_OUTPUT")
+	})
+}
+
 func TestManifestAndMalformedSecretAnnotationsAreRedacted(t *testing.T) {
 	const canary = "ANNOTATION-SECRET-CANARY"
 	documents, err := processRenderedManifests("helm", `apiVersion: v1
