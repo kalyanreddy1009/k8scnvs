@@ -634,7 +634,7 @@ export function createWorkspaceStore(
       }),
 
       activateVariant: (variantId) => {
-        preserveRenderedSummary = false
+        if (variantId !== get().activeVariantId) preserveRenderedSummary = false
         set((state) => {
           const variant = state.variants.find((candidate) => candidate.id === variantId)
           if (!variant || variant.id === state.activeVariantId) return {}

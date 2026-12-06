@@ -106,6 +106,7 @@ describe('rendered workspace variants', () => {
     expect(store.getState().changeSummary?.details.join('\n')).toContain('spec.template.spec.containers[0].image')
     expect(store.getState().changeSummary?.details.join('\n')).not.toContain('nginx:1.27')
 
+    store.getState().activateVariant(id)
     store.getState().analyzeNow()
     expect(store.getState().changeSummary?.headline).toContain('scaled from 1 to 3')
 
