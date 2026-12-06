@@ -10,7 +10,7 @@ function resource(kind: string, name: string, raw: Record<string, unknown>, apiV
   sequence += 1
   const metadata = (raw.metadata ?? {}) as Record<string, unknown>
   return {
-    id: `${apiVersion.includes('/') ? apiVersion.split('/')[0] : ''}/${kind}/${metadata.namespace ?? '<cluster>'}/${name}`,
+    id: `${apiVersion.includes('/') ? apiVersion.split('/')[0] : 'core'}/${kind}/${metadata.namespace ?? '<cluster>'}/${name}`,
     apiVersion,
     kind,
     name,
@@ -73,7 +73,7 @@ describe('observed cluster graph', () => {
     const graph = buildObservedGraph([deployment, replicaSet, podItem, unrelated])
     expect(graph.edges.map((edge) => `${edge.source}->${edge.target}`)).toEqual([
       'apps/Deployment/shop/web->apps/ReplicaSet/shop/web-abc',
-      'apps/ReplicaSet/shop/web-abc->/Pod/shop/web-abc-1',
+      'apps/ReplicaSet/shop/web-abc->core/Pod/shop/web-abc-1',
     ])
     expect(graph.edges.every((edge) => edge.type === 'observed')).toBe(true)
     expect(graph.diagnostics.some((diagnostic) => diagnostic.message.includes('missing-uid'))).toBe(true)
@@ -91,8 +91,8 @@ describe('observed cluster graph', () => {
 
     const graph = buildObservedGraph([service, podItem, slice])
     expect(graph.edges.map((edge) => `${edge.source}->${edge.target}`)).toEqual([
-      '/Service/shop/web->discovery.k8s.io/EndpointSlice/shop/web-slice',
-      'discovery.k8s.io/EndpointSlice/shop/web-slice->/Pod/shop/web-1',
+      'core/Service/shop/web->discovery.k8s.io/EndpointSlice/shop/web-slice',
+      'discovery.k8s.io/EndpointSlice/shop/web-slice->core/Pod/shop/web-1',
     ])
     expect(graph.edges.every((edge) => edge.type === 'observed')).toBe(true)
   })

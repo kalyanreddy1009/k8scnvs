@@ -17,7 +17,7 @@ function uidOf(resource: ObservedResource): string {
 }
 
 function identityKey(apiVersion: string, kind: string, namespace: string, name: string): string {
-  const group = apiVersion.includes('/') ? apiVersion.split('/')[0] : ''
+  const group = apiVersion.includes('/') ? apiVersion.split('/')[0] : 'core'
   return `${group}/${kind}/${namespace || '<cluster>'}/${name}`
 }
 
