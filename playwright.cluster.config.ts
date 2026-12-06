@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './e2e-cluster',
+  globalSetup: './e2e-cluster/globalSetup.ts',
+  globalTeardown: './e2e-cluster/globalTeardown.ts',
   fullyParallel: false,
   workers: 1,
   timeout: 120_000,

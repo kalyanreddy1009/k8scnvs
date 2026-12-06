@@ -8,11 +8,12 @@ export default defineConfig({
     configureServer(server) {
       const sessionFile = process.env.KUBECANVAS_HELPER_SESSION_FILE
       const origin = process.env.KUBECANVAS_HELPER_ORIGIN
-      if (!sessionFile || !origin) return
-      server.middlewares.use(
-        '/__kubecanvas/helper-session',
-        createHelperPairingMiddleware(sessionFile, origin),
-      )
+      if (sessionFile && origin) {
+        server.middlewares.use(
+          '/__kubecanvas/helper-session',
+          createHelperPairingMiddleware(sessionFile, origin),
+        )
+      }
       const clusterSessionFile = process.env.KUBECANVAS_CLUSTER_SESSION_FILE
       const clusterOrigin = process.env.KUBECANVAS_CLUSTER_ORIGIN
       if (clusterSessionFile && clusterOrigin) {

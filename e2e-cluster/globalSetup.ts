@@ -1,0 +1,31 @@
+import { spawn } from 'node:child_process'
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { stopProcessTree } from './process'
+
+export default async function globalSetup() {
+  const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-m6-e2e-'))
+  const readyFile = join(directory, 'ready.json')
+  const child = spawn('go', ['run', './cmd/envtest-fixture', '--ready-file', readyFile], {
+    cwd: resolve('helper'),
+    stdio: 'ignore',
+  })
+  ;(globalThis as Record<string, unknown>).__m6EnvtestProcess = child
+  ;(globalThis as Record<string, unknown>).__m6EnvtestDirectory = directory
+  const deadline = Date.now() + 120_000
+  while (Date.now() < deadline) {
+    try {
+      const ready = JSON.parse(await readFile(readyFile, 'utf8')) as { kubeconfigPath: string; context: string }
+      process.env.KUBECANVAS_ENVTEST_KUBECONFIG = ready.kubeconfigPath
+      process.env.KUBECANVAS_ENVTEST_CONTEXT = ready.context
+      return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    if (child.exitCode !== null) throw new Error(`envtest fixture exited with code ${child.exitCode}`)
+    await new Promise((resolveWait) => setTimeout(resolveWait, 250))
+  }
+  stopProcessTree(child)
+  throw new Error('envtest fixture did not become ready within 120 seconds')
+}

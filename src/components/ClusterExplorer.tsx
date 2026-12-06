@@ -176,12 +176,12 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
             <span>Observed at {snapshot.provenance.observedAt}</span>
             <span>Collection {snapshot.provenance.collectionStartedAt} → {snapshot.provenance.collectionCompletedAt}</span>
           </div>
-          {snapshot.warnings.length > 0 && <ul className="cluster-warnings">{snapshot.warnings.map((warning) => <li key={warning.code}>{warning.code}</li>)}</ul>}
+          {snapshot.warnings.length > 0 && <ul className="cluster-warnings">{snapshot.warnings.map((warning, index) => <li key={`${warning.code}-${index}`}>{warning.code}</li>)}</ul>}
           {graph.nodes.length > 0 ? <ObservedGraphCanvas graph={graph} theme={theme} /> : <div className="empty-state"><strong>No observed resources in this snapshot.</strong><p>This is an API result, not a healthy empty cluster claim.</p></div>}
           {graph.diagnostics.length > 0 && <ul className="cluster-diagnostics">{graph.diagnostics.map((diagnostic) => <li key={diagnostic.id}>{diagnostic.message}</li>)}</ul>}
           <details className="cluster-resource-details">
             <summary>Inspect {sortedResources.length} observed resources</summary>
-            <div className="cluster-table-scroll">
+            <div className="cluster-table-scroll" tabIndex={0} aria-label="Observed resources table">
               <table>
                 <thead><tr><th>Kind</th><th>Name</th><th>Namespace</th><th>UID</th><th>Resource version</th><th>Phase</th></tr></thead>
                 <tbody>{sortedResources.map((resource) => <tr key={resource.id}>
