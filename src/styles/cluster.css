@@ -608,6 +608,242 @@
   text-align: center;
 }
 
+.ai-assistant-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.ai-assistant-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-assistant-heading h2,
+.ai-assistant-heading p,
+.ai-assistant-panel p {
+  margin: 0;
+}
+
+.ai-assistant-heading h2 {
+  font-size: 15px;
+}
+
+.ai-assistant-heading p,
+.ai-assistant-status,
+.ai-resource-selection p,
+.ai-question-count {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-verification {
+  padding: 3px 6px;
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--warning);
+  border-radius: 5px;
+}
+
+.ai-provider-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-provider-details div {
+  display: flex;
+  gap: 5px;
+}
+
+.ai-provider-details dt {
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+.ai-provider-details dd {
+  margin: 0;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.ai-resource-selection {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ai-resource-selection legend {
+  padding: 0 0 4px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ai-resource-selection > p {
+  margin-bottom: 8px;
+}
+
+.ai-resource-list {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.ai-resource-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.ai-resource-option:last-child {
+  border-bottom: 0;
+}
+
+.ai-resource-option > span:first-of-type {
+  overflow-wrap: anywhere;
+}
+
+.ai-resource-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ai-assistant-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ai-question-label {
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.ai-question-label textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px;
+  color: var(--text-soft);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  resize: vertical;
+}
+
+.ai-context-preview {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.ai-context-preview label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ai-context-preview pre {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.ai-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 900px;
+  padding: 8px 0;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ai-consent input,
+.ai-resource-option input {
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+}
+
+.ai-assistant-error {
+  color: var(--error);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+}
+
+.ai-answer-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ai-answer-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.ai-answer-text {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 @media (max-width: 900px) {
   .cluster-options {
     grid-template-columns: 1fr 1fr;

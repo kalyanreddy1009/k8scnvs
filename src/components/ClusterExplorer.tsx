@@ -6,6 +6,7 @@ import { applyClusterWatchEvent, createClusterWatchState } from '../cluster/watc
 import type { ClusterWatchState } from '../cluster/watchState'
 import { buildObservedGraph } from '../observed/observedGraph'
 import { buildDriftComparison, DRIFT_STALE_AFTER_MS } from '../observed/drift'
+import { AIAssistantPanel } from '../ai/AIAssistantPanel'
 import { TelemetryPanel } from '../telemetry/TelemetryPanel'
 import { projectTelemetryTraffic } from '../telemetry/traffic'
 import type { TelemetryQueryResult } from '../telemetry/types'
@@ -16,6 +17,8 @@ import '../styles/cluster.css'
 type HelperState = 'checking' | 'ready' | 'unavailable'
 type WatchStatus = 'starting' | 'running' | 'reconnecting' | 'stopping' | 'stopped' | 'error'
 type OperationKind = 'file' | 'snapshot' | 'disconnect' | 'watch' | null
+
+const NO_DRIFT_ENTRIES = [] as const
 
 function phase(resource: ClusterSnapshot['resources'][number]): string {
   const status = resource.raw.status
@@ -39,6 +42,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const [namespace, setNamespace] = useState('')
   const [snapshot, setSnapshot] = useState<ClusterSnapshot | null>(null)
   const [telemetryResult, setTelemetryResult] = useState<TelemetryQueryResult | null>(null)
+  const [aiResetKey, setAIResetKey] = useState(0)
   const [watchStatus, setWatchStatus] = useState<WatchStatus>('stopped')
   const [watchMessage, setWatchMessage] = useState('Watch stopped. Start watch to update this observed snapshot.')
   const [comparisonNow, setComparisonNow] = useState(() => Date.now())
@@ -103,6 +107,10 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     return mountedRef.current && operationGenerationRef.current === operationId
   }
 
+  function resetAI() {
+    setAIResetKey((current) => current + 1)
+  }
+
   function cancelWatch(): number {
     watchGenerationRef.current += 1
     watchAbortRef.current?.abort()
@@ -161,6 +169,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         const next = applyClusterWatchEvent(current, event)
         watchStateRef.current = next
         if (next.snapshot !== current.snapshot) {
+          resetAI()
           setSnapshot(next.snapshot)
           setComparisonNow(Date.now())
         }
@@ -206,6 +215,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       return
     }
     const operationId = ++operationGenerationRef.current
+    resetAI()
     setBusyOperation('file')
     abortRef.current?.abort()
     cancelWatch()
@@ -260,6 +270,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       setWatchStatus('stopped')
       const result = await snapshotCluster({ kubeconfig, context: selectedContext, namespace }, controller.signal)
       if (!operationIsCurrent(operationId)) return
+      resetAI()
       setSnapshot(result)
       setComparisonNow(Date.now())
       setWatchMessage('Watch stopped. Start watch to update this observed snapshot.')
@@ -279,6 +290,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     setBusyOperation('disconnect')
     setError(null)
     setNotice('Disconnecting…')
+    resetAI()
     setKubeconfig('')
     setTelemetryResult(null)
     abortRef.current?.abort()
@@ -349,6 +361,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
           <div className="cluster-options">
             <label>Context<select value={selectedContext} disabled={busy || watchActive} onChange={(event) => {
               const next = contexts.find((candidate) => candidate.name === event.target.value)
+              resetAI()
               setSelectedContext(event.target.value)
               setNamespace(next?.namespace ?? '')
               setSnapshot(null)
@@ -359,6 +372,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
               {contexts.map((candidate) => <option key={candidate.name} value={candidate.name}>{candidate.name}</option>)}
             </select></label>
             <label>Namespace (optional)<input value={namespace} disabled={busy || watchActive} onChange={(event) => {
+              resetAI()
               setNamespace(event.target.value)
               setSnapshot(null)
               setTelemetryResult(null)
@@ -427,6 +441,11 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
               </>
             ) : <p className="drift-explanation" role="status">Desired analysis is not ready. No drift conclusion is available; observed API evidence remains unchanged.</p>}
           </section>
+          <AIAssistantPanel
+            entries={drift?.entries ?? NO_DRIFT_ENTRIES}
+            telemetryResult={telemetryResult}
+            resetKey={aiResetKey}
+          />
           <details className="cluster-resource-details">
             <summary>Inspect {sortedResources.length} observed resources</summary>
             <div className="cluster-table-scroll" tabIndex={0} aria-label="Observed resources table">
