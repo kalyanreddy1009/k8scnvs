@@ -47,7 +47,16 @@ const built = spawnSync('go', ['build', '-o', helperBinary, './cmd/kubecanvas-cl
 })
 if (built.status !== 0) stop(built.status ?? 1)
 
-helper = spawn(helperBinary, ['--origin', origin, '--session-file', sessionFile], { stdio: 'inherit' })
+const helperArgs = ['--origin', origin, '--session-file', sessionFile]
+for (const [environmentName, flag] of [
+  ['KUBECANVAS_PROMETHEUS_URL', '--telemetry-prometheus-url'],
+  ['KUBECANVAS_OTEL_URL', '--telemetry-opentelemetry-url'],
+]) {
+  const destination = process.env[environmentName]
+  if (destination) helperArgs.push(flag, destination)
+}
+
+helper = spawn(helperBinary, helperArgs, { stdio: 'inherit' })
 helper.on('error', () => stop(1))
 helper.on('exit', (code) => {
   if (!stopping) stop(code ?? 1)

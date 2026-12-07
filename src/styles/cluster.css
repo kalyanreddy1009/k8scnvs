@@ -269,6 +269,224 @@
   stroke: var(--info);
 }
 
+.telemetry-edge {
+  color: var(--warning);
+}
+
+.telemetry-edge .react-flow__edge-path {
+  stroke: var(--warning);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.observed-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  max-width: 460px;
+  padding: 8px 10px;
+  color: var(--secondary);
+  font-size: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.observed-graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.observed-graph-legend i {
+  width: 24px;
+  border-top: 2px solid var(--info);
+}
+
+.observed-graph-legend i.telemetry {
+  border-top-style: dashed;
+  border-top-color: var(--warning);
+}
+
+.observed-graph-legend i.intended {
+  border-top-style: dotted;
+  border-top-color: var(--secondary);
+}
+
+.telemetry-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.telemetry-heading-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.telemetry-heading-line h2,
+.telemetry-heading-line p,
+.telemetry-panel p {
+  margin: 0;
+}
+
+.telemetry-heading-line h2 {
+  font-size: 15px;
+}
+
+.telemetry-heading-line p,
+.telemetry-destination,
+.telemetry-status,
+.telemetry-provenance,
+.telemetry-panel caption {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.telemetry-state {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.telemetry-state.error,
+.telemetry-state.empty,
+.telemetry-error {
+  color: var(--error);
+}
+
+.telemetry-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.telemetry-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.telemetry-controls select,
+.telemetry-controls input,
+.telemetry-controls textarea {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  color: var(--text-soft);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.telemetry-controls textarea {
+  resize: vertical;
+  font-family: var(--font-mono);
+}
+
+.telemetry-query-input {
+  grid-column: 1 / -1;
+}
+
+.telemetry-controls .button {
+  justify-self: start;
+}
+
+.telemetry-destination code {
+  overflow-wrap: anywhere;
+  color: var(--text-soft);
+}
+
+.telemetry-error,
+.telemetry-warnings,
+.telemetry-unresolved {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.telemetry-warnings,
+.telemetry-unresolved {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+}
+
+.telemetry-result,
+.telemetry-traffic {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.telemetry-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.telemetry-provenance div {
+  display: flex;
+  gap: 5px;
+}
+
+.telemetry-provenance dt {
+  font-weight: 600;
+}
+
+.telemetry-provenance dd {
+  margin: 0;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.telemetry-table-scroll {
+  max-height: 420px;
+}
+
+.telemetry-table-scroll table {
+  min-width: 700px;
+}
+
+.telemetry-table-scroll caption {
+  padding: 0 0 8px;
+  text-align: left;
+}
+
+.telemetry-table-scroll td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.telemetry-label {
+  display: inline-block;
+  margin: 0 6px 3px 0;
+}
+
+.telemetry-points {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.telemetry-points li {
+  margin-bottom: 4px;
+}
+
+.telemetry-points time {
+  margin-right: 6px;
+}
+
 .cluster-drift {
   display: flex;
   flex-direction: column;
@@ -431,6 +649,18 @@
   .cluster-action-buttons .button {
     flex: 1;
     justify-content: center;
+  }
+
+  .telemetry-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .telemetry-query-input {
+    grid-column: auto;
+  }
+
+  .observed-graph-legend {
+    max-width: calc(100vw - 80px);
   }
 
   .observed-graph-canvas {

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Position, ReactFlow } from '@xyflow/react'
+import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow } from '@xyflow/react'
 import type { Edge, Node, NodeProps } from '@xyflow/react'
 import { runLayout } from '../workers/layoutClient'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import type { ResourceGraph, ResourceNode } from '../core'
 import type { DriftNodeStatus, DriftResult } from '../observed/drift'
+import type { TelemetryTrafficEdge } from '../telemetry/traffic'
 import '@xyflow/react/dist/style.css'
 
 type ObservedNode = Node<{ resource: ResourceNode; driftStatus?: DriftNodeStatus }, 'observed'>
@@ -34,7 +35,14 @@ function ObservedNodeView({ data }: NodeProps<ObservedNode>) {
 
 const nodeTypes = { observed: ObservedNodeView }
 
-export function ObservedGraphCanvas({ graph, drift = null, theme }: { graph: ResourceGraph; drift?: DriftResult | null; theme: 'dark' | 'light' }) {
+interface ObservedGraphCanvasProps {
+  graph: ResourceGraph
+  drift?: DriftResult | null
+  theme: 'dark' | 'light'
+  telemetryEdges?: TelemetryTrafficEdge[]
+}
+
+export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges = [] }: ObservedGraphCanvasProps) {
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({})
   useEffect(() => {
     const job = runLayout({
@@ -57,14 +65,26 @@ export function ObservedGraphCanvas({ graph, drift = null, theme }: { graph: Res
     draggable: false,
     connectable: false,
   })), [graph, positions, driftStatuses])
-  const edges = useMemo<Edge[]>(() => graph.edges.map((relationship) => ({
-    id: relationship.id,
-    source: relationship.source,
-    target: relationship.target,
-    label: relationship.label,
-    className: 'observed-edge',
-    markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
-  })), [graph.edges])
+  const edges = useMemo<Edge[]>(() => [
+    ...graph.edges.map((relationship) => ({
+      id: relationship.id,
+      source: relationship.source,
+      target: relationship.target,
+      label: relationship.label,
+      className: 'observed-edge',
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+    })),
+    ...telemetryEdges.map((relationship) => ({
+      id: relationship.id,
+      source: relationship.source,
+      target: relationship.target,
+      label: `${relationship.provider} ${relationship.metric}: ${relationship.value}`,
+      className: 'telemetry-edge',
+      animated: false,
+      ariaLabel: `Measured telemetry from ${relationship.provider}, metric ${relationship.metric}, at ${relationship.timestamp}, value ${relationship.value}`,
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--warning)' },
+    })),
+  ], [graph.edges, telemetryEdges])
 
   return (
     <div className={`observed-graph-canvas ${theme}`} aria-label="Observed cluster architecture">
@@ -81,6 +101,11 @@ export function ObservedGraphCanvas({ graph, drift = null, theme }: { graph: Res
         attributionPosition="bottom-left"
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+        <Panel position="top-left" className="observed-graph-legend" role="group" aria-label="Graph relationship legend">
+          <span><i className="observed" aria-hidden="true" />Observed runtime relationship</span>
+          <span><i className="telemetry" aria-hidden="true" />Measured telemetry traffic</span>
+          <span><i className="intended" aria-hidden="true" />Intended relationships (Studio)</span>
+        </Panel>
         <MiniMap pannable zoomable />
       </ReactFlow>
     </div>

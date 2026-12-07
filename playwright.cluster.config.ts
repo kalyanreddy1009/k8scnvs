@@ -14,7 +14,7 @@ export default defineConfig({
     browserName: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 900 },
-    trace: 'retain-on-failure',
+    trace: 'off',
   },
   webServer: {
     command: 'npm run cluster:dev -- --host 127.0.0.1 --port 5175 --strictPort --bypass-lock',

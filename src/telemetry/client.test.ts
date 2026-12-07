@@ -283,6 +283,24 @@ describe('telemetry query requests and DTOs', () => {
     expect(result.series[0]?.values[1]?.timestamp).toBe('2026-12-06T11:59:31.000Z')
   })
 
+  it('accepts an unnamed Prometheus function result without inventing a metric identity', async () => {
+    cachePairing()
+    stubFetch(response(rangeResponse({
+      series: [{
+        metric: '',
+        labels: { source: 'frontend', destination: 'api', namespace: 'shop' },
+        values: matrixPoints(3),
+      }],
+    })))
+
+    const result = await queryTelemetry(rangeInput())
+
+    expect(result.series[0]?.metric).toBe('')
+    expect(result.series[0]?.labels).toEqual({ source: 'frontend', destination: 'api', namespace: 'shop' })
+    expect(result.series[0]?.values).toHaveLength(3)
+    expect(JSON.stringify(result)).not.toContain(query)
+  })
+
   it('accepts a complete empty result and a partial result with warnings', async () => {
     cachePairing()
     const partial = instantResponse({
@@ -398,6 +416,8 @@ describe('telemetry response validation', () => {
     ['an oversized metric', { series: [{ metric: 'm'.repeat(257), labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
     ['a control in a metric', { series: [{ metric: 'metric\nname', labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
     ['raw query text in a metric', { series: [{ metric: query, labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
+    ['function syntax in a metric', { series: [{ metric: 'rate(http_requests_total[5m])', labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
+    ['surrounding whitespace in a metric', { series: [{ metric: ' http_requests_total ', labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
     ['a URL in a metric', { series: [{ metric: clusterUrl, labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
     ['whitespace in a metric', { series: [{ metric: 'http requests', labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],
     ['label-selector syntax in a metric', { series: [{ metric: 'http_requests{service="api"}', labels: {}, values: [{ timestamp: queriedAt, value: '1' }] }] }],

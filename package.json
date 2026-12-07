@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:helper": "playwright test --config playwright.helper.config.ts",
     "test:e2e:cluster": "playwright test --config playwright.cluster.config.ts",
+    "test:e2e:telemetry": "playwright test --config playwright.telemetry.config.ts",
     "test:bundle": "node scripts/check-bundle.mjs",
     "test:go": "cd helper && go test ./...",
     "test:go:race": "cd helper && go test -race ./...",

@@ -204,8 +204,8 @@ function validateSeries(
   let totalPoints = 0
   return value.map((series) => {
     if (!isRecord(series) || !onlyFields(series, ['metric', 'labels', 'values']) ||
-      typeof series.metric !== 'string' || series.metric.length === 0 || series.metric.length > 256 ||
-      !METRIC_NAME.test(series.metric) || !safeContent(series.metric) ||
+      typeof series.metric !== 'string' || series.metric.length > 256 ||
+      (series.metric !== '' && !METRIC_NAME.test(series.metric)) || !safeContent(series.metric) ||
       !isRecord(series.labels) || !Array.isArray(series.values) ||
       series.values.length > MAX_POINTS_PER_SERIES) {
       throw invalidResponse()

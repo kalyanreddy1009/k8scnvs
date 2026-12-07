@@ -6,6 +6,9 @@ import { applyClusterWatchEvent, createClusterWatchState } from '../cluster/watc
 import type { ClusterWatchState } from '../cluster/watchState'
 import { buildObservedGraph } from '../observed/observedGraph'
 import { buildDriftComparison, DRIFT_STALE_AFTER_MS } from '../observed/drift'
+import { TelemetryPanel } from '../telemetry/TelemetryPanel'
+import { projectTelemetryTraffic } from '../telemetry/traffic'
+import type { TelemetryQueryResult } from '../telemetry/types'
 import { useWorkspaceStore } from '../store/workspace'
 import { ObservedGraphCanvas } from './ObservedGraphCanvas'
 import '../styles/cluster.css'
@@ -35,6 +38,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const [selectedContext, setSelectedContext] = useState('')
   const [namespace, setNamespace] = useState('')
   const [snapshot, setSnapshot] = useState<ClusterSnapshot | null>(null)
+  const [telemetryResult, setTelemetryResult] = useState<TelemetryQueryResult | null>(null)
   const [watchStatus, setWatchStatus] = useState<WatchStatus>('stopped')
   const [watchMessage, setWatchMessage] = useState('Watch stopped. Start watch to update this observed snapshot.')
   const [comparisonNow, setComparisonNow] = useState(() => Date.now())
@@ -83,6 +87,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const context = contexts.find((candidate) => candidate.name === selectedContext)
   const watchActive = watchStatus === 'starting' || watchStatus === 'running' || watchStatus === 'reconnecting' || watchStatus === 'stopping'
   const graph = useMemo(() => snapshot ? buildObservedGraph(snapshot.resources) : null, [snapshot])
+  const telemetryTraffic = useMemo(() => projectTelemetryTraffic(telemetryResult, graph), [telemetryResult, graph])
   const sortedResources = useMemo(() => snapshot?.resources.slice().sort((left, right) =>
     `${left.kind}/${left.namespace}/${left.name}`.localeCompare(`${right.kind}/${right.namespace}/${right.name}`),
   ) ?? [], [snapshot])
@@ -225,6 +230,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       setSelectedContext(available[0]!.name)
       setNamespace(available[0]!.namespace)
       setSnapshot(null)
+      setTelemetryResult(null)
       setNotice(`Loaded ${available.length} ${available.length === 1 ? 'context' : 'contexts'} without storing the kubeconfig.`)
     } catch (reason) {
       if (!operationIsCurrent(operationId)) return
@@ -274,6 +280,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     setError(null)
     setNotice('Disconnecting…')
     setKubeconfig('')
+    setTelemetryResult(null)
     abortRef.current?.abort()
     cancelWatch()
     const previousWatch = watchPromiseRef.current
@@ -294,6 +301,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       setSelectedContext('')
       setNamespace('')
       setSnapshot(null)
+      setTelemetryResult(null)
       setWatchStatus('stopped')
       setWatchMessage('Watch stopped.')
       setNotice('Disconnected. Observed state and the in-memory kubeconfig were cleared.')
@@ -344,6 +352,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
               setSelectedContext(event.target.value)
               setNamespace(next?.namespace ?? '')
               setSnapshot(null)
+              setTelemetryResult(null)
               setWatchStatus('stopped')
               setWatchMessage('Watch stopped. Read a snapshot for the new selection.')
             }}>
@@ -352,6 +361,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
             <label>Namespace (optional)<input value={namespace} disabled={busy || watchActive} onChange={(event) => {
               setNamespace(event.target.value)
               setSnapshot(null)
+              setTelemetryResult(null)
               setWatchStatus('stopped')
               setWatchMessage('Watch stopped. Read a snapshot for the new selection.')
             }} placeholder="All namespaces" /></label>
@@ -385,7 +395,8 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
             <span>Collection {snapshot.provenance.collectionStartedAt} → {snapshot.provenance.collectionCompletedAt}</span>
           </div>
           {snapshot.warnings.length > 0 && <ul className="cluster-warnings">{snapshot.warnings.map((warning, index) => <li key={`${warning.code}-${index}`}>{warning.code}</li>)}</ul>}
-          {graph.nodes.length > 0 ? <ObservedGraphCanvas graph={graph} drift={drift} theme={theme} /> : <div className="empty-state"><strong>No observed resources in this snapshot.</strong><p>This is an API result, not a healthy empty cluster claim.</p></div>}
+          {kubeconfig && <TelemetryPanel result={telemetryResult} traffic={telemetryTraffic} onResultChange={setTelemetryResult} />}
+          {graph.nodes.length > 0 ? <ObservedGraphCanvas graph={graph} drift={drift} theme={theme} telemetryEdges={telemetryTraffic.edges} /> : <div className="empty-state"><strong>No observed resources in this snapshot.</strong><p>This is an API result, not a healthy empty cluster claim.</p></div>}
           {graph.diagnostics.length > 0 && <ul className="cluster-diagnostics">{graph.diagnostics.map((diagnostic) => <li key={diagnostic.id}>{diagnostic.message}</li>)}</ul>}
           <section className="cluster-drift" aria-labelledby="drift-heading">
             <div className="drift-heading-line">
