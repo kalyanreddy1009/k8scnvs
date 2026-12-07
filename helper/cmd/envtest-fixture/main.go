@@ -25,10 +25,11 @@ import (
 )
 
 type ready struct {
-	KubeconfigPath string `json:"kubeconfigPath"`
-	Context        string `json:"context"`
-	Namespace      string `json:"namespace"`
-	ServerVersion  string `json:"serverVersion"`
+	KubeconfigPath      string `json:"kubeconfigPath"`
+	AdminKubeconfigPath string `json:"adminKubeconfigPath"`
+	Context             string `json:"context"`
+	Namespace           string `json:"namespace"`
+	ServerVersion       string `json:"serverVersion"`
 }
 
 func main() {
@@ -101,9 +102,9 @@ func main() {
 	}
 
 	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
-		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps", "services", "endpointslices"}, Verbs: []string{"get", "list"}},
-		{APIGroups: []string{"apps"}, Resources: []string{"deployments", "replicasets"}, Verbs: []string{"get", "list"}},
-		{APIGroups: []string{"discovery.k8s.io"}, Resources: []string{"endpointslices"}, Verbs: []string{"get", "list"}},
+		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps", "services", "endpointslices"}, Verbs: []string{"get", "list", "watch"}},
+		{APIGroups: []string{"apps"}, Resources: []string{"deployments", "replicasets"}, Verbs: []string{"get", "list", "watch"}},
+		{APIGroups: []string{"discovery.k8s.io"}, Resources: []string{"endpointslices"}, Verbs: []string{"get", "list", "watch"}},
 	}}
 	if _, err := admin.RbacV1().Roles("default").Create(ctx, role, metav1.CreateOptions{}); err != nil {
 		panic(err)
@@ -152,7 +153,11 @@ func main() {
 	if err := isolate.WritePrivateFileAtomic(kubeconfigPath, rawConfig); err != nil {
 		panic(err)
 	}
-	content, err := json.Marshal(ready{KubeconfigPath: kubeconfigPath, Context: parsed.CurrentContext, Namespace: "default", ServerVersion: "v1.37.0"})
+	adminKubeconfigPath := filepath.Join(filepath.Dir(*readyFile), "admin-kubeconfig.yaml")
+	if err := isolate.WritePrivateFileAtomic(adminKubeconfigPath, environment.KubeConfig); err != nil {
+		panic(err)
+	}
+	content, err := json.Marshal(ready{KubeconfigPath: kubeconfigPath, AdminKubeconfigPath: adminKubeconfigPath, Context: parsed.CurrentContext, Namespace: "default", ServerVersion: "v1.37.0"})
 	if err != nil {
 		panic(err)
 	}

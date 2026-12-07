@@ -116,6 +116,54 @@
   font-size: 12px;
 }
 
+.cluster-watch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cluster-watch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cluster-watch-controls .button {
+  min-height: 36px;
+}
+
+.cluster-watch-status,
+.cluster-watch-message {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cluster-watch-status {
+  font-family: var(--font-mono);
+}
+
+.cluster-watch-message {
+  margin: 0;
+}
+
+.cluster-watch-status.running {
+  color: var(--info);
+}
+
+.cluster-watch-status.reconnecting,
+.cluster-watch-message.reconnecting {
+  color: var(--warning);
+}
+
+.cluster-watch-status.error,
+.cluster-watch-message.error {
+  color: var(--error);
+}
+
 .cluster-warnings,
 .cluster-diagnostics {
   margin: 0;
@@ -147,6 +195,61 @@
   gap: 8px;
 }
 
+.observed-node-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.drift-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 5px;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.2;
+  text-transform: capitalize;
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+}
+
+.drift-badge.modified,
+.drift-badge.stale,
+.drift-partial {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.drift-badge.removed,
+.drift-badge.desired-only {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.drift-badge.observed-only,
+.drift-badge.unknown {
+  color: var(--info);
+  border-color: var(--info);
+}
+
+.observed-node.drift-modified,
+.observed-node.drift-stale {
+  border-color: var(--warning);
+}
+
+.observed-node.drift-unknown {
+  border-color: var(--info);
+  border-style: dashed;
+}
+
+.observed-node.drift-stale {
+  border-style: dashed;
+}
+
 .observed-node-name {
   overflow: hidden;
   font-weight: 600;
@@ -164,6 +267,82 @@
 
 .observed-edge {
   stroke: var(--info);
+}
+
+.cluster-drift {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.drift-heading-line,
+.drift-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drift-heading-line h2 {
+  font-size: 15px;
+}
+
+.drift-partial {
+  padding: 2px 6px;
+  font-size: 11px;
+  border: 1px solid var(--warning);
+  border-radius: 5px;
+}
+
+.drift-summary-line span,
+.drift-explanation,
+.drift-partial-explanation {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.drift-partial-explanation {
+  color: var(--warning);
+}
+
+.drift-snapshot-stale {
+  padding: 8px;
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--editor);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+}
+
+.drift-paths {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.drift-table-scroll {
+  max-height: 420px;
+}
+
+.drift-table-scroll table {
+  min-width: 760px;
+}
+
+.drift-table-scroll td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.drift-table-scroll th:first-child {
+  width: 27%;
+}
+
+.drift-table-scroll th:nth-child(2) {
+  width: 11%;
 }
 
 .cluster-resource-details summary {
