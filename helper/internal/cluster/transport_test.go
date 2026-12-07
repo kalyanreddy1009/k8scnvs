@@ -55,6 +55,9 @@ func TestCollectPreservesObservedObjectAndRemovesManagedFields(t *testing.T) {
 	if result.Provenance.Context != "selected" || result.Provenance.ServerVersion != "v1.37.0" || result.Provenance.ObservedAt == "" || result.Provenance.CollectionStartedAt == "" || result.Provenance.CollectionCompletedAt == "" {
 		t.Fatalf("collection provenance incomplete: %+v", result.Provenance)
 	}
+	if result.Provenance.ResourceVersions["v1/configmaps"] != "42" {
+		t.Fatalf("list resourceVersion provenance missing or invented: %+v", result.Provenance.ResourceVersions)
+	}
 	if result.Warnings == nil {
 		t.Fatal("warnings must be an empty JSON array, not null")
 	}

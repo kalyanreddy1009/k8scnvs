@@ -140,7 +140,7 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 	if discoveryErr != nil && len(resourceLists) == 0 {
 		return nil, clusterReadError(discoveryErr)
 	}
-	result := &Result{Resources: []ObservedResource{}, Warnings: []Warning{}}
+	result := &Result{Resources: []ObservedResource{}, Warnings: []Warning{}, Provenance: Provenance{ResourceVersions: map[string]string{}}}
 	if discoveryErr != nil {
 		result.Warnings = append(result.Warnings, Warning{Code: "PARTIAL_DISCOVERY", Message: "some API groups were unavailable during discovery"})
 	}
@@ -174,6 +174,7 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 				}
 				break
 			}
+			result.Provenance.ResourceVersions[gvrKey(target.gvr)] = list.GetResourceVersion()
 			observedAt := time.Now().UTC().Format(time.RFC3339Nano)
 			for index := range list.Items {
 				if len(result.Resources) >= MaxObjects {
@@ -181,30 +182,19 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 					stopped = true
 					break
 				}
-				object := list.Items[index].DeepCopy()
-				if (object.GetKind() != "" && object.GetKind() != target.kind) || (object.GetAPIVersion() != "" && object.GetAPIVersion() != target.apiVersion) {
+				resource, matches, observeErr := observeResource(target, &list.Items[index], contextName, observedAt)
+				if observeErr != nil {
+					return nil, failure("COLLECTION_FAILED", "an observed object could not be encoded safely")
+				}
+				if !matches {
 					result.Warnings = append(result.Warnings, Warning{Code: "RESOURCE_TYPE_MISMATCH", Message: "an API list item did not match its discovered resource type"})
 					continue
 				}
-				unstructured.RemoveNestedField(object.Object, "metadata", "managedFields")
-				raw, marshalErr := json.Marshal(object.Object)
-				if marshalErr != nil {
-					return nil, failure("COLLECTION_FAILED", "an observed object could not be encoded safely")
-				}
-				rawBytes += len(raw)
+				rawBytes += len(resource.Raw)
 				if rawBytes > maxCollectedRawBytes {
 					return nil, failure("RESPONSE_TOO_LARGE", "cluster snapshot exceeds the response size limit")
 				}
-				group := target.gvr.Group
-				if group == "" {
-					group = "core"
-				}
-				result.Resources = append(result.Resources, ObservedResource{
-					ID:         group + "/" + target.kind + "/" + object.GetNamespace() + "/" + object.GetName(),
-					APIVersion: target.apiVersion, Kind: target.kind, Name: object.GetName(), Namespace: object.GetNamespace(),
-					UID: string(object.GetUID()), ResourceVersion: object.GetResourceVersion(), Generation: object.GetGeneration(),
-					ObservedAt: observedAt, Source: "cluster", Context: contextName, Raw: json.RawMessage(raw),
-				})
+				result.Resources = append(result.Resources, resource)
 			}
 			if stopped {
 				break
@@ -219,8 +209,38 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 	result.Provenance = Provenance{
 		Context: contextName, ServerVersion: version.GitVersion, ObservedAt: completed,
 		CollectionStartedAt: started.Format(time.RFC3339Nano), CollectionCompletedAt: completed,
+		ResourceVersions: result.Provenance.ResourceVersions,
 	}
 	return result, nil
+}
+
+func observeResource(target resourceTarget, original *unstructured.Unstructured, contextName, observedAt string) (ObservedResource, bool, error) {
+	object := original.DeepCopy()
+	if (object.GetKind() != "" && object.GetKind() != target.kind) || (object.GetAPIVersion() != "" && object.GetAPIVersion() != target.apiVersion) {
+		return ObservedResource{}, false, nil
+	}
+	unstructured.RemoveNestedField(object.Object, "metadata", "managedFields")
+	raw, err := json.Marshal(object.Object)
+	if err != nil {
+		return ObservedResource{}, false, err
+	}
+	group := target.gvr.Group
+	if group == "" {
+		group = "core"
+	}
+	return ObservedResource{
+		ID:         group + "/" + target.kind + "/" + object.GetNamespace() + "/" + object.GetName(),
+		APIVersion: target.apiVersion, Kind: target.kind, Name: object.GetName(), Namespace: object.GetNamespace(),
+		UID: string(object.GetUID()), ResourceVersion: object.GetResourceVersion(), Generation: object.GetGeneration(),
+		ObservedAt: observedAt, Source: "cluster", Context: contextName, Raw: json.RawMessage(raw),
+	}, true, nil
+}
+
+func gvrKey(gvr schema.GroupVersionResource) string {
+	if gvr.Group == "" {
+		return gvr.Version + "/" + gvr.Resource
+	}
+	return gvr.Group + "/" + gvr.Version + "/" + gvr.Resource
 }
 
 func discoverTargets(lists []*metav1.APIResourceList) []resourceTarget {

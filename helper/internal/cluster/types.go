@@ -34,11 +34,12 @@ type Warning struct {
 }
 
 type Provenance struct {
-	Context               string `json:"context"`
-	ServerVersion         string `json:"serverVersion"`
-	ObservedAt            string `json:"observedAt"`
-	CollectionStartedAt   string `json:"collectionStartedAt"`
-	CollectionCompletedAt string `json:"collectionCompletedAt"`
+	Context               string            `json:"context"`
+	ServerVersion         string            `json:"serverVersion"`
+	ObservedAt            string            `json:"observedAt"`
+	CollectionStartedAt   string            `json:"collectionStartedAt"`
+	CollectionCompletedAt string            `json:"collectionCompletedAt"`
+	ResourceVersions      map[string]string `json:"resourceVersions"`
 }
 
 type Result struct {

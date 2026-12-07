@@ -71,7 +71,7 @@ func TestEnvtestRestrictiveReadOnlyCollection(t *testing.T) {
 	}
 
 	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
-		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps"}, Verbs: []string{"get", "list"}},
+		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps"}, Verbs: []string{"get", "list", "watch"}},
 	}}
 	if _, err := admin.RbacV1().Roles("default").Create(ctx, role, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
@@ -101,6 +101,12 @@ func TestEnvtestRestrictiveReadOnlyCollection(t *testing.T) {
 	}
 	if _, secretErr := restrictedClient.CoreV1().Secrets("default").List(ctx, metav1.ListOptions{Limit: 1}); !apierrors.IsForbidden(secretErr) {
 		t.Fatal("restrictive test identity unexpectedly has Secret list access")
+	}
+	if secretWatch, secretErr := restrictedClient.CoreV1().Secrets("default").Watch(ctx, metav1.ListOptions{}); secretWatch != nil {
+		secretWatch.Stop()
+		t.Fatal("restrictive test identity unexpectedly opened a Secret watch")
+	} else if !apierrors.IsForbidden(secretErr) {
+		t.Fatal("restrictive test identity unexpectedly has Secret watch access")
 	}
 	rawConfig, err := user.KubeConfig()
 	if err != nil {
@@ -164,11 +170,13 @@ func TestEnvtestRestrictiveReadOnlyCollection(t *testing.T) {
 	if !audit.closed {
 		t.Fatal("disconnect cleanup did not close idle API connections")
 	}
+	runEnvtestWatchLifecycle(t, admin, string(rawConfig), parsed.CurrentContext, result.Provenance.ResourceVersions["v1/configmaps"])
 }
 
 type auditedRequest struct {
 	method string
 	url    *url.URL
+	status int
 }
 
 type requestAudit struct {
@@ -225,7 +233,13 @@ func (transport *auditTransport) RoundTrip(request *http.Request) (*http.Respons
 	copiedURL := *request.URL
 	transport.audit.requests = append(transport.audit.requests, auditedRequest{method: request.Method, url: &copiedURL})
 	transport.audit.mu.Unlock()
-	return transport.base.RoundTrip(request)
+	response, err := transport.base.RoundTrip(request)
+	transport.audit.mu.Lock()
+	if response != nil {
+		transport.audit.requests[len(transport.audit.requests)-1].status = response.StatusCode
+	}
+	transport.audit.mu.Unlock()
+	return response, err
 }
 
 func (transport *auditTransport) CloseIdleConnections() {
