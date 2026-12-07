@@ -2,7 +2,7 @@
 
 KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
 
-It is not yet the complete eight-phase product. M6 is implemented but **not accepted**: final integrated reviewers repeatedly returned HTTP 429/overload, no live AI provider has been called or verified, kind checks are blocked by the unavailable Docker Linux engine, and a fresh AI fixture rerun is blocked by the user's real Ollama listener on `127.0.0.1:11434`.
+It is not yet the complete eight-phase product. M6 is implemented but **not accepted**: final integrated review findings are being remediated, no live AI provider has been called or verified, and kind checks are **BLOCKED** because Docker reports **Cgroup Version 1** and Kubelet rejects that runtime. The user must enable **cgroup v2** in Docker Desktop and restart it; `failCgroupV1: false` was not used as a workaround.
 
 ## Run
 
@@ -119,7 +119,7 @@ Current M6 implementation evidence:
 - Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. `npm run test:bundle` passed at **244,859 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
 - Five unchanged 500-node production performance runs passed with longest import/layout tasks of **53, 76, 53, 56, and 58 ms**: **76 ms maximum**, zero tasks over 100 ms. Direct/worker analysis maxima also remained under their separate 200 ms targets. See `docs/M6_PERFORMANCE.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes, but final integrated reviewers repeatedly returned HTTP 429/overload, so an integrated verdict is **BLOCKED**, not inferred. The live AI provider was not called or verified. Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. A fresh AI rerun is also **BLOCKED** by the user's real Ollama listener on `127.0.0.1:11434`, which was not stopped. M7 is plan-only and not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes; final integrated review findings are being remediated. The live AI provider was not called or verified. Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence remains the unchanged-code 4/4 result at `d3e0c5e`; the reviewer will arrange a fresh fixture run. M7 is plan-only and not approved.
 
 ## Known limitations
 

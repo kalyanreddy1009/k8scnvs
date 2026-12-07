@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Independent component reviews approved their scopes, but final integrated reviewers repeatedly returned HTTP 429/overload and did not issue a verdict. Envtest is the real API-server test bed. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. A fresh AI rerun is also **BLOCKED** by the user's real Ollama listener on `127.0.0.1:11434`, which was not stopped or taken over. No live AI provider was called or verified.
+**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Independent component reviews approved their scopes. Envtest is the real API-server test bed. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence remains the unchanged-code 4/4 result at `d3e0c5e`; the reviewer will arrange a fresh fixture run. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
@@ -83,7 +83,7 @@ Executed evidence for the current implementation:
 Still required before any M6 acceptance claim:
 
 - Complete the **final integrated security reviews**; component approval is not integrated acceptance.
-- Run kind workload/RBAC/watch/reconnect checks when a Linux Docker engine is available. Docker CLI **4.101.0** and kind **0.33.0** are installed, but `docker info` currently cannot reach that engine, so these checks are **BLOCKED**, not passed or skipped silently.
+- Run kind workload/RBAC/watch/reconnect checks after the user enables **cgroup v2** in Docker Desktop and restarts it. Docker Server **29.10.1** is healthy, but Kubelet rejects Docker's **Cgroup Version 1** runtime. These checks are **BLOCKED**, not passed or skipped silently; `failCgroupV1: false` was not used as a workaround.
 - Live AI provider behavior remains unverified because no live provider was called. Fixture success must not be presented as live-provider verification.
 
 **M6 is implemented but NOT accepted. M7 remains plan-only and not approved.**

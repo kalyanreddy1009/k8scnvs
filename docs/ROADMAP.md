@@ -66,7 +66,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 - A separate opt-in cluster helper/session supports explicit kubeconfig/context selection, discovery/Get/List/Watch only, a typed resource allowlist, and no Secret resources or write/exec/log/proxy operations.
 - Observed resources retain source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists within explicit bounds.
 - Declared/expected/observed comparison exposes `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`. Static `status`, server defaults, and stale observations do not become false current drift evidence.
-- Real envtest and 16 cluster Playwright tests pass. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**.
+- Real envtest and 16 cluster Playwright tests pass. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted.
 
 ## Phase 7 — Observability and optional AI
 
@@ -87,7 +87,7 @@ Completed hardening includes fail-closed Secret handling, bounded ingestion/help
 Remaining M6 work before acceptance:
 
 - Complete final integrated security reviews; independent component approvals are not a substitute.
-- Run blocked kind checks when `docker info` can reach a Linux engine.
+- Run blocked kind checks after the user enables **cgroup v2** in Docker Desktop and restarts it; `docker info` already succeeds, but Kubelet rejects Docker's **Cgroup Version 1** runtime.
 - Preserve the explicit live-AI-unverified limitation unless a separately approved live check is performed.
 - Continue reduced-motion-specific and optional interaction follow-ups without claiming exhaustive accessibility or cross-browser coverage.
 
@@ -298,6 +298,6 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 - The separate opt-in cluster helper/session, read-only observed snapshots, resumable watches, six-state drift, real Prometheus/OTLP telemetry, and consented OpenAI/Ollama AI are implemented. Cluster access remains discovery/Get/List/Watch only with no Secret resources; AI has no tools and remains **NOT VERIFIED**.
 - Current gates: **57 files / 865 unit tests**, **81 original helper-free browser**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests passed. Full Go tests/vet/gofmt/tidy verification and Linux compile checks passed. Production build/typecheck/lint/bundle passed. Five production longest tasks were **53/76/53/56/58 ms**, maximum **76 ms**, with zero over 100 ms.
 - Independent component reviews all approved their scopes. Final integrated reviewers repeatedly returned HTTP 429/overload, so an integrated verdict is **BLOCKED**, not inferred. No live AI provider was called or verified.
-- Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine; kind checks are **BLOCKED**. A fresh AI rerun is also **BLOCKED** by the user's real Ollama listener on `127.0.0.1:11434`, which was not stopped. Credential-bearing M6 Playwright suites use `trace: 'off'`.
+- Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence remains the unchanged-code 4/4 result at `d3e0c5e`; the reviewer will arrange a fresh fixture run. Credential-bearing M6 Playwright suites use `trace: 'off'`.
 
 **M7 remains plan-only and not approved; no M7 implementation is authorized.**
