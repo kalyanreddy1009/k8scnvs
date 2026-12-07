@@ -26,6 +26,8 @@ const PAIRING_TIMEOUT_MS = 10_000
 const SNAPSHOT_TIMEOUT_MS = 15_000
 const TELEMETRY_QUERY_TIMEOUT_MS = 8_000
 const MAX_TELEMETRY_JSON_BYTES = 1024 * 1024
+const AI_COMPLETE_TIMEOUT_MS = 35_000
+const MAX_AI_JSON_BYTES = 1024 * 1024
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
 const MAX_UINT64 = '18446744073709551615'
 const REQUEST_FAILED_MESSAGE = 'The local cluster helper could not complete the request.'
@@ -567,6 +569,66 @@ export async function requestTelemetry(
       if (isQuery && pairing) await bestEffortDisconnect(pairing)
       throw new DOMException(
         isQuery ? 'Local telemetry query was cancelled.' : 'Local telemetry provider discovery was cancelled.',
+        'AbortError',
+      )
+    }
+    if (error instanceof ClusterError) throw error
+    clearPairing()
+    throw requestFailed()
+  }
+}
+
+export async function requestAI(
+  operation: 'ai.status' | 'ai.complete',
+  envelope: Record<string, unknown>,
+  parentSignal?: AbortSignal,
+): Promise<unknown> {
+  if (operation !== 'ai.status' && operation !== 'ai.complete') throw requestFailed(false)
+  const isComplete = operation === 'ai.complete'
+  const jobId = isComplete && typeof envelope.jobId === 'string' ? envelope.jobId : undefined
+  let pairing: ClusterPairing | undefined
+  let completionInitiated = false
+
+  try {
+    if (parentSignal?.aborted) throw abortError()
+    pairing = await getPairing(parentSignal)
+    const deadline = createDeadline(isComplete ? AI_COMPLETE_TIMEOUT_MS : PAIRING_TIMEOUT_MS, parentSignal)
+    try {
+      if (deadline.signal.aborted) throw abortError()
+      completionInitiated = isComplete
+      const response = await withAbort(postJson(
+        pairing,
+        isComplete ? '/v1/ai/complete' : '/v1/ai/status',
+        envelope,
+        deadline.signal,
+      ), deadline.signal)
+      if (response.status === 401 || response.status === 403) clearPairing()
+      if (!response.ok) throw await responseError(response, jobId, deadline.signal)
+      const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+      if (contentType !== 'application/json') {
+        void cancelBody(response.body)
+        throw invalidResponse()
+      }
+      const body = await readJson(response, MAX_AI_JSON_BYTES, deadline.signal)
+      if (isRecord(body) && (body.status === 'failed' || body.status === 'cancelled')) {
+        throw nestedResponseError(body, response.status, jobId)
+      }
+      return body
+    } catch (error) {
+      if (deadline.expired()) throw timeout()
+      if (isAbort(error, parentSignal)) throw abortError()
+      if (error instanceof ResponseSizeError) throw invalidResponse()
+      if (error instanceof ClusterError) throw error
+      clearPairing()
+      throw requestFailed()
+    } finally {
+      deadline.dispose()
+    }
+  } catch (error) {
+    if (isAbort(error, parentSignal)) {
+      if (completionInitiated && pairing) await bestEffortDisconnect(pairing)
+      throw new DOMException(
+        isComplete ? 'Local AI completion was cancelled.' : 'Local AI status was cancelled.',
         'AbortError',
       )
     }
