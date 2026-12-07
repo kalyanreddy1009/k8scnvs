@@ -2,9 +2,9 @@
 
 ## Status and boundary
 
-KubeCanvas is a **local-first browser application** with an optional loopback-only M5 rendering helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the helper when explicitly enabled; ordinary browser workflows need no backend. There is no cluster connection, telemetry source, or AI provider.
+KubeCanvas is a **local-first browser application** with an optional loopback-only M5 rendering helper and a separate opt-in M6 cluster helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the M5 helper when explicitly enabled; ordinary browser workflows need no backend. Only `npm run cluster:dev` starts the distinct M6 executable/session for read-only cluster state, telemetry, and optional AI.
 
-The application distinguishes declared configuration from expected Kubernetes behavior. It does not produce observed state.
+The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is implemented but not accepted; final integrated security reviews are pending.
 
 ## Technology decisions
 
@@ -15,12 +15,13 @@ The application distinguishes declared configuration from expected Kubernetes be
 | `yaml` + Ajv | Multi-document AST, source offsets, alias limits, and real JSON-schema semantics. | Structural analysis remains distinct from the bundled v1.34.12 Pod/Service/Deployment schemas. |
 | Zustand | One shared store for active project/variant/files, analysis, selection, and snapshots. | There is one active resource graph, not one graph per file or persisted store. |
 | React Flow 13 + ELK workers | Interactive rendering and cancellable directed layout without Kubernetes rules in the renderer. | ELK runs in a Worker with a main-thread fallback; positions and viewport remain stable. |
-| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; initial non-Monaco JavaScript is 212,825 gzip bytes. |
+| Monaco + local fonts/workers | IDE-grade editing without runtime CDN dependencies. | Editor and YAML contributions are lazy; current initial non-Monaco JavaScript is 244,859 gzip bytes. |
 | Native IndexedDB | Versioned local projects without a storage dependency or migration abstraction. | Revisions, migration backups, conflict detection, and failure states are explicit. |
 | Plain semantic CSS tokens | Precise dark/light design without a component-framework dependency. | Components must use the established tokens and provenance patterns. |
-| Optional Go helper + official SDKs | Helm/Kustomize need actual official rendering without a JavaScript template imitation. | A loopback-only helper renders virtual files in-process; ordinary browser YAML workflows never require it and no cluster capability exists. |
+| Optional Go helper + official SDKs | Helm/Kustomize need actual official rendering without a JavaScript template imitation. | The M5 loopback-only helper renders virtual files in-process; ordinary browser YAML workflows never require it and this executable has no cluster capability. |
+| Separate M6 helper + client-go | Cluster credentials and network access must not be acquired by ordinary development or M5 rendering. | A distinct executable, launcher, and per-start session provide allowlisted discovery/Get/List/Watch, typed telemetry, and environment-configured AI only after explicit opt-in. |
 
-These choices are reversible. They do not prevent a future Go implementation for Helm, Kustomize, and read-only client-go access.
+These choices keep local analysis independent from optional helpers and allow each network boundary to be reviewed separately.
 
 ## Processing pipeline
 
@@ -38,6 +39,12 @@ YAML/folder/ZIP files
 Optional local chart/overlay sources
   → bounded virtual-file ingestion → loopback Go helper (official SDKs)
   → redacted rendered documents → the same analysis/graph/export pipeline
+
+Explicit M6 opt-in
+  → separate cluster helper/session → discovery + paginated List + Watch
+  → typed observed resources → six-state desired/observed drift
+  → real Prometheus/OTLP series → measured-traffic overlays
+  → exact sanitized AI context preview + per-request consent → NOT VERIFIED answer
 ```
 
 1. **Ingestion:** validates real file/archive bytes and paths during streaming decompression, then imports exact source text without replacing the current graph on failure.
@@ -89,12 +96,16 @@ src/
   components/
     App-level views           # Explorer, graph, editor, inspector, diagnostics
     *.test.tsx               # Rendered inspector/diagnostics regressions
+  cluster/                   # Pairing, typed snapshot/watch client and watch state
+  observed/                  # Observed identity and six-state drift projection
+  telemetry/                 # Typed provider client and measured-traffic projection
+  ai/                        # Sanitized context, consented client and assistant UI
   App.tsx                    # Theme, debounce, workspace composition
   main.tsx                   # Local font imports and React entry
   index.css                  # Semantic tokens, layout, components, themes
 testdata/                    # Real browser-acceptance YAML inputs
 docs/                        # Architecture, API, support, design, evidence
-helper/                      # Optional Go loopback helper, SDK renderers, isolation and tests
+helper/                      # Separate M5/M6 Go helpers, typed APIs, isolation and tests
 ```
 
 `src/core/index.ts` is the stable public barrel. Implementation is split into pure model, parser, relationship, graph, redaction, and analysis modules; existing consumers keep their imports unchanged. Dependency direction stays UI → core barrel → implementation modules, with no React, Zustand, Monaco, or React Flow imports in core.

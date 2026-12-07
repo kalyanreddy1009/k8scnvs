@@ -12,12 +12,12 @@ This roadmap uses the original **Phase 0–8** numbering. “Implemented” desc
 
 ## Phase 1 — Functioning shell and basic file handling
 
-**Status: PARTIAL — the local single-file shell works; persistence and backend work remain deferred**
+**Status: Complete for the local-first scope; M2 expanded files and persistence**
 
 - Dark/light workbench, navigation rail, searchable resource explorer, graph/editor/inspector/diagnostics regions.
-- Local Monaco bundle and worker; YAML editing, source navigation, import up to 1 MiB, unsaved-change confirmation, and source download.
-- Future navigation destinations are disabled honestly.
-- Only theme preference persists. Multi-file projects, saved/persistent projects, accounts, and a backend are not implemented.
+- Local Monaco bundle and worker; multi-file YAML editing, source navigation, bounded imports, unsaved-change confirmation, and source download.
+- Versioned projects, variants, saved layouts, revision checks, and explicit storage-failure states persist locally. Accounts and a cloud project service remain out of scope.
+- Optional rendering and cluster helpers are separate explicit launchers; ordinary browser workflows need no backend.
 
 ## Phase 2 — Deployment + Service live graph milestone
 
@@ -35,21 +35,13 @@ The milestone does not fabricate observed Pods, endpoints, traffic, health, roll
 
 ## Phase 3 — Broader Kubernetes resource coverage
 
-**Status: Partial; next functional phase**
+**Status: Complete within the documented registry/schema boundary**
 
-Implemented now:
+- API-group + kind registry modules implement workload, networking, configuration, storage, security, scaling, scheduling, and infrastructure semantics, references, expansion, and explanations.
+- Twenty-seven pinned v1.34.12 schemas provide lazy validation/completion. CRDs, Gateway resources, Knative, and custom resources remain editable with explicit `schema unavailable` handling rather than invented schemas.
+- Seven views share one graph, with source-aware inspection and safe diagram/report/source/project exports.
 
-- Generic normalization and declared-node rendering for arbitrary known or unknown kinds with valid identity fields.
-- Declared Pod container summaries and selector participation.
-- Category styling for a set of common kinds and neutral styling for unknown kinds.
-
-Still to do:
-
-- Kind-specific semantics and relationships beyond Deployment, Service, and Pod.
-- Semantic support for StatefulSet, DaemonSet, Job, Ingress, ConfigMap, and other kinds; generic rendering alone does not provide it.
-- Stronger Kubernetes validation, broader fixtures, and explicitly documented relationship rules.
-
-Helm and Kustomize are **not** part of this phase and remain in Phase 4.
+Helm and Kustomize are separate Phase 4 capabilities.
 
 ## Phase 4 — Helm and Kustomize integration
 
@@ -57,53 +49,49 @@ Helm and Kustomize are **not** part of this phase and remain in Phase 4.
 
 - Official in-process Helm/Kustomize SDKs render local charts, values, vendored dependencies, bases and overlays through an authenticated loopback helper.
 - Bounded folder/archive ingestion, real Monaco values/patch editing, rendered variants, graph comparisons, and helper-absent behavior are implemented.
-- Remote content is never downloaded; Windows ACL/reparse/Job Object controls and POSIX equivalents are tested. Docker and kind remain uninstalled and M6 is not approved.
+- Remote content is never downloaded; Windows ACL/reparse/Job Object controls and POSIX equivalents are tested. M6 implementation status is recorded below; it is not yet accepted.
 
 ## Phase 5 — Learning and simulation
 
-**Status: Not done**
+**Status: Complete for local learning and analytical simulation**
 
-- Structured Learning Lab modules, contextual explanations, guided exercises, and progress tracking.
-- Replica scaling, Pod failure, scheduling, networking, storage, and configuration-error scenarios.
-- Simulation outcomes must remain clearly distinct from observed events and real scheduler results.
-
-No learning engine, simulation engine, or fake runtime events exist.
+- Twenty-seven eight-part lessons provide real Monaco examples, graphs, experiments, checks, challenges, and sanitized saved progress/exports.
+- Six pure simulation families cover scaling, Pod failure, scheduling, networking, storage, and configuration errors with ordered evidence.
+- Every result remains labelled **Simulated** and distinct from observed events and real controller/scheduler results; source YAML is never mutated.
 
 ## Phase 6 — Live cluster integration and desired versus actual state
 
-**Status: Not done**
+**Status: Implemented; final integrated reviews and M6 acceptance pending**
 
-- Explicit kubeconfig/context selection through a narrowly scoped, read-only local integration boundary.
-- Observed resources and relationships with source and collection-time provenance, watches, and resilient refresh/reconnection.
-- Clear declared/expected/observed comparison without turning static `status` text or API defaults into live evidence or false drift.
-
-There is no cluster connection, Go service, kubeconfig reader, watch pipeline, or observed-state comparison.
+- A separate opt-in cluster helper/session supports explicit kubeconfig/context selection, discovery/Get/List/Watch only, a typed resource allowlist, and no Secret resources or write/exec/log/proxy operations.
+- Observed resources retain source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists within explicit bounds.
+- Declared/expected/observed comparison exposes `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`. Static `status`, server defaults, and stale observations do not become false current drift evidence.
+- Real envtest and 16 cluster Playwright tests pass. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**.
 
 ## Phase 7 — Observability and optional AI
 
-**Status: Not done**
+**Status: Implemented with fixture/real-provider telemetry evidence; final integrated reviews and M6 acceptance pending**
 
-- Telemetry provider abstraction, Prometheus/OpenTelemetry integrations, and observed-traffic visualization only when backed by real telemetry.
-- Optional context-aware AI with source grounding, Secret redaction, provider abstraction, and no invented runtime facts.
-- Durable project/cloud workflows are also future enhancements, not current capabilities.
-
-No telemetry, observed traffic, AI integration, account system, or project service exists.
+- Startup-approved literal-loopback destinations configure real Prometheus and OpenTelemetry integrations through `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL`. PromQL returns actual Prometheus series; real OTLP/HTTP metrics are exported through an OpenTelemetry Collector and read through its Prometheus exporter.
+- Typed series retain provider/window/timestamp/value provenance. Prometheus and OpenTelemetry traffic overlays remain distinct; no-result, empty-series, missing-point, unresolved, partial, and unavailable states never imply healthy zero traffic.
+- Optional AI uses environment-only `KUBECANVAS_AI_PROVIDER`, `KUBECANVAS_AI_MODEL`, and OpenAI-only `KUBECANVAS_AI_API_KEY`. OpenAI is fixed to HTTPS `https://api.openai.com:443`; Ollama is fixed to `http://127.0.0.1:11434`.
+- The exact sanitized context is previewed and each request requires fresh consent. AI has no tools/actions and every answer is **NOT VERIFIED**. Four AI fixture workflows pass, but no live AI provider was called or verified.
+- Durable account/cloud project services remain future enhancements, not current capabilities.
 
 ## Phase 8 — Hardening and production readiness
 
-**Status: Ongoing; not production complete**
+**Status: Ongoing; M6 is not accepted and the product is not production complete**
 
-Completed hardening in this slice includes fail-closed Secret field handling, prototype-pollution regression coverage, local asset serving, input limits, and production-preview smoke checks.
+Completed hardening includes fail-closed Secret handling, bounded ingestion/helper DTOs, loopback/session controls, local assets, cancellable workers, responsive/axe browser matrices, lazy bundles, and repeated production performance checks.
 
-Remaining work includes:
+Remaining M6 work before acceptance:
 
-- Complete keyboard and reduced-motion audits; reliable Monaco undo/redo verification.
-- Verify empty-canvas pan and minimap viewport interaction.
-- Exercise the responsive matrix and add automated browser/E2E coverage.
-- Profile large-graph rendering, consider moving layout off the main thread, and split the approximately 6.26 MB main JavaScript chunk.
-- Reassess security and distribution before any production claim.
+- Complete final integrated security reviews; independent component approvals are not a substitute.
+- Run blocked kind checks when `docker info` can reach a Linux engine.
+- Preserve the explicit live-AI-unverified limitation unless a separately approved live check is performed.
+- Continue reduced-motion-specific and optional interaction follow-ups without claiming exhaustive accessibility or cross-browser coverage.
 
-See [Acceptance](ACCEPTANCE.md) for the conditional decision and precise unexecuted checks.
+See [Acceptance](ACCEPTANCE.md) for earlier milestone decisions and `WORKLOG.md` for current M6 evidence; earlier acceptance records do not declare M6 accepted.
 
 ## Enhancement audit and M2 plan
 
@@ -303,4 +291,13 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 
 ### M5 execution status
 
-M5 is complete and accepted with official SDKs, bounded ingestion, a lazy Helm Explorer, real graph diffs, and an isolated authenticated worker. Independent browser/helper reviews closed all critical/high/medium findings. Native Go tests/vet/gofmt/tidy and Linux compilation pass; race execution is unavailable because this host has CGO disabled and no C compiler. Helper-enabled E2E passed 10/10 and helper-free E2E passed 80/80. Production assertions pass on rerun with 0 tasks over 100 ms and a 244,716-byte initial gzip entry; an immediately preceding 102 ms miss is retained in the evidence. M6 remains design-only; its separate proposal is `docs/M6_DESIGN.md`.
+**Historical M5 completion record:** M5 is complete and accepted with official SDKs, bounded ingestion, a lazy Helm Explorer, real graph diffs, and an isolated authenticated worker. Independent browser/helper reviews closed all critical/high/medium findings. Native Go tests/vet/gofmt/tidy and Linux compilation pass; race execution is unavailable because this host has CGO disabled and no C compiler. Helper-enabled E2E passed 10/10 and helper-free E2E passed 80/80. Production assertions pass on rerun with 0 tasks over 100 ms and a 244,716-byte initial gzip entry; an immediately preceding 102 ms miss is retained in the evidence. At that milestone boundary, M6 remained design-only in `docs/M6_DESIGN.md`.
+
+### M6 execution status — implemented, not accepted
+
+- The separate opt-in cluster helper/session, read-only observed snapshots, resumable watches, six-state drift, real Prometheus/OTLP telemetry, and consented OpenAI/Ollama AI are implemented. Cluster access remains discovery/Get/List/Watch only with no Secret resources; AI has no tools and remains **NOT VERIFIED**.
+- Current gates: **57 files / 865 unit tests**, **81 original helper-free browser**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests passed. Full Go tests/vet/gofmt/tidy verification and Linux compile checks passed. Production build/typecheck/lint/bundle passed. Five production longest tasks were **53/76/53/56/58 ms**, maximum **76 ms**, with zero over 100 ms.
+- Independent component reviews all approved their scopes. **Final integrated security reviews are pending, so M6 is not accepted.** No live AI provider was called or verified.
+- Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine; kind checks are **BLOCKED**. Credential-bearing M6 Playwright suites use `trace: 'off'`.
+
+**M7 remains plan-only and not approved; no M7 implementation is authorized.**

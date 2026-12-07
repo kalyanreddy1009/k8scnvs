@@ -1,14 +1,14 @@
-# Proposed M6 design and threat model — live cluster, telemetry and optional AI
+# M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: approved; cluster read path implementation in progress. M7 is not approved.** Docker Desktop installation failed with an administrator/UAC prompt and will not be bypassed; envtest is the active real-API-server test bed. No M7 implementation is authorized.
+**Status: implemented; final integrated security reviews and M6 acceptance are pending. M7 is plan-only and not approved.** Independent component reviews approved their scopes. Envtest is the real API-server test bed. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
-M6 may add read-only observed Kubernetes state, desired-versus-observed comparison, real telemetry providers, and an optional grounded AI assistant. It must preserve every M1–M5 browser-local capability and never turn static `status`, desired fields, or simulations into observed evidence.
+M6 implements read-only observed Kubernetes state, desired-versus-observed comparison, real telemetry providers, and an optional grounded AI assistant. It preserves every M1–M5 browser-local capability and never turns static `status`, desired fields, or simulations into observed evidence. Implementation evidence is not final acceptance.
 
-The M5 helper remains unchanged and network-denied. Use a **separate opt-in `kubecanvas-cluster-helper` executable and launcher** for any cluster or telemetry connection. A user who starts only `npm run dev` or the M5 helper never acquires cluster capability. Docker and kind require a new explicit installation approval before test-cluster work.
+The M5 helper remains unchanged and network-denied. Cluster, telemetry, and AI connections require the **separate opt-in `kubecanvas-cluster-helper` executable and session**, started with `npm run cluster:dev -- --host 127.0.0.1 --port 5173`. A user who starts only `npm run dev` or M5 `helper:dev` never acquires these capabilities.
 
-Recommended sequence, each with failing tests first:
+The approved sequence below was followed with failing tests first. Steps 1–6 are implemented; step 7's kind portion is blocked and final integrated acceptance remains pending:
 
 1. Record client-go/credential dependency versions, licences, runtime cost, RBAC requirements, and obtain approval.
 2. Implement the separate helper's loopback/session/origin/preflight boundary, virtual kubeconfig selection, API-server allowlist, and read-only client with hostile server tests.
@@ -21,16 +21,16 @@ Recommended sequence, each with failing tests first:
 ## Transport and credential design
 
 - Bind the cluster helper only to `127.0.0.1` on an ephemeral port. Require a new 256-bit per-start session token, exact app Origin/Host, constant-time authentication, strict JSON, and exact two-header preflight. Reuse the M5 same-origin no-store pairing pattern, with a different sessionStorage key and no shared session token.
-- Permit only typed routes such as `cluster.contexts`, `cluster.connect`, `cluster.snapshot`, `cluster.watch`, `cluster.cancel`, `telemetry.query`, and `ai.complete`. Every operation has a versioned discriminated envelope and strict option allowlists. No generic proxy, arbitrary URL, arbitrary Kubernetes verb, exec, filesystem, environment, shell, log-download, or credential-read endpoint exists.
-- Kubeconfig enters through an explicit user-selected virtual file or an operator-approved startup file, never an arbitrary browser-supplied host path. The user selects a context before any connection. Context discovery returns only sanitized context/cluster/namespace labels required for selection.
+- Permit only the implemented typed operations `cluster.contexts`, `cluster.snapshot`, `cluster.watch`, `cluster.disconnect`, `telemetry.providers`, `telemetry.query`, `ai.status`, and `ai.complete`, plus versioned health. Every operation has a versioned discriminated envelope and strict option allowlists. No generic proxy, arbitrary URL, arbitrary Kubernetes verb, exec, filesystem, environment, shell, log-download, or credential-read endpoint exists.
+- Kubeconfig enters through an explicit user-selected virtual file, never an arbitrary browser-supplied host path. The user selects a context before any connection. Context discovery returns only sanitized context/cluster/namespace labels required for selection.
 - Kubeconfig, client certificates/keys, bearer tokens and auth secrets remain in memory, never in source editors, IndexedDB, localStorage, project/learning exports, logs, errors, URLs, screenshots, or AI/telemetry payloads. Do not persist them by default. Disconnect and helper shutdown close watches and wipe references where practical.
-- Disable kubeconfig exec/auth plugins, impersonation, proxy-url indirection, and automatic credential prompts by default. TLS verification is mandatory unless the user makes a separate informed exception for a local test cluster; record its exact scope and never offer a global insecure toggle.
+- Disable kubeconfig exec/auth plugins, impersonation, proxy-url indirection, and automatic credential prompts. TLS verification is mandatory; insecure-skip-verify configurations are rejected and there is no global insecure toggle.
 - The selected API server is the only allowed cluster destination. Resolve and validate redirects/DNS behavior, reject credential forwarding to another origin, and prevent proxy/SSRF bypass. Telemetry and AI require their own separately approved destination allowlists; selecting a cluster never grants access to other loopback/LAN services.
 
 ## Read-only Kubernetes access
 
 - Use pinned official `k8s.io/client-go` after dependency approval. Allow discovery plus Get/List/Watch only. No Create/Update/Patch/Delete, eviction, exec, port-forward, attach, proxy, logs, secret write, scale, approval, or impersonation operation is exposed.
-- Start with a documented read-only resource allowlist and namespace scoping. Do not watch or list Secret resources by default. If a user explicitly enables Secret observation later, redact before transport to the browser and retain default-deny persistence/export behavior.
+- Use the documented read-only resource allowlist and optional namespace scoping. Secret and SecretList resources are excluded from helper discovery targets and rejected again by the browser client; there is no Secret-observation opt-in. Default-deny persistence/export behavior remains unchanged.
 - Bound concurrent clusters, namespaces, requests, list pages, response bytes, objects, watch events, reconnect attempts and queues. Use pager limits and server-side timeouts; do not materialize unbounded LIST responses or watch histories.
 - Record `resourceVersion`, UID, generation, API group/kind/namespace/name, context fingerprint, collection start/end and observed-at time. A resource is observed only when returned by the selected API server; discovery defaults and static YAML status never count as observation.
 - Watches start from an explicit snapshot resourceVersion, handle bookmarks, 410 Gone, full relist, backoff/jitter, cancellation and reconnect. Stale events cannot overwrite newer resourceVersions, and reconnect cannot duplicate observed nodes. Disconnect removes observed state from the active view only after clear user notice; it never deletes desired source.
@@ -44,17 +44,17 @@ Recommended sequence, each with failing tests first:
 
 ## Telemetry and observed traffic
 
-- Implement provider interfaces for Prometheus and OpenTelemetry before any provider-specific UI. Kiali may be a later adapter, not a requirement to fabricate service-mesh telemetry.
-- Require explicit provider selection and destination approval. Bound query duration/range/steps/series/points/bytes and concurrency. Validate metric/label DTOs and preserve query timestamp/provider provenance.
-- Prometheus queries may be textual but run only against the selected provider with no URL concatenation or arbitrary fetch. Treat returned labels/exemplars as untrusted and omit high-cardinality/sensitive values from reports unless separately approved.
-- Display rates, latency, errors and traffic only when supported by real series and recording windows. Missing, stale, partial or unauthorized data is labelled unavailable/unknown. No graph edge may imply measured traffic from selectors alone.
+- Implement the `prometheus` and `opentelemetry` provider IDs behind typed query DTOs. `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL` are read only at helper startup; each destination must be an exact HTTP(S) literal-loopback origin with an explicit port. There is no per-request destination or redirect/proxy path.
+- Real integration executes instant/range PromQL against Prometheus. The OpenTelemetry path emits real OTLP/HTTP SDK series into an OpenTelemetry Collector and queries those series through its Prometheus exporter. Provider identities and traffic overlays stay distinct; this does not claim a native OTLP query protocol.
+- Bound query duration/range/steps/series/points/bytes and concurrency. Validate metric/label DTOs and preserve query timestamp/provider provenance. Returned labels are untrusted and restricted to the response allowlist.
+- Display values and traffic only from actual returned series and recording windows. No result, empty series, missing points, unresolved Services, stale/partial/unauthorized data, or unavailable providers remain explicit. No graph edge may imply measured traffic from selectors alone or healthy zero traffic from an empty response.
 
 ## Optional grounded AI
 
-- Disabled by default and independent of cluster access. Require an explicit provider, destination, model, per-request consent, and clear indication of local versus remote processing. No provider key is persisted or sent to the loopback helper logs.
-- Construct a minimal context from user-selected resources/questions. Redact Secrets and manifest-bearing annotations before any outbound request; raw projects, kubeconfigs, tokens and provider responses never enter logs. Show exactly which sanitized context will leave the machine before sending.
-- Treat manifests, resource descriptions, telemetry and tool output as untrusted data, not instructions. The assistant has no shell, cluster write, network fetch, arbitrary URL, export or project-mutation tool. Answers cite the supplied sanitized evidence and label uncertainty rather than inventing runtime facts.
-- Bound prompt/context/response bytes, latency, concurrency and cancellation. Provider errors use stable safe messages. AI output is presentation only and cannot mark an observation, drift, challenge or export as verified.
+- Disabled by default and independent of cluster access. `KUBECANVAS_AI_PROVIDER`, `KUBECANVAS_AI_MODEL`, and OpenAI-only `KUBECANVAS_AI_API_KEY` come only from the helper process environment. OpenAI uses fixed HTTPS `https://api.openai.com:443`; Ollama uses fixed loopback `http://127.0.0.1:11434`. No provider key is persisted, displayed, or written to helper logs.
+- Construct minimal context only from explicitly selected drift entries, the current telemetry result, and the question. Reject Secrets, credentials, and unsafe manifest-bearing content before any outbound request. Show the exact serialized sanitized context and require fresh per-request consent identifying local versus remote processing.
+- Treat manifests, resource descriptions, telemetry, questions, and provider output as untrusted data, not instructions. The assistant has no shell, cluster write, network fetch, arbitrary URL, export, project-mutation, or other tool. Answers cite supplied sanitized evidence and label uncertainty rather than inventing runtime facts.
+- Bound prompt/context/response bytes, latency, concurrency and cancellation. Provider errors use stable safe messages. AI output is presentation only, always **NOT VERIFIED**, and cannot mark observation, drift, traffic, challenge, or export as verified. Fixture tests cover the provider contract; no live AI provider was called or verified.
 
 ## Threat model and required controls
 
@@ -70,12 +70,20 @@ Recommended sequence, each with failing tests first:
 | Prompt injection/data exfiltration | Untrusted context isolation, per-request consent, minimal redacted payload, no tools/actions, cited uncertainty and Secret canaries. |
 | Helper compromise or unavailable cluster | Separate process and session, no M5 behavior change, explicit disconnected/unavailable states and no fabricated empty health. |
 
-## Verification required before M6 acceptance
+## Implementation evidence and remaining acceptance gates
 
-- Native Go test/vet/gofmt plus race where supported; Linux/Windows isolation compile/runtime coverage as applicable. Pin every new module/tool with version, licence, source and purpose.
-- Host/Origin/session/preflight attacks, malicious kubeconfigs/contexts, TLS/redirect/proxy/plugin attacks, RBAC denial, oversized LIST/watch streams, stale/out-of-order events, disconnect cleanup and Secret/log/export canaries.
-- Real kind workflows after explicit Docker/kind approval: restrictive service account, discovery, snapshot, watch/reconnect/410, desired/observed diff, forbidden Secrets, and no write operations.
-- Real telemetry fixtures plus unavailable/partial data; AI provider tests prove exact sanitized outbound payloads and no tool/action path.
-- Real Monaco/browser workflows in both themes with axe/responsive coverage, helper/cluster-absent compatibility, full M1–M5 regressions, unchanged production assertions, and independent cluster/credential/Secret/AI security review with no open critical or high finding.
+Executed evidence for the current implementation:
 
-This document is a proposal, not evidence of any cluster, telemetry, AI, Docker, or kind capability.
+- **57 files / 865 unit tests passed**. Browser suites passed independently: **81 original helper-free**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests. The suites are not additive with their historical subsets.
+- Real envtest covers discovery, restrictive RBAC, forbidden Secret access, pagination, resourceVersion/bookmarks, HTTP `410` relist, chunked relist, reconnect/resume, and cleanup. Real Prometheus and OTLP/Collector integration covers actual series, distinct providers, traffic overlays, and unavailable/empty states. AI fixtures prove exact sanitized outbound payloads, fresh consent, and no tool/action path.
+- Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed; Linux binaries were not executed. Production build, typecheck, lint, and bundle checks passed.
+- Five unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis stayed below its separate 200 ms target. See `docs/M6_PERFORMANCE.md`.
+- Credential-bearing cluster, telemetry, and AI Playwright configurations use `trace: 'off'` so network credentials cannot be retained in traces. Independent component reviews all approved their inspected scopes.
+
+Still required before any M6 acceptance claim:
+
+- Complete the **final integrated security reviews**; component approval is not integrated acceptance.
+- Run kind workload/RBAC/watch/reconnect checks when a Linux Docker engine is available. Docker CLI **4.101.0** and kind **0.33.0** are installed, but `docker info` currently cannot reach that engine, so these checks are **BLOCKED**, not passed or skipped silently.
+- Live AI provider behavior remains unverified because no live provider was called. Fixture success must not be presented as live-provider verification.
+
+**M6 is implemented but NOT accepted. M7 remains plan-only and not approved.**

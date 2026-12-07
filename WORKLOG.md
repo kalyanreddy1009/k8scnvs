@@ -524,3 +524,30 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 **Next / not complete:** telemetry and AI are next and are not complete. kind/Docker end-to-end validation remains blocked by Docker's administrator/UAC requirement. M6 is not accepted.
 
 **M7:** plan-only and not approved.
+
+### Real Prometheus and OpenTelemetry telemetry: implemented
+
+- The separate cluster helper now accepts telemetry destinations only at startup through `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL`. Each must be an exact HTTP(S) literal-loopback origin with an explicit port; requests cannot supply or redirect to another destination.
+- Real Prometheus coverage executes instant and range PromQL against a real Prometheus server. OpenTelemetry coverage emits actual OTLP/HTTP metrics through the OTel SDK into an OpenTelemetry Collector, then queries the OTLP-produced series through the collector's Prometheus exporter. The two provider IDs and their traffic overlays remain distinct.
+- Typed browser/helper DTOs preserve provider, query window, timestamps, values, and warnings. Empty results, missing points, unresolved Service mappings, unavailable providers, and partial label handling produce explicit states, not healthy zero-traffic claims or selector-inferred traffic.
+- `npm run test:e2e:telemetry -- --reporter=line` passed **4/4** real telemetry browser workflows. Credential-bearing Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
+
+### Consented OpenAI/Ollama AI: implemented with fixture verification only
+
+- AI is disabled unless `KUBECANVAS_AI_PROVIDER` and `KUBECANVAS_AI_MODEL` are present at helper startup. `KUBECANVAS_AI_API_KEY` is environment-only for OpenAI and must be absent for Ollama; no credential is persisted or displayed.
+- Production destinations are fixed to OpenAI HTTPS `https://api.openai.com:443` and loopback Ollama `http://127.0.0.1:11434`; callers cannot select an arbitrary AI URL.
+- The UI selects at most eight drift entries, sanitizes resource/telemetry context, shows the exact serialized outbound context, and requires fresh per-request consent. Requests have no tool or action capability. Provider details and every answer remain **NOT VERIFIED**; AI cannot establish observation, drift, traffic, or export verification.
+- `npm run test:e2e:ai -- --reporter=line` passed **4/4** AI browser workflows against controlled provider fixtures. **No live AI provider was called or verified.**
+
+### Current M6 central verification and pending acceptance
+
+- `npm test` — **57 files, 865 tests passed**.
+- `npm run test:e2e -- --reporter=line` — **81 original helper-free browser tests passed**.
+- `npm run test:e2e:helper -- --reporter=line` — **10 M5 helper-enabled browser tests passed**.
+- `npm run test:e2e:cluster -- --reporter=line` — **16 cluster tests passed**; `npm run test:e2e:telemetry -- --reporter=line` — **4 telemetry tests passed**; `npm run test:e2e:ai -- --reporter=line` — **4 AI tests passed**.
+- Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Go race remains unsupported on this host because CGO is disabled and no C compiler is installed.
+- Production build, typecheck, lint, and bundle checks passed. Initial JavaScript is **244,859 gzip bytes**, below the 350,000-byte limit, with no forbidden Monaco languages/workers.
+- Five unchanged 500-node production performance runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis maxima remained below their separate 200 ms targets; exact results are in `docs/M6_PERFORMANCE.md`.
+- Independent component reviews for the implemented cluster/watch/drift, telemetry, and AI scopes all approved. **Final integrated security reviews are still pending; this is not final acceptance.**
+
+**Current status:** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above, but **M6 is NOT accepted**. A live AI provider was not called or verified. Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. M7 remains plan-only and not approved.
