@@ -228,9 +228,14 @@ func observeResource(target resourceTarget, original *unstructured.Unstructured,
 	if group == "" {
 		group = "core"
 	}
+	namespace := object.GetNamespace()
+	idNamespace := namespace
+	if idNamespace == "" {
+		idNamespace = "<cluster>"
+	}
 	return ObservedResource{
-		ID:         group + "/" + target.kind + "/" + object.GetNamespace() + "/" + object.GetName(),
-		APIVersion: target.apiVersion, Kind: target.kind, Name: object.GetName(), Namespace: object.GetNamespace(),
+		ID:         group + "/" + target.kind + "/" + idNamespace + "/" + object.GetName(),
+		APIVersion: target.apiVersion, Kind: target.kind, Name: object.GetName(), Namespace: namespace,
 		UID: string(object.GetUID()), ResourceVersion: object.GetResourceVersion(), Generation: object.GetGeneration(),
 		ObservedAt: observedAt, Source: "cluster", Context: contextName, Raw: json.RawMessage(raw),
 	}, true, nil
