@@ -1,8 +1,8 @@
 # KubeCanvas
 
-KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper.
+KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
 
-It is not yet the complete eight-phase product. Live clusters, telemetry, and AI are not implemented; M6 is not approved.
+It is not yet the complete eight-phase product. M6 is implemented but **not accepted**: final integrated security reviews are pending, no live AI provider has been called or verified, and kind checks are blocked by the unavailable Docker Linux engine.
 
 ## Run
 
@@ -30,6 +30,34 @@ npm run helper:dev -- --host 127.0.0.1 --port 5173
 
 The helper binds only an ephemeral `127.0.0.1` port and renders local virtual files through official Go SDKs. Remote chart dependencies and remote Kustomize bases are never downloaded.
 
+Optional M6 cluster, telemetry, and AI workflows use a **separate executable and per-start session**:
+
+```sh
+npm run cluster:dev -- --host 127.0.0.1 --port 5173
+```
+
+Starting ordinary `npm run dev` or M5 `npm run helper:dev` does not enable this helper. In Cluster Explorer, explicitly choose a kubeconfig file and context. The helper permits discovery/Get/List/Watch only over its resource allowlist; it never reads Secret resources or performs writes. Kubeconfig credentials are not persisted in projects, browser storage, logs, telemetry, or AI context.
+
+Telemetry and AI are configured only when the cluster helper starts. Safe, non-secret examples are:
+
+| Environment name | Example or constraint |
+| --- | --- |
+| `KUBECANVAS_PROMETHEUS_URL` | `http://127.0.0.1:9090` |
+| `KUBECANVAS_OTEL_URL` | `http://127.0.0.1:19090` (an OpenTelemetry Collector Prometheus exporter) |
+| `KUBECANVAS_AI_PROVIDER` | `ollama` or `openai`; omit to disable AI |
+| `KUBECANVAS_AI_MODEL` | `llama3.2` is a non-secret Ollama example |
+| `KUBECANVAS_AI_API_KEY` | OpenAI only; read directly from the process environment, never persisted or displayed. Ollama requires it to be absent. |
+
+```sh
+KUBECANVAS_PROMETHEUS_URL=http://127.0.0.1:9090 \
+KUBECANVAS_OTEL_URL=http://127.0.0.1:19090 \
+KUBECANVAS_AI_PROVIDER=ollama \
+KUBECANVAS_AI_MODEL=llama3.2 \
+npm run cluster:dev -- --host 127.0.0.1 --port 5173
+```
+
+Telemetry destinations must be exact HTTP(S) literal-loopback origins with explicit ports. AI has no configurable destination: OpenAI uses fixed HTTPS `https://api.openai.com:443`; Ollama uses fixed loopback `http://127.0.0.1:11434`. Before every AI request, the UI shows the exact sanitized context and requires fresh consent. AI has no tools or actions, and every answer is labelled **NOT VERIFIED**. The implementation's provider path has fixture coverage only; a live AI provider was not called.
+
 ## What works
 
 - Multi-file, multi-document YAML parsing with per-file limits, located diagnostics, accessible editor tabs, and cross-file selector relationships. Resource identity is API group + kind + namespace + name; duplicates name both declarations.
@@ -47,12 +75,15 @@ The helper binds only an ephemeral `127.0.0.1` port and renders local virtual fi
 - Six pure simulation families: scaling, Pod failure, scheduling, networking, storage, and configuration errors. Every result is labelled Simulated with ordered evidence and unknown runtime states; source YAML and observed state are never changed or invented.
 - Real previous/next configuration summaries cover replicas, resources, relationships, validation, and recursive field paths while omitting scalar values. Sanitized learning-progress JSON is available alongside the other exports.
 - Helm charts with helpers, ordered values overrides, vendored dependencies, release/namespace/version/capability controls, and Kustomize bases/overlays with patches, generators, labels, namespaces, and image transforms render through official SDKs. Real Monaco editing, named render snapshots, visual added/removed/modified diffs, and generated Architecture variants are available in both themes.
+- Explicit kubeconfig/context selection through the separate cluster helper produces observed resources with source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists without unbounded history. Drift reports `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`; stale observations remain visibly stale rather than current.
+- Real PromQL queries return validated Prometheus series or OTLP-produced series exposed by an OpenTelemetry Collector's Prometheus exporter. Provider, recording window, timestamps, values, and warnings remain visible. Prometheus and OpenTelemetry traffic overlays stay distinct, and no-series, empty-point, unresolved, unavailable, and partial states never become healthy zero-traffic claims.
+- Optional OpenAI/Ollama completions use only explicitly selected sanitized drift entries and current telemetry. The exact outbound context is previewed, each request requires consent, and no shell, cluster write, network fetch, project mutation, or other tool exists. AI output cannot verify observation, drift, traffic, or exports.
 
 Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, with explicit warnings. Analysis recomputes the active variant graph rather than applying incremental relationship patches.
 
 ## Provenance and safety
 
-KubeCanvas distinguishes **declared** configuration from **expected** Kubernetes behavior. Expected controllers and Pods are dashed and labelled; they are never presented as observed cluster state. No traffic, health, readiness, endpoints, or runtime status is fabricated.
+KubeCanvas distinguishes **declared** configuration, **expected** Kubernetes behavior, and **observed** state returned by the explicitly selected API server. Expected controllers and Pods are dashed and labelled; static YAML `status` and simulations are never promoted to observations. Telemetry overlays come only from actual returned series. No traffic, health, readiness, endpoints, or runtime status is fabricated when a provider or cluster is absent.
 
 Secret `data` and `stringData` values are redacted at the graph boundary and fail closed for mapping and non-mapping values. Prototype-free cloning also prevents the tested `__proto__` inherited-property disclosure bypass. Diagrams and inventory/relationship reports use allowlisted DTOs without raw Secret configuration. Original YAML and full project exports require explicit per-action confirmation when any exported source may contain Secrets, independently of storage consent. Source YAML remains in memory for editing and those confirmed exports, so the editor and downloaded source can intentionally contain user-supplied Secret values. Do not treat the application as encrypted credential storage.
 
@@ -68,6 +99,10 @@ npm test           # Vitest once
 npm run test:watch # Vitest watch mode
 npm run test:e2e   # Helper-free Playwright workflows and axe checks
 npm run test:e2e:helper # Official helper rendering in both themes + axe
+npm run cluster:dev  # Separate opt-in M6 cluster helper + Vite
+npm run test:e2e:cluster # Real envtest cluster/watch/drift workflows
+npm run test:e2e:telemetry # Real Prometheus + OTLP telemetry workflows
+npm run test:e2e:ai  # Consented AI fixture workflows; no live provider
 npm run test:go    # Native Go helper tests
 npm run test:go:race # Go race tests where CGO/compiler support exists
 npm run vet:go     # Go static analysis
@@ -75,18 +110,16 @@ npm run fmt:go     # Fail if gofmt -l reports a file
 npm run test:bundle # Initial JavaScript and Monaco asset budget
 ```
 
-Verification for this slice:
+Current M6 implementation evidence:
 
-- `npm test`: **409 tests passed in 46 files**, including all M1–M4 checks and the M5 rendering/client/ingestion suites.
-- `npm run typecheck`, `npm run lint`, and `npm run build`: passed.
-- `npm run test:go`, `npm run vet:go`, and `npm run fmt:go`: passed. Linux build/test compilation passed. Race execution was attempted but is unsupported with CGO disabled and no C compiler.
-- `npm run test:e2e`: **80 Playwright tests passed**, including all previous workflows, helper absence, the pending-import race, and worker/Monaco error regressions.
-- `npm run test:e2e:helper`: **10 Playwright tests passed**, covering both renderers/themes, real Monaco comparisons, axe, and responsive widths.
-- `npm run test:bundle`: **244,716 gzip bytes** of initial non-Monaco JavaScript, under the 350,000-byte target; no non-YAML Monaco assets.
-- Production analysis at 500 nodes: **54.1 ms median / 80.5 ms maximum** direct and **62.4 / 100.7 ms** worker. The unchanged main-thread assertion passes with **0 tasks over 100 ms; longest 100 ms**. An immediately preceding identical run reported 1 task at 102 ms; that measured miss is retained in the performance evidence.
-- `npm audit --omit=dev`: **0 vulnerabilities** after pinning the existing transitive DOMPurify package to 3.5.1 with an npm override; Monaco remains 0.58.0. See `docs/DEPENDENCIES.md`.
+- `npm test`: **865 tests passed in 57 files**.
+- `npm run test:e2e`: **81 original helper-free Playwright tests passed**; `npm run test:e2e:helper`: **10 M5 helper tests passed**. These suites retain all earlier workflows.
+- `npm run test:e2e:cluster`: **16 tests passed**; `npm run test:e2e:telemetry`: **4 tests passed**; `npm run test:e2e:ai`: **4 tests passed**. Credential-bearing cluster, telemetry, and AI Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
+- Full native Go tests, `npm run vet:go`, `npm run fmt:go`, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Race execution remains unsupported on this host because CGO is disabled and no C compiler is installed.
+- Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. `npm run test:bundle` passed at **244,859 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
+- Five unchanged 500-node production performance runs passed with longest import/layout tasks of **53, 76, 53, 56, and 58 ms**: **76 ms maximum**, zero tasks over 100 ms. Direct/worker analysis maxima also remained under their separate 200 ms targets. See `docs/M6_PERFORMANCE.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. Independent browser and helper reviews ended with no remaining critical/high/medium findings in their inspected scopes. M6 is not approved. `docs/ACCEPTANCE.md` contains item-by-item evidence and remaining limitations. M6 is not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes, but final integrated security reviews are still pending. **M6 is not accepted.** The live AI provider was not called or verified. Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. M7 is plan-only and not approved.
 
 ## Known limitations
 
