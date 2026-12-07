@@ -12,7 +12,7 @@ This roadmap uses the original **Phase 0–8** numbering. “Implemented” desc
 
 ## Phase 1 — Functioning shell and basic file handling
 
-**Status: Complete for the local-first scope; M2 expanded files and persistence**
+**Status: PARTIAL (historical) — complete for the local-first scope; M2 expanded files and persistence**
 
 - Dark/light workbench, navigation rail, searchable resource explorer, graph/editor/inspector/diagnostics regions.
 - Local Monaco bundle and worker; multi-file YAML editing, source navigation, bounded imports, unsaved-change confirmation, and source download.
