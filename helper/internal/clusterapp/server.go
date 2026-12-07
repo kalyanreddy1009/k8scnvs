@@ -49,11 +49,13 @@ type Server struct {
 	collect            collectorFunc
 	watch              watchFunc
 	telemetryProviders map[string]telemetry.Provider
+	ai                 *aiService
 
 	mu            sync.Mutex
 	active        map[string]context.CancelFunc
 	watchJobs     int
 	telemetryJobs int
+	aiJobs        int
 }
 
 type healthRequest struct {
@@ -105,6 +107,10 @@ func NewServer(config ServerConfig) (*Server, error) {
 	if timeout == 0 {
 		timeout = defaultSnapshotTimeout
 	}
+	configuredAI, err := newAIServiceFromEnvironment()
+	if err != nil {
+		return nil, errors.New("invalid AI provider configuration")
+	}
 	providers := make(map[string]telemetry.Provider, 2)
 	for _, configured := range []struct {
 		id          string
@@ -121,7 +127,7 @@ func NewServer(config ServerConfig) (*Server, error) {
 	}
 	return &Server{
 		origin: config.Origin, host: fmt.Sprintf("127.0.0.1:%d", config.Port), tokenHash: sha256.Sum256([]byte(config.SessionToken)),
-		snapshotTimeout: timeout, collect: cluster.Collect, watch: cluster.Watch, telemetryProviders: providers, active: make(map[string]context.CancelFunc),
+		snapshotTimeout: timeout, collect: cluster.Collect, watch: cluster.Watch, telemetryProviders: providers, ai: configuredAI, active: make(map[string]context.CancelFunc),
 	}, nil
 }
 
@@ -135,7 +141,7 @@ func validBrowserOrigin(origin string) bool {
 
 func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	switch request.URL.Path {
-	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query":
+	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query", "/v1/ai/status", "/v1/ai/complete":
 	default:
 		writeError(writer, http.StatusNotFound, "", failure("NOT_FOUND", "endpoint not found"))
 		return
@@ -186,6 +192,10 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 		server.handleTelemetryProviders(writer, body)
 	case "/v1/telemetry/query":
 		server.handleTelemetryQuery(writer, request, body)
+	case "/v1/ai/status":
+		server.handleAIStatus(writer, body)
+	case "/v1/ai/complete":
+		server.handleAIComplete(writer, request, body)
 	case "/v1/cluster/disconnect":
 		var payload disconnectRequest
 		if decodeStrictJSON(body, &payload) != nil || payload.Version != 1 || payload.Operation != "cluster.disconnect" {
