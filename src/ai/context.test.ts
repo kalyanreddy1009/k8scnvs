@@ -141,6 +141,7 @@ describe('AI sanitized context', () => {
         },
         drift: { status: 'modified', changedPaths: ['spec.replicas'], unknownPaths: [] },
       }],
+      telemetry: [],
     })
     expect(JSON.stringify(context)).not.toContain('"status":{')
     expect(JSON.stringify(context)).not.toContain('annotations')

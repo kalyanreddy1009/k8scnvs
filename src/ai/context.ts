@@ -203,7 +203,8 @@ function validateContext(value: unknown): AIContext {
     throw invalidRequest()
   }
 
-  for (const resource of value.resources) {
+  const normalized = { resources: value.resources, telemetry: value.telemetry ?? [] }
+  for (const resource of normalized.resources) {
     if (!isRecord(resource) || !onlyFields(resource, [
       'id', 'apiVersion', 'kind', 'name', 'namespace', 'labels', 'desired', 'observed', 'observation', 'drift',
     ])) throw invalidRequest()
@@ -245,7 +246,7 @@ function validateContext(value: unknown): AIContext {
     }
   }
 
-  for (const telemetry of value.telemetry ?? []) {
+  for (const telemetry of normalized.telemetry) {
     if (!isRecord(telemetry) || !onlyFields(telemetry, ['provider', 'metric', 'labels', 'points']) ||
       (telemetry.provider !== 'prometheus' && telemetry.provider !== 'opentelemetry')) {
       throw invalidRequest()
@@ -261,10 +262,10 @@ function validateContext(value: unknown): AIContext {
     }
   }
 
-  assertSafeJson(value)
+  assertSafeJson(normalized)
   let serialized: string
   try {
-    serialized = JSON.stringify(value)
+    serialized = JSON.stringify(normalized)
   } catch {
     throw invalidRequest()
   }

@@ -172,7 +172,7 @@ describe('AI completion input and exact transport', () => {
       operation: 'ai.complete',
       question: 'Why did the replicas change?',
       consent: true,
-      context,
+      context: { ...context, telemetry: [] },
     })
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       method: 'POST',
@@ -214,7 +214,7 @@ describe('AI completion input and exact transport', () => {
       operation: 'ai.complete',
       question: 'Why did the replicas change?',
       consent: true,
-      context,
+      context: { ...context, telemetry: [] },
     })
     expect(String(fetchMock.mock.calls[1]?.[1]?.body)).not.toContain('MUTATED-CONTEXT-CANARY')
   })
