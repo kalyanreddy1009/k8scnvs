@@ -500,4 +500,27 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - kind 0.33.0 installed successfully through `Kubernetes.kind`. Docker Desktop 4.101.0 installation failed with exit `2316632070` because its installer requested an administrator/UAC prompt. No elevation, WSL workaround, reboot, or licence workaround was attempted. Envtest work continues; if the blocker remains, final status will be `BLOCKED` with the exact user commands.
 - Separate `cluster:dev` launcher and `/__kubecanvas/cluster-session` pairing route are committed. Ordinary `npm run dev` and M5 `helper:dev` are unchanged.
 
-**In progress:** M6 cluster read path first, then watch/drift, telemetry, AI, and final acceptance. M7 is plan-only.
+**Sequence:** cluster read path and watch/drift are complete; telemetry is in progress, followed by AI and final acceptance. M7 is plan-only.
+
+### Watch and observed drift: complete
+
+- `971c9fb` adds resumable read-only helper watches; `6aca1c5` canonicalizes cluster-scoped observed IDs; `f6e57cb` adds the typed bounded watch client; `1533bc4` connects live observed drift to the Cluster Explorer UI.
+- Real envtest evidence covers bookmarks, resource-version expiry with HTTP `410` and relist, 103-object pagination, chunked relists, and reconnect/resume behavior.
+- Real Chromium coverage drives actual watch `ADDED`, `MODIFIED`, and `DELETED` events in both dark and light themes. The drift projection exposes all six states — `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown` — and handles stale observed snapshots rather than presenting them as current.
+- Independent watch, client, drift, and UI reviews all approved the stage with no open critical/high findings.
+
+### Watch/drift central verification
+
+- `npm test` — **51 files, 615 tests passed**.
+- `npm run test:e2e:cluster -- --reporter=line` — **16 cluster Playwright tests passed**.
+- `npm run test:e2e -- --reporter=line` — **81 original helper-free browser tests passed**.
+- `npm run test:e2e:helper -- --reporter=line` — **10 M5 helper-enabled browser tests passed**.
+- Full Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed; Linux binaries were not executed.
+- Production `npm run build`, `npm run typecheck`, and `npm run lint` exited 0.
+- Existing ResizeObserver, Monaco worker, and chunk messages remained non-fatal warnings; they were not test or gate failures.
+
+**Done:** the M6 watch/drift implementation, real envtest/browser evidence, independent reviews, and central gates above.
+
+**Next / not complete:** telemetry and AI are next and are not complete. kind/Docker end-to-end validation remains blocked by Docker's administrator/UAC requirement. M6 is not accepted.
+
+**M7:** plan-only and not approved.

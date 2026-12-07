@@ -102,3 +102,20 @@ No `docs/FUNCTIONALITY.md` entry was removed. M4 adds the capabilities above and
 ## Inventory difference at M5 completion
 
 No `docs/FUNCTIONALITY.md` entry or earlier test was removed. M5 adds the capabilities above. Related corrections preserve behavior: Monaco models are isolated by workspace/render namespace, helper responses are bounded before JSON parsing, empty renders are explicit, `.env` and extensionless sources are retained, archive Files are size-checked before reading, stale imports cannot cross renderers, render summaries survive the post-commit analysis, renderer tabs support roving keyboard focus, no-warning responses use `warnings: []`, and exact browser preflight does not bypass authentication. Final independent review results and exact commands are recorded in `docs/SECURITY_REVIEW.md`, `docs/ACCEPTANCE.md`, and `WORKLOG.md`.
+
+## M6 watch/drift capabilities and evidence
+
+This section records the completed watch/drift stage only; M6 is not accepted.
+
+| Capability | Implementation and acceptance proof |
+| --- | --- |
+| Resumable read-only watches | `971c9fb` adds helper watches. Real envtest covers bookmarks, HTTP `410` resource-version expiry and relist, 103-object pagination, chunked relists, and reconnect/resume behavior. |
+| Canonical observed identity | `6aca1c5` canonicalizes cluster-scoped observed IDs so drift comparisons use stable resource identity across watch and relist paths. |
+| Typed bounded watch client | `f6e57cb` adds the browser watch client with typed events and bounded processing; independent client review approved it with no open critical/high findings. |
+| Live observed drift and stale handling | `1533bc4` updates Cluster Explorer from actual `ADDED`, `MODIFIED`, and `DELETED` watch events in both themes. Drift exposes `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`; stale observed data is not presented as current. |
+| Independent stage reviews | Watch, client, drift, and UI reviews all approved the completed stage with no open critical/high findings. |
+| Central gates | `npm test`: 51 files, 615 tests passed; cluster Playwright: 16 passed; original helper-free browser suite: 81 passed; M5 helper-enabled suite: 10 passed. Full Go tests, vet, gofmt, module-tidy verification, Linux build/test-package compilation, production build, typecheck, and lint passed. Linux binaries were not executed. Existing ResizeObserver, Monaco worker, and chunk messages were non-fatal warnings, not failures. |
+
+## Inventory difference at M6 watch/drift completion
+
+No earlier functionality entry or evidence was removed. Telemetry and AI remain next and are not complete. kind/Docker end-to-end validation remains blocked by Docker's administrator/UAC requirement. M6 acceptance is still pending, and M7 remains plan-only and not approved.
