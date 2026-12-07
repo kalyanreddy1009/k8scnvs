@@ -57,7 +57,7 @@ Verification observed: `go version go1.27.4 windows/amd64`, `helm v3.20.0+gb2e43
 
 ## M5 Go modules
 
-The helper uses no web framework and never executes Helm, Kustomize, kubectl, or a shell for rendering. Five direct modules are pinned in `helper/go.mod`:
+The helper uses no web framework and never executes Helm, Kustomize, kubectl, or a shell for rendering. M5 added five direct modules, pinned in `helper/go.mod`:
 
 | Module | Version | Licence | Why it is needed |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ The helper uses no web framework and never executes Helm, Kustomize, kubectl, or
 | `sigs.k8s.io/yaml` | v1.6.0 | Apache-2.0 | Kubernetes YAML decoding and rendered Secret redaction. |
 | `golang.org/x/sys` | v0.48.0 | BSD-3-Clause | Native Windows DACL, reparse-point and Job Object controls. |
 
-`docs/M5_GO_DEPENDENCIES.md` records **all 117 declared direct and transitive modules** with pinned versions, licences and reasons. The inventory is reproducible with `node scripts/go-dependencies.mjs --output docs/M5_GO_DEPENDENCIES.md`; its licence classifier also has a `--self-check` gate. No licence was left unknown.
+`docs/M5_GO_DEPENDENCIES.md` records **all 136 declared direct and transitive modules** with pinned versions, licences and reasons. The inventory is reproducible with `node scripts/go-dependencies.mjs --output docs/M5_GO_DEPENDENCIES.md`; its licence classifier also has a `--self-check` gate. No licence was left unknown.
 
 One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-589584f1c912` (Apache-2.0): Kustomize's newer commit otherwise causes structured-merge-diff v6/v7 API conflicts with Helm's Kubernetes modules. The required Helm/Kustomize versions remain unchanged.
 
@@ -84,6 +84,17 @@ One indirect replacement aligns `k8s.io/kube-openapi` to `v0.0.0-20250910181357-
 | kind | 0.33.0 | Apache-2.0 | `Kubernetes.kind` winget; SHA-256 `4b22adaa135368c5a465d56bbd8e520cbea87272a06ca00b6078e7b81515c9fc` | Real workload/owner/EndpointSlice checks if Docker is available. Installed successfully. |
 
 Envtest assets are at `%LOCALAPPDATA%\kubebuilder-envtest\k8s\1.37.0-windows-amd64`. The download logged a non-fatal archive-removal error on Windows, but the published SHA-512 was independently recomputed and matched, and `setup-envtest use -i` resolves the extracted directory. Telemetry binaries are under ignored `tools/m6/`; `node scripts/install-m6-tools.mjs --offline` verifies the downloaded archives before extraction. No telemetry service is started by default.
+
+### M6 Go modules
+
+| Module | Version | Purpose |
+| --- | --- | --- |
+| `github.com/prometheus/client_golang` | v1.24.0 | Real Prometheus test instrumentation. |
+| `go.opentelemetry.io/otel` | v1.44.0 | OpenTelemetry API for real OTLP fixture export. |
+| `go.opentelemetry.io/otel/metric` | v1.44.0 | OpenTelemetry metric instruments for real OTLP fixture export. |
+| `go.opentelemetry.io/otel/sdk/metric` | v1.44.0 | OpenTelemetry metric SDK and reader for real OTLP fixture export. |
+| `go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp` | v1.44.0 | OTLP/HTTP metric exporter for real OTLP fixture export. |
+| `golang.org/x/text` | v0.40.0 | Direct NFKC and format-sensitive normalization for AI payload trust boundaries. |
 
 ## DOMPurify security override — M5 final
 
