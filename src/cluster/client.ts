@@ -24,6 +24,8 @@ const MAX_WATCH_EVENTS = 1024
 const MAX_RECONNECT_STATUS_CHARS = 512
 const PAIRING_TIMEOUT_MS = 10_000
 const SNAPSHOT_TIMEOUT_MS = 15_000
+const TELEMETRY_QUERY_TIMEOUT_MS = 8_000
+const MAX_TELEMETRY_JSON_BYTES = 1024 * 1024
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
 const MAX_UINT64 = '18446744073709551615'
 const REQUEST_FAILED_MESSAGE = 'The local cluster helper could not complete the request.'
@@ -515,6 +517,62 @@ async function bestEffortDisconnect(pairing: ClusterPairing): Promise<void> {
     // Disconnection is best-effort; preserve the caller's AbortError.
   } finally {
     deadline.dispose()
+  }
+}
+
+export async function requestTelemetry(
+  operation: 'telemetry.providers' | 'telemetry.query',
+  envelope: Record<string, unknown>,
+  parentSignal?: AbortSignal,
+): Promise<unknown> {
+  if (operation !== 'telemetry.providers' && operation !== 'telemetry.query') throw requestFailed(false)
+  const isQuery = operation === 'telemetry.query'
+  const jobId = isQuery && typeof envelope.jobId === 'string' ? envelope.jobId : undefined
+  let pairing: ClusterPairing | undefined
+
+  try {
+    pairing = await getPairing(parentSignal)
+    const deadline = createDeadline(isQuery ? TELEMETRY_QUERY_TIMEOUT_MS : PAIRING_TIMEOUT_MS, parentSignal)
+    try {
+      const response = await withAbort(postJson(
+        pairing,
+        isQuery ? '/v1/telemetry/query' : '/v1/telemetry/providers',
+        envelope,
+        deadline.signal,
+      ), deadline.signal)
+      if (response.status === 401 || response.status === 403) clearPairing()
+      if (!response.ok) throw await responseError(response, jobId, deadline.signal)
+      const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+      if (contentType !== 'application/json') {
+        void cancelBody(response.body)
+        throw invalidResponse()
+      }
+      const body = await readJson(response, MAX_TELEMETRY_JSON_BYTES, deadline.signal)
+      if (isRecord(body) && (body.status === 'failed' || body.status === 'cancelled')) {
+        throw nestedResponseError(body, response.status, jobId)
+      }
+      return body
+    } catch (error) {
+      if (deadline.expired()) throw timeout()
+      if (isAbort(error, parentSignal)) throw abortError()
+      if (error instanceof ResponseSizeError) throw invalidResponse()
+      if (error instanceof ClusterError) throw error
+      clearPairing()
+      throw requestFailed()
+    } finally {
+      deadline.dispose()
+    }
+  } catch (error) {
+    if (isAbort(error, parentSignal)) {
+      if (isQuery && pairing) await bestEffortDisconnect(pairing)
+      throw new DOMException(
+        isQuery ? 'Local telemetry query was cancelled.' : 'Local telemetry provider discovery was cancelled.',
+        'AbortError',
+      )
+    }
+    if (error instanceof ClusterError) throw error
+    clearPairing()
+    throw requestFailed()
   }
 }
 
