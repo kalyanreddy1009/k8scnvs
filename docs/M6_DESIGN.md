@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: implemented; final integrated security reviews and M6 acceptance are pending. M7 is plan-only and not approved.** Independent component reviews approved their scopes. Envtest is the real API-server test bed. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. No live AI provider was called or verified.
+**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Independent component reviews approved their scopes, but final integrated reviewers repeatedly returned HTTP 429/overload and did not issue a verdict. Envtest is the real API-server test bed. Docker CLI 4.101.0 and kind 0.33.0 are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. A fresh AI rerun is also **BLOCKED** by the user's real Ollama listener on `127.0.0.1:11434`, which was not stopped or taken over. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 

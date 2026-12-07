@@ -548,6 +548,11 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Go race remains unsupported on this host because CGO is disabled and no C compiler is installed.
 - Production build, typecheck, lint, and bundle checks passed. Initial JavaScript is **244,859 gzip bytes**, below the 350,000-byte limit, with no forbidden Monaco languages/workers.
 - Five unchanged 500-node production performance runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis maxima remained below their separate 200 ms targets; exact results are in `docs/M6_PERFORMANCE.md`.
-- Independent component reviews for the implemented cluster/watch/drift, telemetry, and AI scopes all approved. **Final integrated security reviews are still pending; this is not final acceptance.**
+- Independent component reviews for the implemented cluster/watch/drift, telemetry, and AI scopes all approved. Repeated final integrated review attempts returned provider HTTP 429/overload errors, so an integrated independent verdict is **BLOCKED**, not inferred from failed reviewers.
 
-**Current status:** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above, but **M6 is NOT accepted**. A live AI provider was not called or verified. Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine, so kind checks are **BLOCKED**. M7 remains plan-only and not approved.
+### Post-reboot acceptance result
+
+- Reruns confirmed **81/81 original browser**, **10/10 M5 helper**, **16/16 cluster**, and **4/4 real telemetry** tests. Full unit/static/Go/module/Linux compilation checks also passed. The complete pre-reboot AI matrix passed **4/4**.
+- A fresh AI rerun is **BLOCKED** because the user's real `ollama.exe` is listening on `127.0.0.1:11434`; it was not stopped or taken over. The user must stop that listener temporarily or approve a separately configured live-provider run before the fixture can bind the required port.
+
+**Current status: BLOCKED.** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above, but **M6 is NOT accepted**. A live AI provider was not called or verified. Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine, so kind checks are also **BLOCKED**. Final integrated reviews remain unavailable due provider overload. M7 remains plan-only and not approved.

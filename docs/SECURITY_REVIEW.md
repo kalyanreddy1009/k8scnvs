@@ -93,3 +93,29 @@ The independent browser/API/Secret review found **no critical or high findings**
 Earlier review attempts hit provider queue/overload failures and were retried rather than skipped. **Final independent helper verdict at `8d39277`: CLOSED — no critical, high, or medium findings remain in the inspected scope.** The reviewer verified rejection of every YAML alias/merge key before redaction or serialization, including the previous merged-field and case-sensitive merge triggers. Reviewers worked statically; main-session tests were executed separately.
 
 **M5 is accepted.** Native Go tests/vet/gofmt/tidy and Linux compilation, 409 unit/component tests, 80 helper-free browser tests, 10 helper-enabled browser tests, production assertions, and `npm audit --omit=dev` with 0 vulnerabilities all pass on the final candidate.
+
+# M6 cluster, credential, Secret, telemetry and AI review
+
+## Component review results
+
+Independent read-only component reviews inspected the M6 helper, typed clients, drift/watch UI, telemetry providers/UI, AI adapters/client/panel, and real envtest/Prometheus/OTLP/provider fixtures. Every reviewed component reached **APPROVE with no open critical/high finding** before integration. Main-session tests were executed separately from those reviews.
+
+| Area | Independent findings and closed remediation |
+| --- | --- |
+| Cluster read/watch | Fixed synthetic initial-event resourceVersion ordering that could drop existing objects; envelope-aware ordered RELIST chunks with one exact timestamp per relist; real 103-object paginated 410 relist/resume; bounded normal-close reconnects and stale-bookmark filtering. Final watch review found no critical/high/medium findings. |
+| Observed identity and lifecycle | Canonicalized cluster-scoped IDs to `<cluster>` while preserving an empty observed namespace. Serialized refresh/start/disconnect behind the exact in-flight watch cleanup promise and locked controls through disconnect. Final client/UI reviews found no remaining critical/high findings. |
+| Desired/observed drift | Closed observed-only and snapshot staleness, admission-sidecar positional false drift, custom-API-group default suppression, required per-resource state labels, and relative initContainer ordering. Final drift review approved all six states and Secret/value safety. |
+| Telemetry | Closed destination/transport/DTO/cap issues, strict metric syntax with only an exact empty-name exception for real function results, full nanosecond timestamp handling, unnamed-rate presentation, and trace retention that could otherwise persist uploaded kubeconfigs/session tokens. Both credential-bearing cluster and telemetry configs now use `trace: 'off'`. |
+| AI/provider boundary | Closed post-validation mutation, Unicode-escaped/nested/forbidden payload keys, NFKC/format-character bypasses, canonical-ID/provenance failures, pre-aborted disconnect side effects, quoted embedded JSON reaching the provider, duplicate AI-status keys, and UTF-8 question limits. Exact OpenAI/Ollama local payload tests and independent backend/client/panel reviews found no remaining critical/high findings. |
+| AI browser evidence | Real Monaco/envtest plus a private Ollama-compatible fixture proves exact raw sanitized payloads, observed UID/resourceVersion/timestamps, fresh consent/reset, unverified output, Secret zero-call rejection, axe, responsive layouts, and cleanup. The negative fixture now starts from a valid grounded request and mutates only the field under test. |
+
+## Final integrated verdict and blockers
+
+**Verdict: BLOCKED — an integrated independent verdict could not be completed.** Repeated final cluster and AI review attempts returned provider HTTP 429/overload errors. Those infrastructure failures are not approvals, and this document does not claim that no critical/high findings remain based on a failed reviewer. The component approvals above remain valid for their inspected scopes.
+
+Two environment blockers also prevent a complete current acceptance matrix:
+
+- Docker CLI 4.101.0 and kind 0.33.0 are installed, but `docker info` cannot reach the Docker Desktop Linux engine. Required kind real-Pod/RBAC/watch checks are **BLOCKED** pending user completion of Docker Desktop/UAC/licence/WSL setup.
+- The post-reboot AI rerun cannot bind `127.0.0.1:11434` because the user's real `ollama.exe` is already listening. It was not stopped or taken over. The earlier full AI matrix passed 4/4; a fresh rerun requires the user to stop that listener temporarily or approve a separately configured live-provider run.
+
+Main-session evidence otherwise includes 865 unit tests, 81 original browser tests, 10 M5 helper tests, 16 cluster tests, four real telemetry tests, four AI tests from the complete pre-reboot matrix, full Go/vet/gofmt/tidy/module verification, Linux compilation, production build/bundle/audit, and five production runs with a 76 ms maximum longest task. Live AI remains **NOT VERIFIED**. M6 is **not accepted**, and no M7 work has started.

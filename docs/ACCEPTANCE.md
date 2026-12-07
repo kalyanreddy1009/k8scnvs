@@ -440,6 +440,22 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 - Cold-offline installation and exhaustive reduced-motion/Monaco audits remain outside acceptance. The final transitive DOMPurify override is 3.5.1 (Apache-2.0); `npm audit --omit=dev` reports **0 vulnerabilities** and Monaco remains 0.58.0.
 - Full helper-free runs emitted a separate `ResizeObserver loop completed with undelivered notifications` warning during the second-tab persistence workflow. All 80 tests passed and the original worker error did not recur. The isolated second-tab regression passed with no `pageerror`; the longer-sequence warning's root is unconfirmed.
 
-## M6 boundary
+## M6 implementation evidence and acceptance boundary
 
-No M6 implementation is approved. `docs/M6_DESIGN.md` is a proposal only and starts no dependency or implementation work.
+M6 implements a separate opt-in cluster helper, read-only observed snapshots, resumable watches, six-state desired/observed drift, real Prometheus/OpenTelemetry telemetry, and consented OpenAI/Ollama AI. M1–M5 behavior is retained. M6 is **not accepted**.
+
+Executed against the current implementation:
+
+- `npm test`: **57 files, 865 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,859 initial gzip bytes** pass.
+- `npm audit --omit=dev`: **0 vulnerabilities**. `go vet ./...`, `go test ./... -count=1`, `go mod tidy -diff`, `go mod verify`, gofmt, and Linux build/test-package compilation pass; Linux binaries were not executed and race remains unsupported on this host.
+- Playwright: **81/81 original**, **10/10 M5 helper**, **16/16 cluster**, **4/4 real telemetry**, and **4/4 AI** tests passed in the complete pre-reboot matrix. The current post-reboot rerun confirms **81/81**, **10/10**, **16/16**, and **4/4 telemetry** again.
+- Real envtest covers restrictive RBAC, forbidden Secret access, actual LIST resourceVersions, bookmarks, reconnect/resume, HTTP `410`, 103-object pagination, bounded chunked relists, and cleanup. Real Prometheus and OTLP/Collector integration covers actual counter/histogram series and range queries. AI fixtures prove exact sanitized outbound payloads, fresh consent, no tools, and Secret zero-call rejection.
+- Five consecutive unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, zero tasks over 100 ms. See `docs/M6_PERFORMANCE.md`.
+
+Current blockers:
+
+- Docker CLI **4.101.0** and kind **0.33.0** are installed, but `docker info` cannot reach the Docker Desktop Linux engine. Required kind real-Pod/RBAC/watch checks are **BLOCKED**, not passed or silently skipped. User completion of Docker Desktop/UAC/licence/WSL setup is required before those checks can run.
+- The post-reboot AI rerun cannot bind `127.0.0.1:11434` because the user's real `ollama.exe` is already listening there. The process was not stopped or taken over. The earlier complete matrix passed 4/4 AI tests, but a fresh full-matrix AI rerun requires the user to stop that listener temporarily or approve a separately configured live-provider run.
+- Final independent integrated reviews have repeatedly returned provider HTTP 429/overload responses. All independent component reviews approved their inspected scopes, but an integrated independent verdict is **not yet available** and is not inferred from those failures.
+
+`docs/FUNCTIONALITY.md` retains every earlier entry and appends M6 capabilities and evidence. No test was removed or weakened; the documentation-only Phase 1 marker regression was fixed and rerun. Live AI remains **NOT VERIFIED**. M7 is not approved and no M7 work has started.

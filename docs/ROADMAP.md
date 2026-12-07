@@ -297,7 +297,7 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 
 - The separate opt-in cluster helper/session, read-only observed snapshots, resumable watches, six-state drift, real Prometheus/OTLP telemetry, and consented OpenAI/Ollama AI are implemented. Cluster access remains discovery/Get/List/Watch only with no Secret resources; AI has no tools and remains **NOT VERIFIED**.
 - Current gates: **57 files / 865 unit tests**, **81 original helper-free browser**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests passed. Full Go tests/vet/gofmt/tidy verification and Linux compile checks passed. Production build/typecheck/lint/bundle passed. Five production longest tasks were **53/76/53/56/58 ms**, maximum **76 ms**, with zero over 100 ms.
-- Independent component reviews all approved their scopes. **Final integrated security reviews are pending, so M6 is not accepted.** No live AI provider was called or verified.
-- Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine; kind checks are **BLOCKED**. Credential-bearing M6 Playwright suites use `trace: 'off'`.
+- Independent component reviews all approved their scopes. Final integrated reviewers repeatedly returned HTTP 429/overload, so an integrated verdict is **BLOCKED**, not inferred. No live AI provider was called or verified.
+- Docker CLI **4.101.0** and kind **0.33.0** are present, but `docker info` cannot reach a Linux engine; kind checks are **BLOCKED**. A fresh AI rerun is also **BLOCKED** by the user's real Ollama listener on `127.0.0.1:11434`, which was not stopped. Credential-bearing M6 Playwright suites use `trace: 'off'`.
 
 **M7 remains plan-only and not approved; no M7 implementation is authorized.**
