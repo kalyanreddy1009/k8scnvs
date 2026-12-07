@@ -18,6 +18,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/validation"
 	"kubecanvas.local/helper/internal/cluster"
+	"kubecanvas.local/helper/internal/telemetry"
 )
 
 const (
@@ -29,26 +30,30 @@ const (
 var jobIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 type ServerConfig struct {
-	Origin          string
-	SessionToken    string
-	Port            int
-	SnapshotTimeout time.Duration
+	Origin                    string
+	SessionToken              string
+	Port                      int
+	SnapshotTimeout           time.Duration
+	TelemetryPrometheusURL    string
+	TelemetryOpenTelemetryURL string
 }
 
 type collectorFunc func(context.Context, string, string, string) (*cluster.Result, *cluster.Error)
 type watchFunc func(context.Context, cluster.WatchRequest, func(cluster.WatchEvent) bool) *cluster.Error
 
 type Server struct {
-	origin          string
-	host            string
-	tokenHash       [sha256.Size]byte
-	snapshotTimeout time.Duration
-	collect         collectorFunc
-	watch           watchFunc
+	origin             string
+	host               string
+	tokenHash          [sha256.Size]byte
+	snapshotTimeout    time.Duration
+	collect            collectorFunc
+	watch              watchFunc
+	telemetryProviders map[string]telemetry.Provider
 
-	mu        sync.Mutex
-	active    map[string]context.CancelFunc
-	watchJobs int
+	mu            sync.Mutex
+	active        map[string]context.CancelFunc
+	watchJobs     int
+	telemetryJobs int
 }
 
 type healthRequest struct {
@@ -100,9 +105,23 @@ func NewServer(config ServerConfig) (*Server, error) {
 	if timeout == 0 {
 		timeout = defaultSnapshotTimeout
 	}
+	providers := make(map[string]telemetry.Provider, 2)
+	for _, configured := range []struct {
+		id          string
+		destination string
+	}{{telemetry.ProviderPrometheus, config.TelemetryPrometheusURL}, {telemetry.ProviderOpenTelemetry, config.TelemetryOpenTelemetryURL}} {
+		if configured.destination == "" {
+			continue
+		}
+		provider, err := telemetry.NewPrometheusProvider(configured.id, configured.destination)
+		if err != nil {
+			return nil, errors.New("invalid telemetry destination")
+		}
+		providers[configured.id] = provider
+	}
 	return &Server{
 		origin: config.Origin, host: fmt.Sprintf("127.0.0.1:%d", config.Port), tokenHash: sha256.Sum256([]byte(config.SessionToken)),
-		snapshotTimeout: timeout, collect: cluster.Collect, watch: cluster.Watch, active: make(map[string]context.CancelFunc),
+		snapshotTimeout: timeout, collect: cluster.Collect, watch: cluster.Watch, telemetryProviders: providers, active: make(map[string]context.CancelFunc),
 	}, nil
 }
 
@@ -116,7 +135,7 @@ func validBrowserOrigin(origin string) bool {
 
 func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	switch request.URL.Path {
-	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect":
+	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query":
 	default:
 		writeError(writer, http.StatusNotFound, "", failure("NOT_FOUND", "endpoint not found"))
 		return
@@ -163,6 +182,10 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 		server.handleSnapshot(writer, request, body)
 	case "/v1/cluster/watch":
 		server.handleWatch(writer, request, body)
+	case "/v1/telemetry/providers":
+		server.handleTelemetryProviders(writer, body)
+	case "/v1/telemetry/query":
+		server.handleTelemetryQuery(writer, request, body)
 	case "/v1/cluster/disconnect":
 		var payload disconnectRequest
 		if decodeStrictJSON(body, &payload) != nil || payload.Version != 1 || payload.Operation != "cluster.disconnect" {
@@ -335,10 +358,12 @@ func errorHTTPStatus(err *cluster.Error) int {
 		return http.StatusConflict
 	case "WATCH_LIMIT":
 		return http.StatusTooManyRequests
-	case "CLUSTER_UNAUTHORIZED":
+	case "CLUSTER_UNAUTHORIZED", "TELEMETRY_UNAUTHORIZED":
 		return http.StatusForbidden
-	case "CLUSTER_UNAVAILABLE":
+	case "CLUSTER_UNAVAILABLE", "TELEMETRY_UNAVAILABLE":
 		return http.StatusBadGateway
+	case "TELEMETRY_LIMIT":
+		return http.StatusUnprocessableEntity
 	case "INVALID_REQUEST", "INVALID_KUBECONFIG", "UNKNOWN_CONTEXT", "INVALID_NAMESPACE", "REQUEST_TOO_LARGE":
 		return http.StatusBadRequest
 	case "RESPONSE_TOO_LARGE", "COLLECTION_FAILED":

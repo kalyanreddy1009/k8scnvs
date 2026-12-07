@@ -94,13 +94,24 @@ func TestStartupRejectsInvalidOptionsAndWorkerMode(t *testing.T) {
 	}
 }
 
+func TestStartHelperRejectsInvalidTelemetryDestinations(t *testing.T) {
+	sessionPath := filepath.Join(t.TempDir(), "session.json")
+	if running, err := startHelperWithTelemetry(testOrigin, sessionPath, 0, "http://localhost:9090", "", io.Discard); err == nil {
+		_ = running.Close()
+		t.Fatal("DNS telemetry destination was accepted")
+	}
+	if _, err := os.Stat(sessionPath); !os.IsNotExist(err) {
+		t.Fatal("failed startup wrote a session pairing")
+	}
+}
+
 func TestMainExposesOnlyClusterStartupFlags(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Main([]string{"--help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("help returned %d", code)
 	}
 	help := stderr.String()
-	for _, flag := range []string{"-origin", "-session-file", "-port"} {
+	for _, flag := range []string{"-origin", "-session-file", "-port", "-telemetry-prometheus-url", "-telemetry-opentelemetry-url"} {
 		if !strings.Contains(help, flag) {
 			t.Fatalf("startup flag %s missing", flag)
 		}

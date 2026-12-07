@@ -41,6 +41,10 @@ func generateSessionToken() (string, error) {
 }
 
 func startHelper(origin, sessionPath string, port int, output io.Writer) (*runningHelper, error) {
+	return startHelperWithTelemetry(origin, sessionPath, port, "", "", output)
+}
+
+func startHelperWithTelemetry(origin, sessionPath string, port int, prometheusURL, openTelemetryURL string, output io.Writer) (*runningHelper, error) {
 	if !validBrowserOrigin(origin) || sessionPath == "" || port < 0 || port > 65535 {
 		return nil, errors.New("invalid cluster helper startup options")
 	}
@@ -59,7 +63,7 @@ func startHelper(origin, sessionPath string, port int, output io.Writer) (*runni
 		return nil, errors.New("could not generate session authentication")
 	}
 	actualPort := listener.Addr().(*net.TCPAddr).Port
-	application, err := NewServer(ServerConfig{Origin: origin, SessionToken: token, Port: actualPort})
+	application, err := NewServer(ServerConfig{Origin: origin, SessionToken: token, Port: actualPort, TelemetryPrometheusURL: prometheusURL, TelemetryOpenTelemetryURL: openTelemetryURL})
 	if err != nil {
 		return nil, errors.New("could not initialize the cluster helper")
 	}
@@ -102,6 +106,8 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	origin := flags.String("origin", "", "exact browser origin")
 	sessionPath := flags.String("session-file", "", "private session pairing file")
 	port := flags.Int("port", 0, "loopback port (0 selects an ephemeral port)")
+	prometheusURL := flags.String("telemetry-prometheus-url", "", "approved literal-loopback Prometheus origin with explicit port")
+	openTelemetryURL := flags.String("telemetry-opentelemetry-url", "", "approved literal-loopback OpenTelemetry Prometheus origin with explicit port")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -112,7 +118,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "unexpected positional arguments")
 		return 2
 	}
-	running, err := startHelper(*origin, *sessionPath, *port, stdout)
+	running, err := startHelperWithTelemetry(*origin, *sessionPath, *port, *prometheusURL, *openTelemetryURL, stdout)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "cluster helper startup failed")
 		return 1
