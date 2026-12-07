@@ -5,6 +5,8 @@ import type {
   ClusterSnapshot,
   ClusterSnapshotInput,
   ClusterWarning,
+  ClusterWatchEvent,
+  ClusterWatchInput,
   ObservedResource,
 } from './types'
 
@@ -16,10 +18,56 @@ const MAX_RAW_SOURCE_BYTES = 8 * 1024 * 1024
 const MAX_RESOURCES = 500
 const MAX_WARNINGS = 32
 const MAX_WARNING_MESSAGE_CHARS = 512
+const MAX_WATCH_EVENT_BYTES = 1024 * 1024
+const MAX_WATCH_CONNECTION_BYTES = 9 * 1024 * 1024
+const MAX_WATCH_EVENTS = 1024
+const MAX_RECONNECT_STATUS_CHARS = 512
 const PAIRING_TIMEOUT_MS = 10_000
 const SNAPSHOT_TIMEOUT_MS = 15_000
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/
+const MAX_UINT64 = '18446744073709551615'
 const REQUEST_FAILED_MESSAGE = 'The local cluster helper could not complete the request.'
+const READ_RESOURCES = new Map<string, { apiVersion: string; kind: string }>([
+  ['v1/pods', { apiVersion: 'v1', kind: 'Pod' }],
+  ['v1/services', { apiVersion: 'v1', kind: 'Service' }],
+  ['v1/nodes', { apiVersion: 'v1', kind: 'Node' }],
+  ['v1/namespaces', { apiVersion: 'v1', kind: 'Namespace' }],
+  ['v1/configmaps', { apiVersion: 'v1', kind: 'ConfigMap' }],
+  ['v1/persistentvolumeclaims', { apiVersion: 'v1', kind: 'PersistentVolumeClaim' }],
+  ['v1/persistentvolumes', { apiVersion: 'v1', kind: 'PersistentVolume' }],
+  ['v1/serviceaccounts', { apiVersion: 'v1', kind: 'ServiceAccount' }],
+  ['v1/resourcequotas', { apiVersion: 'v1', kind: 'ResourceQuota' }],
+  ['v1/limitranges', { apiVersion: 'v1', kind: 'LimitRange' }],
+  ['apps/v1/deployments', { apiVersion: 'apps/v1', kind: 'Deployment' }],
+  ['apps/v1/replicasets', { apiVersion: 'apps/v1', kind: 'ReplicaSet' }],
+  ['apps/v1/statefulsets', { apiVersion: 'apps/v1', kind: 'StatefulSet' }],
+  ['apps/v1/daemonsets', { apiVersion: 'apps/v1', kind: 'DaemonSet' }],
+  ['apps/v1/jobs', { apiVersion: 'apps/v1', kind: 'Job' }],
+  ['batch/v1/jobs', { apiVersion: 'batch/v1', kind: 'Job' }],
+  ['batch/v1/cronjobs', { apiVersion: 'batch/v1', kind: 'CronJob' }],
+  ['discovery.k8s.io/v1/endpointslices', { apiVersion: 'discovery.k8s.io/v1', kind: 'EndpointSlice' }],
+  ['networking.k8s.io/v1/ingresses', { apiVersion: 'networking.k8s.io/v1', kind: 'Ingress' }],
+  ['networking.k8s.io/v1/networkpolicies', { apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy' }],
+  ['storage.k8s.io/v1/storageclasses', { apiVersion: 'storage.k8s.io/v1', kind: 'StorageClass' }],
+  ['autoscaling/v2/horizontalpodautoscalers', { apiVersion: 'autoscaling/v2', kind: 'HorizontalPodAutoscaler' }],
+  ['scheduling.k8s.io/v1/priorityclasses', { apiVersion: 'scheduling/v1', kind: 'PriorityClass' }],
+  ['rbac.authorization.k8s.io/v1/roles', { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'Role' }],
+  ['rbac.authorization.k8s.io/v1/rolebindings', { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'RoleBinding' }],
+  ['rbac.authorization.k8s.io/v1/clusterroles', { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'ClusterRole' }],
+  ['rbac.authorization.k8s.io/v1/clusterrolebindings', {
+    apiVersion: 'rbac.authorization.k8s.io/v1',
+    kind: 'ClusterRoleBinding',
+  }],
+])
+
+export function clusterResourceGvr(
+  resource: Pick<ObservedResource, 'apiVersion' | 'kind'>,
+): string | undefined {
+  for (const [gvr, allowed] of READ_RESOURCES) {
+    if (allowed.apiVersion === resource.apiVersion && allowed.kind === resource.kind) return gvr
+  }
+  return undefined
+}
 
 interface ClusterPairing {
   origin: string
@@ -338,51 +386,96 @@ function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
-function validateSnapshot(value: unknown, jobId: string, context: string): ClusterSnapshot {
-  if (!isRecord(value) || value.jobId !== jobId || value.status !== 'complete' ||
-    !Array.isArray(value.resources) || !Array.isArray(value.warnings) || !isRecord(value.provenance) ||
-    value.provenance.context !== context || !nonEmptyString(value.provenance.serverVersion) ||
-    !nonEmptyString(value.provenance.observedAt) ||
-    !nonEmptyString(value.provenance.collectionStartedAt) ||
-    !nonEmptyString(value.provenance.collectionCompletedAt) ||
-    value.resources.length > MAX_RESOURCES || value.warnings.length > MAX_WARNINGS) throw invalidResponse()
+function validResourceVersion(value: unknown): value is string {
+  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) &&
+    (value.length < MAX_UINT64.length ||
+      (value.length === MAX_UINT64.length && value <= MAX_UINT64))
+}
 
+function validateResourceVersions(value: unknown): Record<string, string> {
+  if (!isRecord(value)) throw invalidResponse()
+  const resourceVersions: Record<string, string> = {}
+  for (const [gvr, resourceVersion] of Object.entries(value)) {
+    if (!READ_RESOURCES.has(gvr) || !validResourceVersion(resourceVersion)) throw invalidResponse()
+    resourceVersions[gvr] = resourceVersion
+  }
+  return resourceVersions
+}
+
+function validateObservedResource(
+  entry: unknown,
+  context: string,
+  expectedType?: { apiVersion: string; kind: string },
+): ObservedResource {
+  if (!isRecord(entry) || !validApiVersion(entry.apiVersion) || !validPathSegment(entry.kind) ||
+    !validPathSegment(entry.name) || typeof entry.namespace !== 'string' ||
+    (entry.namespace !== '' && !validPathSegment(entry.namespace)) ||
+    !nonEmptyString(entry.id) || !nonEmptyString(entry.uid) ||
+    !validResourceVersion(entry.resourceVersion) || typeof entry.generation !== 'number' ||
+    !Number.isFinite(entry.generation) || !nonEmptyString(entry.observedAt) ||
+    entry.source !== 'cluster' || entry.context !== context || !isRecord(entry.raw) ||
+    entry.kind.toLowerCase() === 'secret' || entry.kind.toLowerCase() === 'secretlist' ||
+    entry.id !== expectedResourceId(entry.apiVersion, entry.kind, entry.namespace, entry.name) ||
+    (expectedType !== undefined &&
+      (entry.apiVersion !== expectedType.apiVersion || entry.kind !== expectedType.kind))) {
+    throw invalidResponse()
+  }
+  const metadata = entry.raw.metadata
+  if (entry.raw.apiVersion !== entry.apiVersion || entry.raw.kind !== entry.kind ||
+    !isRecord(metadata) || metadata.name !== entry.name ||
+    (metadata.namespace !== undefined && typeof metadata.namespace !== 'string') ||
+    (metadata.namespace ?? '') !== entry.namespace) throw invalidResponse()
+  return {
+    id: entry.id,
+    apiVersion: entry.apiVersion,
+    kind: entry.kind,
+    name: entry.name,
+    namespace: entry.namespace,
+    uid: entry.uid,
+    resourceVersion: entry.resourceVersion,
+    generation: entry.generation,
+    observedAt: entry.observedAt,
+    source: 'cluster',
+    context: entry.context,
+    raw: entry.raw,
+  }
+}
+
+function validateObservedResources(
+  value: unknown,
+  context: string,
+  expectedType?: { apiVersion: string; kind: string },
+  options: { identities?: Set<string>; rawBytes?: number } = {},
+): { resources: ObservedResource[]; rawBytes: number } {
+  if (!Array.isArray(value) || value.length > MAX_RESOURCES) throw invalidResponse()
   const encoder = new TextEncoder()
-  let totalRawBytes = 0
-  const resources: ObservedResource[] = value.resources.map((entry) => {
-    if (!isRecord(entry) || !validApiVersion(entry.apiVersion) || !validPathSegment(entry.kind) ||
-      !validPathSegment(entry.name) || typeof entry.namespace !== 'string' ||
-      (entry.namespace !== '' && !validPathSegment(entry.namespace)) ||
-      !nonEmptyString(entry.id) || !nonEmptyString(entry.uid) ||
-      !nonEmptyString(entry.resourceVersion) || typeof entry.generation !== 'number' ||
-      !Number.isFinite(entry.generation) || !nonEmptyString(entry.observedAt) ||
-      entry.source !== 'cluster' || entry.context !== context || !isRecord(entry.raw) ||
-      entry.kind.toLowerCase() === 'secret' || entry.kind.toLowerCase() === 'secretlist' ||
-      entry.id !== expectedResourceId(entry.apiVersion, entry.kind, entry.namespace, entry.name)) {
-      throw invalidResponse()
-    }
+  let totalRawBytes = options.rawBytes ?? 0
+  const resources = value.map((entry) => {
+    const resource = validateObservedResource(entry, context, expectedType)
+    if (options.identities?.has(resource.id)) throw invalidResponse()
+    options.identities?.add(resource.id)
     try {
-      totalRawBytes += encoder.encode(JSON.stringify(entry.raw)).byteLength
+      totalRawBytes += encoder.encode(JSON.stringify(resource.raw)).byteLength
     } catch {
       throw invalidResponse()
     }
     if (totalRawBytes > MAX_RAW_SOURCE_BYTES) throw invalidResponse()
-    return {
-      id: entry.id,
-      apiVersion: entry.apiVersion,
-      kind: entry.kind,
-      name: entry.name,
-      namespace: entry.namespace,
-      uid: entry.uid,
-      resourceVersion: entry.resourceVersion,
-      generation: entry.generation,
-      observedAt: entry.observedAt,
-      source: 'cluster',
-      context: entry.context,
-      raw: entry.raw,
-    }
+    return resource
   })
+  return { resources, rawBytes: totalRawBytes }
+}
 
+function validateSnapshot(value: unknown, jobId: string, context: string): ClusterSnapshot {
+  if (!isRecord(value) || value.jobId !== jobId || value.status !== 'complete' ||
+    !Array.isArray(value.warnings) || !isRecord(value.provenance) ||
+    value.provenance.context !== context || !nonEmptyString(value.provenance.serverVersion) ||
+    !nonEmptyString(value.provenance.observedAt) ||
+    !nonEmptyString(value.provenance.collectionStartedAt) ||
+    !nonEmptyString(value.provenance.collectionCompletedAt) ||
+    value.warnings.length > MAX_WARNINGS) throw invalidResponse()
+
+  const { resources } = validateObservedResources(value.resources, context)
+  const resourceVersions = validateResourceVersions(value.provenance.resourceVersions)
   const warnings: ClusterWarning[] = value.warnings.map((warning) => {
     if (!isRecord(warning) || typeof warning.code !== 'string' || !SAFE_CODE.test(warning.code) ||
       typeof warning.message !== 'string' || warning.message.length > MAX_WARNING_MESSAGE_CHARS) {
@@ -402,6 +495,7 @@ function validateSnapshot(value: unknown, jobId: string, context: string): Clust
       observedAt: value.provenance.observedAt,
       collectionStartedAt: value.provenance.collectionStartedAt,
       collectionCompletedAt: value.provenance.collectionCompletedAt,
+      resourceVersions,
     },
   }
 }
@@ -471,6 +565,312 @@ export async function snapshotCluster(
     }
     if (error instanceof ClusterError) throw error
     throw requestFailed()
+  }
+}
+
+function onlyFields(value: Record<string, unknown>, fields: readonly string[]): boolean {
+  return Object.keys(value).every((key) => fields.includes(key))
+}
+
+function hasControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code <= 31 || (code >= 127 && code <= 159)) return true
+  }
+  return false
+}
+
+interface RelistProgress {
+  gvr: string
+  resourceVersion: string
+  nextChunk: number
+  resourceCount: number
+  rawBytes: number
+  identities: Set<string>
+}
+
+interface WatchStreamState {
+  relist?: RelistProgress
+  resourceVersions: Map<string, string>
+}
+
+function lastGoodResourceVersion(streamState: WatchStreamState, gvr: string): string {
+  return streamState.resourceVersions.get(gvr) ?? '0'
+}
+
+function advanceResourceVersion(streamState: WatchStreamState, gvr: string, candidate: string): void {
+  const current = lastGoodResourceVersion(streamState, gvr)
+  if (current === '0' || candidate.length > current.length ||
+    (candidate.length === current.length && candidate > current)) {
+    streamState.resourceVersions.set(gvr, candidate)
+  }
+}
+
+function validateWatchEvent(
+  value: unknown,
+  jobId: string,
+  context: string,
+  sensitiveValues: readonly string[],
+  streamState: WatchStreamState,
+): ClusterWatchEvent {
+  if (!isRecord(value) || value.jobId !== jobId || !nonEmptyString(value.observedAt) ||
+    typeof value.type !== 'string') throw invalidResponse()
+  const commonFields = ['jobId', 'type', 'observedAt', 'gvr', 'resourceVersion'] as const
+
+  if (value.type === 'ERROR') {
+    if (!onlyFields(value, [...commonFields, 'error']) || !isRecord(value.error) ||
+      !onlyFields(value.error, ['code', 'message', 'retryable']) ||
+      typeof value.error.code !== 'string' || typeof value.error.message !== 'string' ||
+      typeof value.error.retryable !== 'boolean' ||
+      (value.gvr !== undefined && (typeof value.gvr !== 'string' || !READ_RESOURCES.has(value.gvr))) ||
+      (value.resourceVersion !== undefined && !validResourceVersion(value.resourceVersion))) {
+      throw invalidResponse()
+    }
+    throw nestedResponseError({ status: 'failed', jobId, error: value.error }, 200, jobId)
+  }
+
+  if (typeof value.gvr !== 'string' || !validResourceVersion(value.resourceVersion)) {
+    throw invalidResponse()
+  }
+  const expectedType = READ_RESOURCES.get(value.gvr)
+  if (!expectedType || (streamState.relist && value.type !== 'RELIST')) throw invalidResponse()
+
+  switch (value.type) {
+    case 'ADDED':
+    case 'MODIFIED':
+    case 'DELETED': {
+      if (!onlyFields(value, [...commonFields, 'resource'])) throw invalidResponse()
+      const resource = validateObservedResources([value.resource], context, expectedType).resources[0]
+      if (resource.resourceVersion !== value.resourceVersion) throw invalidResponse()
+      if (value.type !== 'ADDED' || lastGoodResourceVersion(streamState, value.gvr) !== '0') {
+        advanceResourceVersion(streamState, value.gvr, value.resourceVersion)
+      }
+      return {
+        jobId,
+        type: value.type,
+        observedAt: value.observedAt,
+        gvr: value.gvr,
+        resourceVersion: value.resourceVersion,
+        resource,
+      }
+    }
+    case 'BOOKMARK': {
+      if (!onlyFields(value, commonFields)) throw invalidResponse()
+      advanceResourceVersion(streamState, value.gvr, value.resourceVersion)
+      return {
+        jobId,
+        type: value.type,
+        observedAt: value.observedAt,
+        gvr: value.gvr,
+        resourceVersion: value.resourceVersion,
+      }
+    }
+    case 'RELIST': {
+      if (!onlyFields(value, [...commonFields, 'resources', 'chunk', 'complete']) ||
+        typeof value.chunk !== 'number' || !Number.isSafeInteger(value.chunk) || value.chunk < 1 ||
+        typeof value.complete !== 'boolean') throw invalidResponse()
+      const chunk = value.chunk
+      const complete = value.complete
+      const previous = streamState.relist
+      if (previous) {
+        if (previous.gvr !== value.gvr || previous.resourceVersion !== value.resourceVersion ||
+          previous.nextChunk !== chunk) throw invalidResponse()
+      } else if (chunk !== 1) throw invalidResponse()
+      const identities = previous?.identities ?? new Set<string>()
+      const validated = validateObservedResources(value.resources, context, expectedType, {
+        identities,
+        rawBytes: previous?.rawBytes,
+      })
+      const resourceCount = (previous?.resourceCount ?? 0) + validated.resources.length
+      if (resourceCount > MAX_RESOURCES) throw invalidResponse()
+      streamState.relist = complete ? undefined : {
+        gvr: value.gvr,
+        resourceVersion: value.resourceVersion,
+        nextChunk: chunk + 1,
+        resourceCount,
+        rawBytes: validated.rawBytes,
+        identities,
+      }
+      if (complete) advanceResourceVersion(streamState, value.gvr, value.resourceVersion)
+      return {
+        jobId,
+        type: value.type,
+        observedAt: value.observedAt,
+        gvr: value.gvr,
+        resourceVersion: value.resourceVersion,
+        chunk,
+        complete,
+        resources: validated.resources,
+      }
+    }
+    case 'RECONNECT': {
+      if (!onlyFields(value, [...commonFields, 'status']) || !nonEmptyString(value.status)) {
+        throw invalidResponse()
+      }
+      const status = value.status
+      if (status.length > MAX_RECONNECT_STATUS_CHARS || hasControlCharacters(status) ||
+        value.resourceVersion !== lastGoodResourceVersion(streamState, value.gvr) ||
+        sensitiveValues.some((secret) => secret.length > 0 && status.includes(secret))) throw invalidResponse()
+      return {
+        jobId,
+        type: value.type,
+        observedAt: value.observedAt,
+        gvr: value.gvr,
+        resourceVersion: value.resourceVersion,
+        status,
+      }
+    }
+    default:
+      throw invalidResponse()
+  }
+}
+
+function decodeWatchRecord(parts: Uint8Array[], byteLength: number): unknown {
+  if (byteLength === 0) throw invalidResponse()
+  const bytes = new Uint8Array(byteLength)
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.byteLength
+  }
+  const contentLength = bytes[bytes.length - 1] === 13 ? bytes.length - 1 : bytes.length
+  if (contentLength === 0) throw invalidResponse()
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, contentLength))) as unknown
+  } catch {
+    throw invalidResponse()
+  }
+}
+
+async function readWatchEvents(
+  response: Response,
+  signal: AbortSignal,
+  onEvent: (event: ClusterWatchEvent) => void,
+  jobId: string,
+  context: string,
+  initialResourceVersions: Record<string, string>,
+  sensitiveValues: readonly string[],
+): Promise<void> {
+  const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (contentType !== 'application/x-ndjson') {
+    void cancelBody(response.body)
+    throw invalidResponse()
+  }
+  const contentLength = response.headers.get('content-length')
+  if (contentLength !== null) {
+    if (!/^\d+$/.test(contentLength.trim())) {
+      void cancelBody(response.body)
+      throw invalidResponse()
+    }
+    if (Number(contentLength.trim()) > MAX_WATCH_CONNECTION_BYTES) {
+      void cancelBody(response.body)
+      throw new ResponseSizeError()
+    }
+  }
+  if (!response.body) throw invalidResponse()
+
+  const reader = response.body.getReader()
+  const cancelReader = () => {
+    void reader.cancel().catch(() => {
+      // The protocol, size, or abort error takes precedence over stream cancellation.
+    })
+  }
+  let parts: Uint8Array[] = []
+  let recordBytes = 0
+  let totalBytes = 0
+  let eventCount = 0
+  const streamState: WatchStreamState = {
+    resourceVersions: new Map(Object.entries(initialResourceVersions)),
+  }
+
+  const emitRecord = () => {
+    eventCount += 1
+    if (eventCount > MAX_WATCH_EVENTS) throw new ResponseSizeError()
+    const body = decodeWatchRecord(parts, recordBytes)
+    parts = []
+    recordBytes = 0
+    onEvent(validateWatchEvent(body, jobId, context, sensitiveValues, streamState))
+    if (signal.aborted) throw abortError()
+  }
+
+  try {
+    while (true) {
+      const read = await withAbort(reader.read(), signal, cancelReader)
+      if (read.done) break
+      if (!read.value) continue
+      totalBytes += read.value.byteLength
+      if (totalBytes > MAX_WATCH_CONNECTION_BYTES) throw new ResponseSizeError()
+      let start = 0
+      for (let index = 0; index < read.value.byteLength; index += 1) {
+        if (read.value[index] !== 10) continue
+        const part = read.value.subarray(start, index)
+        recordBytes += part.byteLength
+        if (recordBytes + 1 > MAX_WATCH_EVENT_BYTES) throw new ResponseSizeError()
+        if (part.byteLength > 0) parts.push(part)
+        emitRecord()
+        start = index + 1
+      }
+      const tail = read.value.subarray(start)
+      recordBytes += tail.byteLength
+      if (recordBytes + 1 > MAX_WATCH_EVENT_BYTES) throw new ResponseSizeError()
+      if (tail.byteLength > 0) parts.push(tail)
+    }
+    if (recordBytes > 0 || parts.length > 0 || streamState.relist) throw invalidResponse()
+    if (signal.aborted) throw abortError()
+  } catch (error) {
+    cancelReader()
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+export async function watchCluster(
+  input: ClusterWatchInput,
+  onEvent: (event: ClusterWatchEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const jobId = input.jobId ?? crypto.randomUUID()
+  let pairing: ClusterPairing | undefined
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort()
+  if (signal?.aborted) onParentAbort()
+  else signal?.addEventListener('abort', onParentAbort, { once: true })
+
+  try {
+    const resourceVersions = validateResourceVersions(input.resourceVersions)
+    pairing = await getPairing(signal)
+    const response = await withAbort(postJson(pairing, '/v1/cluster/watch', {
+      version: 1,
+      jobId,
+      operation: 'cluster.watch',
+      kubeconfig: input.kubeconfig,
+      context: input.context,
+      ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
+      resourceVersions,
+    }, controller.signal), controller.signal)
+    if (response.status === 401 || response.status === 403) clearPairing()
+    if (!response.ok) throw await responseError(response, jobId, controller.signal)
+    await readWatchEvents(
+      response,
+      controller.signal,
+      onEvent,
+      jobId,
+      input.context,
+      resourceVersions,
+      [input.kubeconfig, pairing.sessionToken],
+    )
+  } catch (error) {
+    if (signal?.aborted === true || (controller.signal.aborted && isAbort(error))) {
+      if (pairing) await bestEffortDisconnect(pairing)
+      throw new DOMException('Local cluster watch was cancelled.', 'AbortError')
+    }
+    if (error instanceof ResponseSizeError) throw invalidResponse()
+    if (error instanceof ClusterError) throw error
+    clearPairing()
+    throw requestFailed()
+  } finally {
+    signal?.removeEventListener('abort', onParentAbort)
   }
 }
 
@@ -561,5 +961,12 @@ export type {
   ClusterSnapshotInput,
   ClusterSnapshotProvenance,
   ClusterWarning,
+  ClusterWatchBookmarkEvent,
+  ClusterWatchErrorEvent,
+  ClusterWatchEvent,
+  ClusterWatchInput,
+  ClusterWatchReconnectEvent,
+  ClusterWatchRelistEvent,
+  ClusterWatchResourceEvent,
   ObservedResource,
 } from './types'

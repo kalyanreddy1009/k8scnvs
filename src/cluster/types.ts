@@ -30,6 +30,7 @@ export interface ClusterSnapshotProvenance {
   observedAt: string
   collectionStartedAt: string
   collectionCompletedAt: string
+  resourceVersions: Record<string, string>
 }
 
 export interface ClusterSnapshot {
@@ -46,6 +47,62 @@ export interface ClusterSnapshotInput {
   context: string
   namespace?: string
 }
+
+export interface ClusterWatchInput extends ClusterSnapshotInput {
+  resourceVersions: Record<string, string>
+}
+
+interface ClusterWatchEventBase {
+  jobId: string
+  observedAt: string
+  gvr?: string
+  resourceVersion?: string
+}
+
+export interface ClusterWatchResourceEvent extends ClusterWatchEventBase {
+  type: 'ADDED' | 'MODIFIED' | 'DELETED'
+  gvr: string
+  resourceVersion: string
+  resource: ObservedResource
+}
+
+export interface ClusterWatchBookmarkEvent extends ClusterWatchEventBase {
+  type: 'BOOKMARK'
+  gvr: string
+  resourceVersion: string
+}
+
+export interface ClusterWatchRelistEvent extends ClusterWatchEventBase {
+  type: 'RELIST'
+  gvr: string
+  resourceVersion: string
+  chunk: number
+  complete: boolean
+  resources: ObservedResource[]
+}
+
+export interface ClusterWatchReconnectEvent extends ClusterWatchEventBase {
+  type: 'RECONNECT'
+  gvr: string
+  resourceVersion: string
+  status: string
+}
+
+export interface ClusterWatchErrorEvent extends ClusterWatchEventBase {
+  type: 'ERROR'
+  error: {
+    code: string
+    message: string
+    retryable: boolean
+  }
+}
+
+export type ClusterWatchEvent =
+  | ClusterWatchResourceEvent
+  | ClusterWatchBookmarkEvent
+  | ClusterWatchRelistEvent
+  | ClusterWatchReconnectEvent
+  | ClusterWatchErrorEvent
 
 export class ClusterError extends Error {
   readonly code: string
