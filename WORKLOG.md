@@ -556,3 +556,33 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - The user's real `ollama.exe` still listens on `127.0.0.1:11434` and was not stopped or taken over. The reviewer will arrange the fresh browser fixture rerun; this is not a standalone M6 blocker. AI evidence includes the pre-reboot 4/4 run plus subsequent route/unit/full-suite hardening and final independent approval.
 
 **Current status: WAITING for final review.** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above. A live AI provider was not called or verified. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer will rerun the browser suite. M7 remains plan-only and not approved.
+
+## M7 implementation and final acceptance chronology
+
+M6 was accepted at `1c76ca9`, including the reviewer's fresh **5/5 AI** run and production longest tasks **59/62/64/84/82 ms**. M7 was then approved as the final planned milestone. The committed plan is `0637c18`; no M8 is authorized and nothing was pushed.
+
+### Implemented and committed
+
+- `0f1cbc9`: managed kind create/check/delete with pre-existing-cluster protection plus five baseline performance results **61/73/106/64/100 ms** and all CPU profiles.
+- `5e828ac`: explicit Auto layout regression fix and four real reduced-motion browser tests. The test first exposed saved positions preventing a requested full layout.
+- `6dc81ff`: reviewed allowlisted cloud exec backend with default rejection, exact per-context confirmation, canonical paths, bounded process execution, strict memory-only token refresh, and real fake-plugin attacks. GKE is ADC-only so bare gcloud/token-cache mode cannot run.
+- `61ca791`: browser prepare/confirmation flow with Map-based context isolation, fresh-plan refresh, deferred Stop/disconnect generation guards, strict EKS DTO checks, and actual fake-plugin canary evidence.
+- `e1c6327`: Windows/Ubuntu quality workflow with pinned official actions and every supportable gate.
+- `a510cfb`, `ec0e4c4`: pinned non-root app/helper container, same-origin exact-route proxy, and real M5/cluster health plus rejected cloud-prepare smoke.
+- `03ee389`: manual short-lived ServiceAccount-token path, deployment/RBAC/troubleshooting docs, and real both-theme TokenRequest workflows.
+- `9fc669e`, `55aaaca`, `9d7e85a`, `a57717f`: failed-performance evidence, final integration evidence, milestone-status corrections, and no-loss M7 functionality inventory.
+
+### Executed gates and independent reviews
+
+- **58 files / 928 unit tests**, **85/85 main browser**, **10/10 M5 helper**, **20/20 cluster**, and **4/4 real telemetry** passed. Cluster includes two real-token and two cloud-confirmation workflows; all credential-bearing traces remain off.
+- Full Go fmt/vet/test, module tidy/verify, typecheck, lint, production build, **244,881-byte** initial gzip bundle, and production audit **0** passed. Workflow static checks and all four action SHAs were verified.
+- Managed kind passed all eight checks at the final implementation and left zero clusters. Container smoke passed both default-disabled helpers, real M5/cluster health, rejected cloud prepare, credential-safe logs, and removal of all four containers. Nothing was pushed.
+- Independent kind/performance/reduced-motion, exec backend, exec browser, and CI/container/deployment reviews approved after remediation. Findings fixed included second-stage GKE PATH/token caching, real ExecCredential `spec`, termination/cancellation races, prototype-named contexts, stale-plan refresh, EKS DTO validation, provider-canary evidence, and token-safe test failures.
+
+### Remaining acceptance blockers
+
+- The final production series at `03ee389` **failed**: **116/134/111/93/88 ms**, with at least one task over 100 ms in every run. Every profile is retained. The data does not identify a new dominant M7 function and no assertion was changed; a quiet series is still required.
+- The real Ollama listener occupies `127.0.0.1:11434`. The reviewer/user must pause it for the final AI fixture and restart it afterward; the main session does not take over that listener.
+- A separate quick full-M1–M7 source audit is in progress with an eight-unit validated coverage ledger. Its final verdict is not yet claimed.
+
+**Current status: WORKING, not accepted.** The implementation is committed, but M7 remains unfinished until the independent audit, AI fixture, and performance acceptance all succeed.
