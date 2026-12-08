@@ -555,8 +555,10 @@ func verifyWatchLifecycle(ctx context.Context, admin kubernetes.Interface, names
 	reconnect, err := awaitEvent(events, done, 45*time.Second, func(event cluster.WatchEvent) bool {
 		return event.Type == "RECONNECT" && event.GVR == configMapGVR
 	})
-	if err != nil || !numericResourceVersion(reconnect.ResourceVersion) || reconnect.Status == "" || time.Since(timeoutStarted) < 20*time.Second {
-		return errors.New("watch: server-side timeout did not produce a retained-RV RECONNECT")
+	if err != nil || !numericResourceVersion(reconnect.ResourceVersion) || reconnect.Status == "" ||
+		(reconnect.ResourceVersion != deleted.ResourceVersion && !resourceVersionAfter(reconnect.ResourceVersion, deleted.ResourceVersion)) ||
+		time.Since(timeoutStarted) < 20*time.Second {
+		return errors.New("watch: server-side timeout did not produce a retained-RV RECONNECT at or after the deleted event")
 	}
 	afterReconnect, err := admin.CoreV1().ConfigMaps(namespace).Create(ctx, &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{Name: "watch-after-reconnect"}, Data: map[string]string{"phase": "reconnected"},
