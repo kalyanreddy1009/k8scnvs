@@ -1,0 +1,209 @@
+name: Quality
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-quality:
+    name: Windows quality (M1-M7)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.1'
+          cache: npm
+
+      - name: Set up Go 1.27.4
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: helper/go.sum
+
+      - name: Install locked npm packages
+        shell: pwsh
+        run: npm ci
+
+      - name: Download Go modules
+        working-directory: helper
+        shell: pwsh
+        run: go mod download
+
+      - name: Install checksum-verified M6 tools
+        shell: pwsh
+        run: node scripts/install-m6-tools.mjs
+
+      - name: Install checksum-verified envtest assets
+        shell: pwsh
+        run: |
+          go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.25.3
+          if ($LASTEXITCODE -ne 0) { throw 'setup-envtest installation failed' }
+          $setupEnvtest = Join-Path (go env GOPATH) 'bin\setup-envtest.exe'
+          $assets = & $setupEnvtest use --verify -p path 1.37.0
+          if ($LASTEXITCODE -ne 0) { throw 'envtest asset installation failed' }
+          $assets = $assets.Trim()
+          if (-not (Test-Path (Join-Path $assets 'kube-apiserver.exe'))) { throw 'envtest kube-apiserver is missing' }
+          Add-Content -Path $env:GITHUB_ENV -Value "KUBEBUILDER_ASSETS=$assets" -Encoding utf8
+
+      - name: Install Chromium
+        shell: pwsh
+        run: npx playwright install chromium
+
+      - name: Unit and component tests (M1-M7)
+        shell: pwsh
+        run: npm test
+
+      - name: Typecheck
+        shell: pwsh
+        run: npm run typecheck
+
+      - name: Lint
+        shell: pwsh
+        run: npm run lint
+
+      - name: Production build
+        shell: pwsh
+        run: npm run build
+
+      - name: Bundle budget
+        shell: pwsh
+        run: npm run test:bundle
+
+      - name: Production dependency audit
+        shell: pwsh
+        run: npm audit --omit=dev
+
+      - name: Workflow contract
+        shell: pwsh
+        run: node scripts/check-workflow.mjs
+
+      - name: Go formatting
+        shell: pwsh
+        run: npm run fmt:go
+
+      - name: Go vet
+        shell: pwsh
+        run: npm run vet:go
+
+      - name: Go tests with real envtest
+        shell: pwsh
+        run: npm run test:go
+
+      - name: Browser tests (M1-M4)
+        shell: pwsh
+        run: npm run test:e2e
+
+      - name: Helm and Kustomize browser tests (M5)
+        shell: pwsh
+        run: npm run test:e2e:helper
+
+      - name: Cluster browser tests with real envtest (M6)
+        shell: pwsh
+        run: npm run test:e2e:cluster
+
+      - name: Telemetry browser tests with real providers (M6)
+        shell: pwsh
+        run: npm run test:e2e:telemetry
+
+      - name: AI browser tests with private fixtures (M6)
+        shell: pwsh
+        run: npm run test:e2e:ai
+
+      - name: M2 production performance (five consecutive runs)
+        shell: pwsh
+        run: |
+          for ($run = 1; $run -le 5; $run++) {
+            node scripts/measure-m2.mjs --production --assert-targets --profile --output "docs/ci-perf-$run.json"
+            if ($LASTEXITCODE -ne 0) { throw "Production performance run $run failed" }
+          }
+
+      - name: Preserve performance results and CPU profiles
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-production-performance
+          path: docs/ci-perf-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Clean generated test files
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force tools/m6, test-results, playwright-report -ErrorAction SilentlyContinue
+          Remove-Item -Force docs/ci-perf-*.json -ErrorAction SilentlyContinue
+
+  linux-integration:
+    name: Ubuntu kind and container (M6-M7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.1'
+
+      - name: Set up Go 1.27.4
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: helper/go.sum
+
+      - name: Download Go modules
+        working-directory: helper
+        shell: bash
+        run: go mod download
+
+      - name: Install checksum-verified kind 0.33.0
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/bin/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          printf '%s  %s\n' 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d' "$RUNNER_TEMP/bin/kind" | sha256sum --check --strict
+          chmod 0755 "$RUNNER_TEMP/bin/kind"
+          printf '%s\n' "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Run reproducible kind lifecycle
+        shell: bash
+        run: |
+          test "$(docker info --format '{{.CgroupVersion}}')" = '2'
+          node scripts/kind-m6.mjs
+
+      - name: Build container image
+        if: hashFiles('Dockerfile') != ''
+        shell: bash
+        run: docker build -t kubecanvas:m7 .
+
+      - name: Smoke test container image
+        if: hashFiles('Dockerfile') != ''
+        shell: bash
+        run: node scripts/container-smoke.mjs
+
+      - name: Remove and verify no clusters or containers remain
+        if: always()
+        shell: bash
+        run: |
+          status=0
+          kind delete cluster --name kubecanvas-m6 || status=1
+          container_ids="$(docker ps --all --quiet)"
+          if [ -n "$container_ids" ]; then
+            docker rm --force $container_ids || status=1
+          fi
+          test -z "$(kind get clusters)" || status=1
+          test -z "$(docker ps --all --quiet)" || status=1
+          exit "$status"
