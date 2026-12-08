@@ -20,7 +20,8 @@ describe('Local helper boundary', () => {
       '0700',
       'symlink',
       'no arbitrary filesystem',
-      'not implemented',
+      'M6 read-only cluster work is implemented in a **separate `kubecanvas-cluster-helper`**',
+      'final M7 acceptance is pending',
       'no cluster capability',
     ]) {
       expect(document.toLowerCase()).toContain(required.toLowerCase())
