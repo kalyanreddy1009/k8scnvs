@@ -312,4 +312,4 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 - Both final integrated reviews approved with no remaining critical, high, or other findings. No live AI provider was called or verified. AI evidence includes the pre-reboot 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and subsequent route/unit/full-suite proof; the reviewer reran AI with Ollama paused by approval and then restarted it.
 - With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. Kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. Credential-bearing M6 Playwright suites use `trace: 'off'`.
 
-**M7 remains plan-only and not approved; no M7 implementation is authorized.**
+**M7 is approved and its implementation is committed; final acceptance remains in progress. No M8 is authorized.**

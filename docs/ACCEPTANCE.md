@@ -442,21 +442,21 @@ No entry was removed. M5 adds official rendering, bounded ingestion, helper/API 
 
 ## M6 implementation evidence and acceptance boundary
 
-M6 implements a separate opt-in cluster helper, read-only observed snapshots, resumable watches, six-state desired/observed drift, real Prometheus/OpenTelemetry telemetry, and consented OpenAI/Ollama AI. M1–M5 behavior is retained. M6 is **not accepted**.
+M6 implements a separate opt-in cluster helper, read-only observed snapshots, resumable watches, six-state desired/observed drift, real Prometheus/OpenTelemetry telemetry, and consented OpenAI/Ollama AI. M1–M5 behavior is retained. M6 is **accepted at `1c76ca9`**.
 
 Executed against the current implementation:
 
-- `npm test`: **57 files, 873 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,867 initial gzip bytes** pass.
+- `npm test`: **57 files, 873 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,863 initial gzip bytes** pass.
 - `npm audit --omit=dev`: **0 vulnerabilities**. `go vet ./...`, `go test ./... -count=1`, `go mod tidy -diff`, `go mod verify`, gofmt, and Linux build/test-package compilation pass; Linux binaries were not executed and race remains unsupported on this host.
-- Playwright: **81/81 original**, **10/10 M5 helper**, **16/16 cluster**, **4/4 real telemetry**, and **4/4 AI** tests passed in the complete pre-reboot matrix. The current post-reboot rerun confirms **81/81**, **10/10**, **16/16**, and **4/4 telemetry** again.
+- M6 independent acceptance reported **81/81 original**, **10/10 M5 helper**, **16/16 cluster**, **4/4 real telemetry**, and **5/5 AI** browser tests. Earlier pre-reboot evidence had **4/4 AI**; the reviewer completed the fresh fixture run with Ollama paused by approval and then restarted it.
 - Real envtest covers restrictive RBAC, forbidden Secret access, actual LIST resourceVersions, bookmarks, reconnect/resume, HTTP `410`, 103-object pagination, bounded chunked relists, and cleanup. Real Prometheus and OTLP/Collector integration covers actual counter/histogram series and range queries. AI fixtures prove exact sanitized outbound payloads, fresh consent, no tools, and Secret zero-call rejection.
-- Five consecutive unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, zero tasks over 100 ms. See `docs/M6_PERFORMANCE.md`.
+- M6 independent production longest tasks were **59/62/64/84/82 ms**, maximum **84 ms**, with zero tasks over 100 ms. An earlier loaded run measured **89 ms** and is retained. See `docs/M6_PERFORMANCE.md`.
 
 Kind acceptance evidence:
 
 - With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. `docker info` now reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used.
 - The main session independently created the pinned v1.37.0 kind cluster and ran `npm run test:kind`: real Running Pod and owner/EndpointSlice UID links, **7 observed resources**, **5 RBAC denials**, ConfigMap ADDED/MODIFIED/DELETED, reconnect, cancellation, and cleanup all passed. `kind get clusters` reports **No kind clusters found**. See `docs/M6_REVIEW_ROUND2.md`.
-- AI E2E evidence includes the complete pre-reboot **4/4** run at `d3e0c5e` and subsequent route/unit/full-suite hardening with final independent approval. Commits including `7caceb7` changed production AI code afterward; the earlier result is historical evidence, not an empty-diff claim. The user's real Ollama listener on `127.0.0.1:11434` was not stopped or taken over. The reviewer will arrange the fresh fixture rerun; this is not a standalone M6 blocker.
+- AI E2E evidence includes the historical **4/4** run at `d3e0c5e`, subsequent route/unit/full-suite hardening, and the reviewer's final **5/5** acceptance run. Commits including `7caceb7` changed production AI code afterward; the earlier result is historical evidence, not an empty-diff claim. The user's real Ollama listener was paused by approval for the fixture and then restarted.
 - Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals. Watch concurrency/backpressure and AI payload/cancellation/Unicode findings were fixed and independently verified; `docs/SECURITY_REVIEW.md` records the complete verdict.
 
-`docs/FUNCTIONALITY.md` retains every earlier entry and appends M6 capabilities and evidence. No test was removed or weakened; the documentation-only Phase 1 marker regression was fixed and rerun. Live AI remains **NOT VERIFIED**. M7 is not approved and no M7 work has started.
+`docs/FUNCTIONALITY.md` retains every earlier entry and appends M6 capabilities and evidence. No test was removed or weakened; the documentation-only Phase 1 marker regression was fixed and rerun. Live AI remains **NOT VERIFIED**. M7 is approved; implementation is committed and final acceptance is in progress.

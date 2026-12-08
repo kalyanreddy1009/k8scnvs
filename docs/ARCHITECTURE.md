@@ -4,7 +4,7 @@
 
 KubeCanvas is a **local-first browser application** with an optional loopback-only M5 rendering helper and a separate opt-in M6 cluster helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the M5 helper when explicitly enabled; ordinary browser workflows need no backend. Only `npm run cluster:dev` starts the distinct M6 executable/session for read-only cluster state, telemetry, and optional AI.
 
-The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is implemented but not accepted; final integrated security reviews are pending.
+The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance is in progress.
 
 ## Technology decisions
 
@@ -206,7 +206,7 @@ Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, messa
 
 Create a fresh directory for each job: POSIX uses mode `0700`; Windows applies a protected current-user-only DACL. Reject **symlink**, junction/reparse-point and hard-link tricks, and recursively remove the directory only after the worker tree exits. Windows child workers start suspended, join a kill-on-close Job Object with a verified 512 MiB memory limit, then resume; POSIX uses process groups and 512 MiB/CPU rlimits. Project-internal `../` Kustomize bases are allowed only when every file-bearing reference resolves to actual virtual content inside the job root, so remote shorthand cannot reach the SDK. Remote content is never downloaded. Do not persist charts, rendered source, or credentials.
 
-M6 read-only cluster work is **not implemented** and requires a separately approved design: explicit kubeconfig/context selection, least-privilege read-only RBAC, no secret-resource watches by default, and observed-at/source provenance. This M5 helper does not enable that work.
+M6 read-only cluster work is implemented in a **separate `kubecanvas-cluster-helper`**, not this M5 helper: explicit kubeconfig/context or in-memory ServiceAccount-token selection, least-privilege read-only RBAC, no Secret-resource reads, and observed-at/source provenance. M7 adds a separately confirmed allowlisted cloud-exec path and a non-root same-origin container proxy; real GKE/EKS remain unverified and final M7 acceptance is pending.
 
 ### Required future security verification
 
@@ -220,7 +220,7 @@ Simulation evaluators are pure functions over `AnalysisResult`. They return a cl
 
 Analysis commits compute a real previous/next graph and normalized-resource field diff. The resulting What changed summary omits scalar values, including Secret fields. Learning progress is a separate localStorage record keyed by project ID and sanitized against the catalog; it contains only IDs, completion, answer results, and timestamps. Learning JSON export wraps that sanitized record and never includes source YAML or simulation state.
 
-Real Helm/Kustomize rendering remains M5. Live controller/scheduler outcomes, traffic, telemetry, GitOps drift, and cross-cluster connectivity remain M6. Static and explicitly simulated lessons do not claim those capabilities.
+Real Helm/Kustomize rendering remains M5. M6 implements read-only observed state, real telemetry, and consented AI, but live controller/scheduler outcomes, GitOps actions, cluster writes, and unverified traffic or AI claims remain outside the product. Static and explicitly simulated lessons do not claim those capabilities.
 
 ## Technical risks and next decisions
 
@@ -232,6 +232,6 @@ Real Helm/Kustomize rendering remains M5. Live controller/scheduler outcomes, tr
 | Offline fallback needs cached local assets | Offline behavior is verified after explicit preload; no service worker or cold-offline install claim exists. | Decide separately whether installable offline packaging is required. |
 | Secret source can be persisted or source-exported by explicit consent | Default-deny storage, clear not-saved states, revocation deletion, per-action source/project confirmation, redacted diagrams/reports, and no encryption claim. Independent M3 export review found no critical/high findings. | Review every future AI/telemetry path; do not broaden credential storage or export silently. |
 | Existing Monaco dependency advisories | Two moderate dompurify advisories are documented; no breaking downgrade was forced. | Reassess upstream fixes and Monaco upgrades without destabilizing editor behavior. |
-| Reduced-motion and complete keyboard audits | Existing keyboard/axe matrices pass; reduced-motion-specific checks remain limited. | Keep as an explicit follow-up rather than claiming exhaustive accessibility. |
+| Reduced-motion and complete keyboard audits | Existing keyboard/axe matrices pass; focused reduced-motion tests sample real graph-fit frames and CSS durations in both themes at 375/1280 px. | Preserve those checks without claiming exhaustive accessibility or cross-browser coverage. |
 
-M3 should broaden resource semantics and graph modes only. M4–M6 infrastructure does not exist and is not claimed.
+M3 broadened resource semantics and graph modes; M4–M6 infrastructure is implemented and M6 is accepted. M7 final acceptance remains explicitly open.

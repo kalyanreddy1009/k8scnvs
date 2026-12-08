@@ -64,4 +64,4 @@ Folder, ZIP, tar, and tar-gzip ingestion preserves templates, `.env` and extensi
 
 - Schema validation/completion for CRDs, Gateway resources, Knative, and unknown custom resources; admission checks or cluster-version negotiation.
 - Semantic relationships beyond the implemented kind-registry behavior.
-- Kubeconfig, live cluster input, telemetry, observed status, metrics, logs, events, endpoints, rollout health, or traffic.
+- Cluster writes, Secret-resource reads, arbitrary proxy/exec/log routes, rollout-health claims, Kiali/Istio providers, and unmeasured traffic. The separate helper supports only its documented read-only GVR allowlist, real Prometheus/OpenTelemetry series, and measured Service traffic overlays; live GKE/EKS and AI remain unverified.

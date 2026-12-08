@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: implemented; waiting for final review. M7 is plan-only and not approved.** Both final integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted. AI evidence includes the 4/4 result at `d3e0c5e`, the label regression fix `d6fd483`, and route/unit/full-suite proof; the reviewer will rerun the browser suite. No live AI provider was called or verified.
+**Status: M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance remains in progress.** Both final M6 integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted. AI evidence includes the historical 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and the reviewer's fresh **5/5** browser acceptance run with Ollama paused and then restarted. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
@@ -8,7 +8,7 @@ M6 implements read-only observed Kubernetes state, desired-versus-observed compa
 
 The M5 helper remains unchanged and network-denied. Cluster, telemetry, and AI connections require the **separate opt-in `kubecanvas-cluster-helper` executable and session**, started with `npm run cluster:dev -- --host 127.0.0.1 --port 5173`. A user who starts only `npm run dev` or M5 `helper:dev` never acquires these capabilities.
 
-The approved sequence below was followed with failing tests first. Steps 1–6 are implemented; step 7's kind portion is blocked and final integrated acceptance remains pending:
+The approved sequence below was followed with failing tests first. Steps 1–7 are implemented and M6 acceptance is complete; M7 has separate final acceptance in progress:
 
 1. Record client-go/credential dependency versions, licences, runtime cost, RBAC requirements, and obtain approval.
 2. Implement the separate helper's loopback/session/origin/preflight boundary, virtual kubeconfig selection, API-server allowlist, and read-only client with hostile server tests.
@@ -86,4 +86,4 @@ Still required before any M6 acceptance claim:
 - Kind workload/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 - Live AI provider behavior remains unverified because no live provider was called. Fixture success must not be presented as live-provider verification.
 
-**M6 is implemented but NOT accepted. M7 remains plan-only and not approved.**
+**M6 is accepted at `1c76ca9`. M7 implementation is committed; its final acceptance is in progress and no M8 is authorized.**
