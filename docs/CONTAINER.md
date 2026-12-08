@@ -1,0 +1,122 @@
+# KubeCanvas container
+
+The local image contains the production static app, a Node-standard-library server, and the optional M5 and M6 Go helpers. The final stage is pinned `node:26-bookworm-slim`, runs as the existing `node` user (UID 1000), and has no npm installation step or project dependencies. Application files are root-owned and read-only to that user. No socket, package manager, shell utilities, source tree, tests, or credentials are added to the final stage.
+
+## Build
+
+From the repository root:
+
+```sh
+docker build --tag kubecanvas:m7 .
+```
+
+The Dockerfile pins the Node and Go base images by Docker Hub multi-architecture index digest. Recheck and update those digests deliberately when updating a base; do not replace them with an unverified value. The build uses `npm ci && npm run build` in the Node stage and compiles both helpers with `CGO_ENABLED=0` in the Go stage. No image push is part of the build or smoke test.
+
+## Static app only (default)
+
+```sh
+docker run --rm \
+  --name kubecanvas \
+  -p 127.0.0.1:8080:8080 \
+  kubecanvas:m7
+```
+
+Open exactly <http://127.0.0.1:8080>. Health is available at <http://127.0.0.1:8080/healthz>. Stop with `docker stop kubecanvas` or Ctrl-C. The Node process is PID 1 and forwards SIGTERM to both optional children before removing their private session directory.
+
+Neither helper starts by default. Setting another value, including `true`, does not enable one; the required value is exactly `1`.
+
+## Optional M5 and M6 helper sessions
+
+Enable either independently, or both:
+
+```sh
+docker run --rm \
+  --name kubecanvas \
+  -p 127.0.0.1:8080:8080 \
+  -e KUBECANVAS_ENABLE_M5_HELPER=1 \
+  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
+  kubecanvas:m7
+```
+
+The existing same-origin pairing endpoints are:
+
+- `GET /__kubecanvas/helper-session` when `KUBECANVAS_ENABLE_M5_HELPER=1`.
+- `GET /__kubecanvas/cluster-session` when `KUBECANVAS_ENABLE_CLUSTER_HELPER=1`.
+
+Both require the exact `Host: 127.0.0.1:8080` and `Sec-Fetch-Site: same-origin`, return JSON with `Cache-Control: no-store`, and validate the private helper session file. The returned `url` is always `http://127.0.0.1:8080`, so the browser calls the same-origin Node proxy rather than an unreachable container-loopback port. Pairing responses contain per-start session tokens: do not print, copy into logs, or persist them.
+
+Helpers remain bound to ephemeral container-loopback ports, which are never published. The proxy validates those private targets and permits only POST requests to the existing exact routes:
+
+- M5: `/v1/health`, `/v1/render/helm`, `/v1/render/kustomize`, `/v1/jobs/status`, `/v1/jobs/cancel`.
+- M6 cluster: `/v1/health`, `/v1/cluster/contexts`, `/v1/cluster/exec/prepare`, `/v1/cluster/snapshot`, `/v1/cluster/watch`, `/v1/cluster/disconnect`, `/v1/telemetry/providers`, `/v1/telemetry/query`, `/v1/ai/status`, `/v1/ai/complete`.
+
+When both helpers are enabled, `/v1/health` defaults to M5; a valid cluster session token selects the cluster helper instead, so both browser clients retain working health checks. The proxy forwards the session token, Origin, Authorization, and request body with backpressure, sets the internal Host to the validated helper host, and preserves helper status, content type, cache headers, streaming watch data, and disconnect cancellation. Unknown routes, query-bearing proxy URLs, non-POST methods, and non-loopback Host headers are rejected. No request/response body or token is logged.
+
+Session files are created by the helpers with mode `0600` beneath a private temporary directory and removed at shutdown.
+
+For local checks with the same request metadata a browser sends:
+
+```sh
+curl --fail \
+  -H 'Host: 127.0.0.1:8080' \
+  -H 'Sec-Fetch-Site: same-origin' \
+  http://127.0.0.1:8080/__kubecanvas/helper-session
+```
+
+That command displays a live token, so use it only in a trusted local terminal; the automated smoke check validates responses without printing them.
+
+## Kubeconfig access
+
+No kubeconfig is baked into the image. The existing M6 browser flow reads a user-selected kubeconfig file in the browser and sends its content through the authenticated same-origin proxy to the cluster helper; a container kubeconfig mount is **not required or consumed by that flow**. Select the file through the KubeCanvas UI as usual.
+
+If a separate, deliberate in-container helper workflow needs the file at the conventional location, mount exactly one file read-only at runtime:
+
+```sh
+docker run --rm \
+  --name kubecanvas \
+  -p 127.0.0.1:8080:8080 \
+  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
+  --mount type=bind,source="$HOME/.kube/config",target=/home/node/.kube/config,readonly \
+  kubecanvas:m7
+```
+
+On PowerShell, use `source="${HOME}\.kube\config"`. This mount does not replace the browser file picker and does not make credentials part of the image. Never mount the Docker socket, a writable home directory, or an entire credentials directory. Anyone with Docker daemon access can inspect mounts and container configuration.
+
+## Telemetry and AI
+
+The cluster helper receives startup telemetry destinations through `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL`, mapped to its existing approved loopback-origin flags. Loopback means **inside the container**, not the Docker host. These optional URLs must satisfy the M6 helper's exact literal-loopback and explicit-port validation.
+
+AI remains disabled unless the cluster helper receives its existing provider and model environment. For OpenAI, export `KUBECANVAS_AI_API_KEY` in the trusted current shell and pass the variable without putting its value in the command:
+
+```sh
+docker run --rm \
+  --name kubecanvas \
+  -p 127.0.0.1:8080:8080 \
+  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
+  -e KUBECANVAS_PROMETHEUS_URL \
+  -e KUBECANVAS_OTEL_URL \
+  -e KUBECANVAS_AI_PROVIDER \
+  -e KUBECANVAS_AI_MODEL \
+  -e KUBECANVAS_AI_API_KEY \
+  kubecanvas:m7
+```
+
+Do not use Docker build arguments, `ENV`, copied `.env` files, or committed credential files for keys. Docker environment values are visible to Docker administrators through inspection. The production server discards helper stdout/stderr and never logs provider configuration, keys, pairing responses, tokens, or proxied request/response bodies. OpenAI still makes its existing fixed HTTPS provider connection; Ollama uses its existing fixed loopback address inside the container.
+
+## Security limits and smoke test
+
+- Publish only `127.0.0.1:8080:8080`. The server must bind `0.0.0.0` inside the container for Docker forwarding, but publishing on `0.0.0.0` would expose an unauthenticated static server and live helper pairing to other machines.
+- The server provides HTTP, not TLS. Do not expose it through a public reverse proxy without adding appropriate authentication and transport security.
+- The M5 helper retains its network-denied behavior. Enabling M6 deliberately permits its existing cluster, telemetry, and AI connections. The same-origin proxy is an exact-route allowlist, not an arbitrary proxy; it adds no Secret list/watch, write, exec, log, or other network capability.
+- Session tokens are per start, not durable credentials. Browser pairing security depends on using the literal `127.0.0.1` URL and preserving the same-origin checks.
+- The smoke test requires an already usable Docker daemon. It will not change daemon settings, bypass Docker Desktop sign-in/user management, or push an image. If Docker is stopped, start Docker Desktop manually only to run this container check.
+
+Run all container build and runtime checks:
+
+```sh
+node --check scripts/production-server.mjs
+node --check scripts/container-smoke.mjs
+node scripts/container-smoke.mjs
+```
+
+The smoke script builds `kubecanvas:m7`, checks the static app, health, UID/image user, default-disabled pairing, loopback Host enforcement, and rejection of unknown/non-POST proxy routes. In separate M5-only and cluster-only containers, it POSTs `{version:1}` with the real pairing token to the returned same-origin URL and requires a real helper health response through Node. It repeats both health checks in a dual-helper container and verifies that neither a fake credential canary nor session tokens appear in logs. All four uniquely named smoke containers are removed and confirmed absent on success or failure. The local image remains for inspection.
