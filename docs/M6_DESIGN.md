@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Both final integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest is the real API-server test bed. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence includes the 4/4 result at `d3e0c5e` plus subsequent route/unit/full-suite hardening and final independent approval; the reviewer will arrange a fresh fixture run. No live AI provider was called or verified.
+**Status: implemented; waiting for final review. M7 is plan-only and not approved.** Both final integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted. AI evidence includes the 4/4 result at `d3e0c5e`, the label regression fix `d6fd483`, and route/unit/full-suite proof; the reviewer will rerun the browser suite. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
@@ -74,7 +74,7 @@ The approved sequence below was followed with failing tests first. Steps 1–6 a
 
 Executed evidence for the current implementation:
 
-- **57 files / 872 unit tests passed**. Browser suites passed independently: **81 original helper-free**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests. The suites are not additive with their historical subsets.
+- **57 files / 873 unit tests passed**. Browser suites passed independently: **81 original helper-free**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests. The suites are not additive with their historical subsets.
 - Real envtest covers discovery, restrictive RBAC, forbidden Secret access, pagination, resourceVersion/bookmarks, HTTP `410` relist, chunked relist, reconnect/resume, and cleanup. Real Prometheus and OTLP/Collector integration covers actual series, distinct providers, traffic overlays, and unavailable/empty states. AI fixtures prove exact sanitized outbound payloads, fresh consent, and no tool/action path.
 - Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed; Linux binaries were not executed. Production build, typecheck, lint, and bundle checks passed.
 - Five unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis stayed below its separate 200 ms target. See `docs/M6_PERFORMANCE.md`.
@@ -83,7 +83,7 @@ Executed evidence for the current implementation:
 Still required before any M6 acceptance claim:
 
 - Complete the **final integrated security reviews**; component approval is not integrated acceptance.
-- Run kind workload/RBAC/watch/reconnect checks after the user enables **cgroup v2** in Docker Desktop and restarts it. Docker Server **29.10.1** is healthy, but Kubelet rejects Docker's **Cgroup Version 1** runtime. These checks are **BLOCKED**, not passed or skipped silently; `failCgroupV1: false` was not used as a workaround.
+- Kind workload/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 - Live AI provider behavior remains unverified because no live provider was called. Fixture success must not be presented as live-provider verification.
 
 **M6 is implemented but NOT accepted. M7 remains plan-only and not approved.**

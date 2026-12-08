@@ -66,7 +66,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 - A separate opt-in cluster helper/session supports explicit kubeconfig/context selection, discovery/Get/List/Watch only, a typed resource allowlist, and no Secret resources or write/exec/log/proxy operations.
 - Observed resources retain source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists within explicit bounds.
 - Declared/expected/observed comparison exposes `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`. Static `status`, server defaults, and stale observations do not become false current drift evidence.
-- Real envtest and 16 cluster Playwright tests pass. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted.
+- Real envtest and 16 cluster Playwright tests pass. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted.
 
 ## Phase 7 — Observability and optional AI
 
@@ -87,7 +87,7 @@ Completed hardening includes fail-closed Secret handling, bounded ingestion/help
 Remaining M6 work before acceptance:
 
 - Complete final integrated security reviews; independent component approvals are not a substitute.
-- Run blocked kind checks after the user enables **cgroup v2** in Docker Desktop and restarts it; `docker info` already succeeds, but Kubelet rejects Docker's **Cgroup Version 1** runtime.
+- Kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 - Preserve the explicit live-AI-unverified limitation unless a separately approved live check is performed.
 - Continue reduced-motion-specific and optional interaction follow-ups without claiming exhaustive accessibility or cross-browser coverage.
 
@@ -296,8 +296,8 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 ### M6 execution status — implemented, not accepted
 
 - The separate opt-in cluster helper/session, read-only observed snapshots, resumable watches, six-state drift, real Prometheus/OTLP telemetry, and consented OpenAI/Ollama AI are implemented. Cluster access remains discovery/Get/List/Watch only with no Secret resources; AI has no tools and remains **NOT VERIFIED**.
-- Current gates: **57 files / 872 unit tests**, **81 original helper-free browser**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests passed. Full Go tests/vet/gofmt/tidy verification and Linux compile checks passed. Production build/typecheck/lint/bundle passed. Five production longest tasks were **53/76/53/56/58 ms**, maximum **76 ms**, with zero over 100 ms.
+- Current gates: **57 files / 873 unit tests**, **81 original helper-free browser**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests passed. Full Go tests/vet/gofmt/tidy verification and Linux compile checks passed. Production build/typecheck/lint/bundle passed. Five production longest tasks were **53/76/53/56/58 ms**, maximum **76 ms**, with zero over 100 ms; reviewer-reported independent runs were **50/65/77/59/56 ms**, maximum **77 ms**.
 - Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals. No live AI provider was called or verified.
-- Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence includes the pre-reboot 4/4 result at `d3e0c5e` and subsequent production-code hardening with route/unit/full-suite proof; the reviewer will arrange a fresh fixture run. Credential-bearing M6 Playwright suites use `trace: 'off'`.
+- With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI evidence includes the pre-reboot 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and subsequent route/unit/full-suite proof; the reviewer will rerun the browser suite. Credential-bearing M6 Playwright suites use `trace: 'off'`.
 
 **M7 remains plan-only and not approved; no M7 implementation is authorized.**

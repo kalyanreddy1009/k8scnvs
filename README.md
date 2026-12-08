@@ -2,7 +2,7 @@
 
 KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
 
-It is not yet the complete eight-phase product. M6 is implemented but **not accepted**: both final integrated reviews approve with no remaining findings, no live AI provider has been called or verified, and kind checks are **BLOCKED** because Docker reports **Cgroup Version 1** and Kubelet rejects that runtime. The user must enable **cgroup v2** in Docker Desktop and restart it; `failCgroupV1: false` was not used as a workaround.
+It is not yet the complete eight-phase product. M6 is implemented and **waiting for final review**: both final integrated reviews approve with no remaining findings, no live AI provider has been called or verified, and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 
 ## Run
 
@@ -112,14 +112,14 @@ npm run test:bundle # Initial JavaScript and Monaco asset budget
 
 Current M6 implementation evidence:
 
-- `npm test`: **872 tests passed in 57 files**.
+- `npm test`: **873 tests passed in 57 files**.
 - `npm run test:e2e`: **81 original helper-free Playwright tests passed**; `npm run test:e2e:helper`: **10 M5 helper tests passed**. These suites retain all earlier workflows.
 - `npm run test:e2e:cluster`: **16 tests passed**; `npm run test:e2e:telemetry`: **4 tests passed**; `npm run test:e2e:ai`: **4 tests passed**. Credential-bearing cluster, telemetry, and AI Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
 - Full native Go tests, `npm run vet:go`, `npm run fmt:go`, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Race execution remains unsupported on this host because CGO is disabled and no C compiler is installed.
 - Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. `npm run test:bundle` passed at **244,867 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
 - Five unchanged 500-node production performance runs passed with longest import/layout tasks of **53, 76, 53, 56, and 58 ms**: **76 ms maximum**, zero tasks over 100 ms. Direct/worker analysis maxima also remained under their separate 200 ms targets. See `docs/M6_PERFORMANCE.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes, and both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. The live AI provider was not called or verified. Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence includes the pre-reboot 4/4 result at `d3e0c5e` and subsequent production-code hardening with route/unit/full-suite proof; the reviewer will arrange a fresh fixture run. M7 is plan-only and not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes, and both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. The live AI provider was not called or verified. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer will rerun the browser suite. M7 is plan-only and not approved.
 
 ## Known limitations
 

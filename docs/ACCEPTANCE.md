@@ -446,15 +446,16 @@ M6 implements a separate opt-in cluster helper, read-only observed snapshots, re
 
 Executed against the current implementation:
 
-- `npm test`: **57 files, 872 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,867 initial gzip bytes** pass.
+- `npm test`: **57 files, 873 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,867 initial gzip bytes** pass.
 - `npm audit --omit=dev`: **0 vulnerabilities**. `go vet ./...`, `go test ./... -count=1`, `go mod tidy -diff`, `go mod verify`, gofmt, and Linux build/test-package compilation pass; Linux binaries were not executed and race remains unsupported on this host.
 - Playwright: **81/81 original**, **10/10 M5 helper**, **16/16 cluster**, **4/4 real telemetry**, and **4/4 AI** tests passed in the complete pre-reboot matrix. The current post-reboot rerun confirms **81/81**, **10/10**, **16/16**, and **4/4 telemetry** again.
 - Real envtest covers restrictive RBAC, forbidden Secret access, actual LIST resourceVersions, bookmarks, reconnect/resume, HTTP `410`, 103-object pagination, bounded chunked relists, and cleanup. Real Prometheus and OTLP/Collector integration covers actual counter/histogram series and range queries. AI fixtures prove exact sanitized outbound payloads, fresh consent, no tools, and Secret zero-call rejection.
 - Five consecutive unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, zero tasks over 100 ms. See `docs/M6_PERFORMANCE.md`.
 
-Current blockers:
+Kind acceptance evidence:
 
-- Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds. Three `kind create cluster` attempts nevertheless failed during `kubeadm init`: Docker reports **Cgroup Version 1**, and the retained control-plane log says `kubelet is configured to not run on a host using cgroup v1`. Required kind real-Pod/RBAC/watch checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it. `failCgroupV1: false` was not used as a workaround. Every attempted cluster was deleted; `kind get clusters` reports none.
+- With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. `docker info` now reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used.
+- The main session independently created the pinned v1.37.0 kind cluster and ran `npm run test:kind`: real Running Pod and owner/EndpointSlice UID links, **7 observed resources**, **5 RBAC denials**, ConfigMap ADDED/MODIFIED/DELETED, reconnect, cancellation, and cleanup all passed. `kind get clusters` reports **No kind clusters found**. See `docs/M6_REVIEW_ROUND2.md`.
 - AI E2E evidence includes the complete pre-reboot **4/4** run at `d3e0c5e` and subsequent route/unit/full-suite hardening with final independent approval. Commits including `7caceb7` changed production AI code afterward; the earlier result is historical evidence, not an empty-diff claim. The user's real Ollama listener on `127.0.0.1:11434` was not stopped or taken over. The reviewer will arrange the fresh fixture rerun; this is not a standalone M6 blocker.
 - Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals. Watch concurrency/backpressure and AI payload/cancellation/Unicode findings were fixed and independently verified; `docs/SECURITY_REVIEW.md` records the complete verdict.
 
