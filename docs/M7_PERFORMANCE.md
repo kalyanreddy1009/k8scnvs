@@ -27,3 +27,19 @@ The baseline also agrees with the reviewer's independent warning that headroom i
 ## Acceptance requirement for M7 completion
 
 Repeat the same production harness five consecutive times after M7 implementation. Every run must be reported, including misses. The carry-over requirement remains **≤85 ms longest import/layout task and zero tasks over 100 ms**, with no test changes. Docker/Ollama load state must be recorded for each series where relevant.
+
+## Final-candidate series at `03ee389` — FAILED
+
+After all M7 implementation commits, the unchanged harness ran five consecutive times with Docker stopped. Raw results and CPU profiles are `docs/m7-final-<run>.json` and `docs/m7-final-<run>-cpu.json`.
+
+| Run | Import + layout longest task | Tasks over 100 ms | Result |
+| --- | ---: | ---: | --- |
+| `docs/m7-final-1.json` | **116 ms** | 1 | **FAIL** |
+| `docs/m7-final-2.json` | **134 ms** | 1 | **FAIL** |
+| `docs/m7-final-3.json` | **111 ms** | 2 | **FAIL** |
+| `docs/m7-final-4.json` | **93 ms** | 1 | **FAIL** |
+| `docs/m7-final-5.json` | **88 ms** | 3 | **FAIL** |
+
+Every run exceeded the 85 ms carry-over and had at least one task over 100 ms somewhere in the measured workload. No assertion, fixture, or measurement setting was changed.
+
+Compared with the baseline failure profile, the final run 2 profile has more `(program)` and garbage-collection samples distributed across existing React/DOM/Monaco paths. Idle time remains dominant, and there is no new dominant M7 function. This does not justify a guessed optimization or a claim that M7 caused or did not cause the slowdown. It is consistent with timing/JIT/system-load variance. A quiet rerun is required, and a real hot-path change would need its own before/after proof. **The M7 performance gate is currently unmet.**
