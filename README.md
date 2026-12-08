@@ -2,7 +2,7 @@
 
 KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
 
-It is not yet the complete eight-phase product. M6 is implemented and **waiting for final review**: both final integrated reviews approve with no remaining findings, no live AI provider has been called or verified, and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
+M6 is **accepted at `1c76ca9`**. M7 is the approved final planned milestone and is currently **in progress, not accepted**. No live AI provider or real GKE/EKS authentication has been verified. Kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 
 ## Run
 
@@ -36,7 +36,7 @@ Optional M6 cluster, telemetry, and AI workflows use a **separate executable and
 npm run cluster:dev -- --host 127.0.0.1 --port 5173
 ```
 
-Starting ordinary `npm run dev` or M5 `npm run helper:dev` does not enable this helper. In Cluster Explorer, explicitly choose a kubeconfig file and context. The helper permits discovery/Get/List/Watch only over its resource allowlist; it never reads Secret resources or performs writes. Kubeconfig credentials are not persisted in projects, browser storage, logs, telemetry, or AI context.
+Starting ordinary `npm run dev` or M5 `npm run helper:dev` does not enable this helper. In Cluster Explorer, explicitly choose a kubeconfig file or construct an in-memory short-lived ServiceAccount-token configuration, then select a context. The helper permits discovery/Get/List/Watch only over its resource allowlist; it never reads Secret resources or performs writes. Kubeconfig credentials are not persisted in projects, browser storage, logs, telemetry, or AI context. GKE/EKS exec remains rejected by default; the separate M7 prepare/confirmation path accepts only the reviewed ADC-GKE and fixed AWS command shapes. See `docs/CLUSTER_CREDENTIALS.md`.
 
 Telemetry and AI are configured only when the cluster helper starts. Safe, non-secret examples are:
 
@@ -75,7 +75,7 @@ Telemetry destinations must be exact HTTP(S) literal-loopback origins with expli
 - Six pure simulation families: scaling, Pod failure, scheduling, networking, storage, and configuration errors. Every result is labelled Simulated with ordered evidence and unknown runtime states; source YAML and observed state are never changed or invented.
 - Real previous/next configuration summaries cover replicas, resources, relationships, validation, and recursive field paths while omitting scalar values. Sanitized learning-progress JSON is available alongside the other exports.
 - Helm charts with helpers, ordered values overrides, vendored dependencies, release/namespace/version/capability controls, and Kustomize bases/overlays with patches, generators, labels, namespaces, and image transforms render through official SDKs. Real Monaco editing, named render snapshots, visual added/removed/modified diffs, and generated Architecture variants are available in both themes.
-- Explicit kubeconfig/context selection through the separate cluster helper produces observed resources with source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists without unbounded history. Drift reports `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`; stale observations remain visibly stale rather than current.
+- Explicit kubeconfig/context selection or an in-memory manual short-lived ServiceAccount-token configuration produces observed resources with source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists without unbounded history. Drift reports `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`; stale observations remain visibly stale rather than current. Opt-in GKE/EKS plans require exact per-context command confirmation; bare GKE token-cache mode is rejected and real clouds remain unverified.
 - Real PromQL queries return validated Prometheus series or OTLP-produced series exposed by an OpenTelemetry Collector's Prometheus exporter. Provider, recording window, timestamps, values, and warnings remain visible. Prometheus and OpenTelemetry traffic overlays stay distinct, and no-series, empty-point, unresolved, unavailable, and partial states never become healthy zero-traffic claims.
 - Optional OpenAI/Ollama completions use only explicitly selected sanitized drift entries and current telemetry. The exact outbound context is previewed, each request requires consent, and no shell, cluster write, network fetch, project mutation, or other tool exists. AI output cannot verify observation, drift, traffic, or exports.
 
@@ -114,24 +114,24 @@ Current M6 implementation evidence:
 
 - `npm test`: **873 tests passed in 57 files**.
 - `npm run test:e2e`: **81 original helper-free Playwright tests passed**; `npm run test:e2e:helper`: **10 M5 helper tests passed**. These suites retain all earlier workflows.
-- `npm run test:e2e:cluster`: **16 tests passed**; `npm run test:e2e:telemetry`: **4 tests passed**; `npm run test:e2e:ai`: **4 tests passed**. Credential-bearing cluster, telemetry, and AI Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
+- M6 acceptance reported `npm run test:e2e:cluster`: **16 tests passed**; `npm run test:e2e:telemetry`: **4 tests passed**; `npm run test:e2e:ai`: **5 tests passed**. Credential-bearing cluster, telemetry, and AI Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
 - Full native Go tests, `npm run vet:go`, `npm run fmt:go`, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Race execution remains unsupported on this host because CGO is disabled and no C compiler is installed.
-- Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. `npm run test:bundle` passed at **244,867 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
-- Five unchanged 500-node production performance runs passed with longest import/layout tasks of **53, 76, 53, 56, and 58 ms**: **76 ms maximum**, zero tasks over 100 ms. Direct/worker analysis maxima also remained under their separate 200 ms targets. See `docs/M6_PERFORMANCE.md`.
+- Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. M6 `npm run test:bundle` passed at **244,863 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
+- M6 independent production longest tasks were **59, 62, 64, 84, and 82 ms**, maximum **84 ms**, with zero tasks over 100 ms; one earlier loaded run measured **89 ms** and remains recorded. See `docs/M6_PERFORMANCE.md`.
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. All independent M6 component reviews approved their inspected scopes, and both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. The live AI provider was not called or verified. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer will rerun the browser suite. M7 is plan-only and not approved.
+M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. M6 is **accepted at `1c76ca9`** with independent unit, Go, browser, kind, security, and performance approval. The reviewer reran AI **5/5** with Ollama paused by approval and then restarted; live AI remains unverified. M7 is approved and in progress: reproducible kind, reduced-motion, reviewed cloud-exec backend, real manual-token workflows, CI, non-root container smoke, and deployment documentation are implemented, but final full-matrix/performance/security acceptance has not completed.
 
 ## Known limitations
 
 - CRDs, Gateway resources, Knative, and custom resources remain editable and graphable but report `schema unavailable`; no substitute schemas or observed state are invented.
 - Remote Helm dependencies and remote Kustomize bases/resources are **not downloaded**. Only local and vendored content renders; missing remote content fails explicitly. Plugins, post-renderers, repository updates, and cluster lookup are disabled.
-- No kubeconfig, live cluster, telemetry, or AI modules. Learning and simulation remain local and analytical; they do not claim live controller, scheduler, traffic, GitOps, or multi-cluster outcomes.
+- Real GKE/EKS authentication and installed-provider behavior remain **NOT VERIFIED**. Only the reviewed ADC-GKE and fixed AWS exec shapes are accepted; bare GKE token-cache mode is rejected. The container does not include cloud CLIs. Live AI also remains unverified. Learning and simulation remain local and analytical; they do not claim live controller, scheduler, traffic, GitOps, or multi-cluster outcomes.
 - Actual SDK rendering runs in a bounded same-executable child worker with parent-enforced timeout/tree cleanup and a 512 MiB Windows Job Object memory limit. POSIX uses process groups and rlimits; a descendant that deliberately calls `setsid` can still escape the POSIX group. Rendered YAML aliases and merge keys are rejected explicitly (`INVALID_RENDERED_OUTPUT`) rather than partially supported. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed; Linux compilation checks passed without execution.
-- Production analysis and main-thread targets pass in `docs/M5_PERFORMANCE.md`. This is one Chromium/machine benchmark, not a cross-browser guarantee; M2 development long-task misses remain historical evidence.
+- Production performance records are Chromium/machine-specific, not cross-browser guarantees. M7's unchanged baseline is **61/73/106/64/100 ms**: two results exceed the 85 ms carry-over and run 3 has one task over 100 ms. Those misses are preserved in `docs/M7_PERFORMANCE.md`; no assertion was loosened and final M7 performance acceptance is pending.
 - Full helper-free runs logged a separate `ResizeObserver loop completed with undelivered notifications` warning during the second-tab persistence workflow. It did not fail a test or reproduce the fixed worker `[object Event]`. The isolated second-tab regression passed with no `pageerror`; the longer-sequence warning's root is unconfirmed.
 - Diagram export captures the selected view and saved layout, not transient search/highlight/collapse state. PDF is a single-page raster document, not selectable vector text.
 - Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
-- Optional follow-ups include Monaco undo/redo, pointer-pan, minimap viewport interaction, and reduced-motion-specific checks.
+- Focused reduced-motion Chromium checks now cover real graph-fit frames and CSS durations in both themes at 375/1280 px. This is not exhaustive accessibility or cross-browser coverage. Optional follow-ups include Monaco undo/redo, pointer-pan, and minimap viewport interaction.
 
 ## Documentation
 
@@ -150,7 +150,13 @@ M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learni
 - [All M5 Go module licences](docs/M5_GO_DEPENDENCIES.md)
 - [Proposed M6 design and threat model](docs/M6_DESIGN.md)
 - [Functionality inventory](docs/FUNCTIONALITY.md)
-- [- [Worklog](WORKLOG.md)
+- [Deployment and troubleshooting](docs/DEPLOYMENT.md)
+- [Cluster credentials and cloud exec](docs/CLUSTER_CREDENTIALS.md)
+- [Container build/run](docs/CONTAINER.md)
+- [Reproducible kind verification](docs/KIND.md)
+- [CI workflow](docs/CI.md)
+- [M7 performance evidence](docs/M7_PERFORMANCE.md)
+- [Worklog](WORKLOG.md)
 
 Production previews:
 
