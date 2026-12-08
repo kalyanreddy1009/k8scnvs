@@ -16,6 +16,7 @@
     "test:e2e:telemetry": "playwright test --config playwright.telemetry.config.ts",
     "test:bundle": "node scripts/check-bundle.mjs",
     "test:go": "cd helper && go test ./...",
+    "test:kind": "cd helper && go run ./cmd/kind-check",
     "test:go:race": "cd helper && go test -race ./...",
     "vet:go": "cd helper && go vet ./...",
     "fmt:go": "node scripts/check-gofmt.mjs",
