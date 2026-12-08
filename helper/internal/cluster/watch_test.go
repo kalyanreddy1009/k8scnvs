@@ -3,9 +3,11 @@ package cluster
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -294,6 +296,176 @@ func TestWatchExpiredRelistUsesBoundedChunksAndResumes(t *testing.T) {
 	}
 }
 
+func TestWatchConcurrentRelistsAreContiguousAndResponsive(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/api/v1":
+			writeTestJSON(t, writer, map[string]any{"apiVersion": "v1", "kind": "APIResourceList", "groupVersion": "v1", "resources": []any{map[string]any{"name": "configmaps", "singularName": "configmap", "namespaced": true, "kind": "ConfigMap", "verbs": []string{"get", "list", "watch"}}}})
+			return
+		case "/apis":
+			writeTestJSON(t, writer, map[string]any{"apiVersion": "v1", "kind": "APIGroupList", "groups": []any{map[string]any{"name": "apps", "versions": []any{map[string]any{"groupVersion": "apps/v1", "version": "v1"}}, "preferredVersion": map[string]any{"groupVersion": "apps/v1", "version": "v1"}}}})
+			return
+		case "/apis/apps/v1":
+			writeTestJSON(t, writer, map[string]any{"apiVersion": "v1", "kind": "APIResourceList", "groupVersion": "apps/v1", "resources": []any{map[string]any{"name": "deployments", "singularName": "deployment", "namespaced": true, "kind": "Deployment", "verbs": []string{"get", "list", "watch"}}}})
+			return
+		case "/api/v1/namespaces/default/configmaps", "/apis/apps/v1/namespaces/default/deployments":
+			apiVersion, kind, resourceName, payload := "v1", "ConfigMap", "configmap", "a"
+			listKind := "ConfigMapList"
+			if strings.Contains(request.URL.Path, "deployments") {
+				apiVersion, kind, resourceName, payload = "apps/v1", "Deployment", "deployment", "b"
+				listKind = "DeploymentList"
+			}
+			if request.URL.Query().Get("watch") == "true" {
+				writer.Header().Set("Content-Type", "application/json")
+				if request.URL.Query().Get("resourceVersion") == "1" {
+					writer.WriteHeader(http.StatusGone)
+					_ = json.NewEncoder(writer).Encode(map[string]any{"kind": "Status", "apiVersion": "v1", "status": "Failure", "message": "expired", "reason": "Expired", "code": http.StatusGone})
+					return
+				}
+				if request.URL.Query().Get("resourceVersion") != "20" {
+					t.Errorf("watch resumed from the wrong resourceVersion: %s", request.URL.RawQuery)
+				}
+				_ = json.NewEncoder(writer).Encode(map[string]any{"type": "BOOKMARK", "object": map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": map[string]any{"resourceVersion": "21"}}})
+				writer.(http.Flusher).Flush()
+				<-request.Context().Done()
+				return
+			}
+			items := make([]any, 2)
+			for index := range items {
+				object := watchTestObject(fmt.Sprintf("%s-%d", resourceName, index), "19")
+				object["apiVersion"] = apiVersion
+				object["kind"] = kind
+				object["data"] = map[string]string{"payload": strings.Repeat(payload, 600*1024)}
+				items[index] = object
+			}
+			writeTestJSON(t, writer, map[string]any{"apiVersion": apiVersion, "kind": listKind, "metadata": map[string]any{"resourceVersion": "20"}, "items": items})
+			return
+		default:
+			fakeAPIHandler("", nil)(writer, request)
+		}
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	otherFirstChunk := make(chan struct{})
+	var otherFirstChunkOnce sync.Once
+	var eventsMu sync.Mutex
+	events := []WatchEvent{}
+	firstChunkGVR := ""
+	bookmarkCount := 0
+	watchErr := watch(ctx, WatchRequest{Kubeconfig: kubeconfigForTLSServer(t, server, "token"), Context: "selected", ResourceVersions: map[string]string{"v1/configmaps": "1", "apps/v1/deployments": "1"}}, watchOptions{timeoutSeconds: 30, reconnectBackoff: time.Millisecond}, func(event WatchEvent) bool {
+		eventsMu.Lock()
+		events = append(events, event)
+		waitForOtherTarget := false
+		if event.Type == "RELIST" && event.Chunk == 1 {
+			if firstChunkGVR == "" {
+				firstChunkGVR = event.GVR
+				waitForOtherTarget = true
+			} else if event.GVR != firstChunkGVR {
+				otherFirstChunkOnce.Do(func() { close(otherFirstChunk) })
+			}
+		}
+		if event.Type == "BOOKMARK" {
+			bookmarkCount++
+		}
+		allTargetsResponsive := bookmarkCount == 2
+		eventsMu.Unlock()
+		if waitForOtherTarget {
+			select {
+			case <-otherFirstChunk:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		if allTargetsResponsive {
+			cancel()
+		}
+		return true
+	})
+	if watchErr != nil {
+		t.Fatalf("concurrent relists returned %s: %s", watchErr.Code, watchErr.Message)
+	}
+	eventsMu.Lock()
+	defer eventsMu.Unlock()
+	if len(events) != 6 || bookmarkCount != 2 {
+		t.Fatalf("relisted targets did not remain responsive: events=%+v bookmarks=%d", events, bookmarkCount)
+	}
+	positions := map[string][]int{}
+	for index, event := range events {
+		if event.Type == "RELIST" {
+			positions[event.GVR] = append(positions[event.GVR], index)
+		}
+	}
+	for _, gvr := range []string{"v1/configmaps", "apps/v1/deployments"} {
+		chunks := positions[gvr]
+		if len(chunks) != 2 || chunks[1] != chunks[0]+1 {
+			t.Fatalf("%s RELIST chunks interleaved with unrelated events: events=%+v", gvr, events)
+		}
+		for index, position := range chunks {
+			event := events[position]
+			if event.Chunk != index+1 || event.Complete == nil || *event.Complete != (index == 1) {
+				t.Fatalf("%s chunks are out of order: events=%+v", gvr, events)
+			}
+		}
+	}
+}
+
+func TestBuildRelistEventsHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	originalNow := observedNow
+	observedNow = func() string {
+		cancel()
+		return "2026-01-01T00:00:00Z"
+	}
+	defer func() {
+		observedNow = originalNow
+		cancel()
+	}()
+	resources := []ObservedResource{{Name: "cancelled", Raw: json.RawMessage(`{"data":"value"}`)}}
+	events, buildErr := buildRelistEvents(ctx, "v1/configmaps", "20", resources)
+	if buildErr == nil || buildErr.Code != "REQUEST_CANCELLED" || events != nil {
+		t.Fatalf("cancelled relist returned events=%+v err=%+v", events, buildErr)
+	}
+}
+
+func TestBuildRelistEventsLargeEvenlyDistributedInput(t *testing.T) {
+	raw := json.RawMessage(`{"data":"` + strings.Repeat("x", 14*1024) + `"}`)
+	if len(raw)*MaxObjects > maxCollectedRawBytes {
+		t.Fatal("large relist fixture exceeds the 7 MiB raw-object cap")
+	}
+	resources := make([]ObservedResource, MaxObjects)
+	for index := range resources {
+		resources[index] = ObservedResource{Name: fmt.Sprintf("resource-%03d", index), ResourceVersion: "20", Raw: raw}
+	}
+	events, buildErr := buildRelistEvents(context.Background(), "v1/configmaps", "20", resources)
+	if buildErr != nil {
+		t.Fatalf("large evenly distributed relist failed: %s: %s", buildErr.Code, buildErr.Message)
+	}
+	if len(events) < 2 {
+		t.Fatalf("large relist produced only %d chunk", len(events))
+	}
+	seen := 0
+	for index, event := range events {
+		if event.Type != "RELIST" || event.GVR != "v1/configmaps" || event.ResourceVersion != "20" || event.Chunk != index+1 || event.Complete == nil || *event.Complete != (index == len(events)-1) || event.Resources == nil {
+			t.Fatalf("invalid large relist chunk %d: %+v", index, event)
+		}
+		event.JobID = strings.Repeat("j", 128)
+		encoded, err := json.Marshal(event)
+		if err != nil || len(encoded)+1 > MaxWatchEventBytes {
+			t.Fatalf("large relist chunk %d exceeds the exact envelope cap: bytes=%d err=%v", index, len(encoded)+1, err)
+		}
+		for _, resource := range *event.Resources {
+			if resource.Name != fmt.Sprintf("resource-%03d", seen) {
+				t.Fatalf("resource %d is out of order: %q", seen, resource.Name)
+			}
+			seen++
+		}
+	}
+	if seen != MaxObjects {
+		t.Fatalf("large relist emitted %d resources, want %d", seen, MaxObjects)
+	}
+}
+
 func TestRelistChunkUsesTheExactMeasuredEnvelope(t *testing.T) {
 	const shortTimestamp = "2026-01-01T00:00:00Z"
 	resource := ObservedResource{Raw: json.RawMessage(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"boundary"},"data":{"payload":""}}`)}
@@ -325,7 +497,7 @@ func TestRelistChunkUsesTheExactMeasuredEnvelope(t *testing.T) {
 		return "2026-01-01T00:00:00.123456789Z"
 	}
 	defer func() { observedNow = originalNow }()
-	events, buildErr := buildRelistEvents("v1/configmaps", "20", resources)
+	events, buildErr := buildRelistEvents(context.Background(), "v1/configmaps", "20", resources)
 	if buildErr != nil {
 		t.Fatalf("exact-limit relist failed: %s: %s", buildErr.Code, buildErr.Message)
 	}

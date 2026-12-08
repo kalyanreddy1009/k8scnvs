@@ -25,6 +25,7 @@ const (
 	maxRequestBytes        = 1 << 20
 	maxResponseBytes       = 8 << 20
 	defaultSnapshotTimeout = 10 * time.Second
+	maxActiveSnapshotJobs  = 2
 )
 
 var jobIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
@@ -53,6 +54,7 @@ type Server struct {
 
 	mu            sync.Mutex
 	active        map[string]context.CancelFunc
+	snapshotJobs  int
 	watchJobs     int
 	telemetryJobs int
 	aiJobs        int
@@ -226,11 +228,18 @@ func (server *Server) handleSnapshot(writer http.ResponseWriter, request *http.R
 		writeError(writer, http.StatusConflict, payload.JobID, failure("JOB_CONFLICT", "cluster jobId is already active"))
 		return
 	}
+	if server.snapshotJobs >= maxActiveSnapshotJobs {
+		server.mu.Unlock()
+		writeError(writer, http.StatusTooManyRequests, payload.JobID, failure("SNAPSHOT_LIMIT", "at most two active snapshot jobs are allowed"))
+		return
+	}
 	server.active[payload.JobID] = cancel
+	server.snapshotJobs++
 	server.mu.Unlock()
 	defer func() {
 		server.mu.Lock()
 		delete(server.active, payload.JobID)
+		server.snapshotJobs--
 		server.mu.Unlock()
 	}()
 

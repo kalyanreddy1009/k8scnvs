@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -67,6 +68,41 @@ type watchTarget struct {
 type watchTargetResult struct {
 	key string
 	err *Error
+}
+
+type watchEmitter struct {
+	ctx      context.Context
+	cancel   context.CancelFunc
+	consumer func(WatchEvent) bool
+	mu       sync.Mutex
+}
+
+func (emitter *watchEmitter) emit(event WatchEvent) bool {
+	emitter.mu.Lock()
+	defer emitter.mu.Unlock()
+	return emitter.emitLocked(event)
+}
+
+func (emitter *watchEmitter) emitRelist(events []WatchEvent) bool {
+	emitter.mu.Lock()
+	defer emitter.mu.Unlock()
+	for _, event := range events {
+		if !emitter.emitLocked(event) {
+			return false
+		}
+	}
+	return true
+}
+
+func (emitter *watchEmitter) emitLocked(event WatchEvent) bool {
+	if emitter.ctx.Err() != nil {
+		return false
+	}
+	if !emitter.consumer(event) {
+		emitter.cancel()
+		return false
+	}
+	return true
 }
 
 func ValidateWatchResourceVersions(resourceVersions map[string]string) *Error {
@@ -215,20 +251,11 @@ func watch(ctx context.Context, request WatchRequest, options watchOptions, emit
 	}
 	watchCtx, cancelWatches := context.WithCancel(ctx)
 	defer cancelWatches()
-	send := func(event WatchEvent) bool {
-		if watchCtx.Err() != nil {
-			return false
-		}
-		if !emit(event) {
-			cancelWatches()
-			return false
-		}
-		return true
-	}
+	emitter := &watchEmitter{ctx: watchCtx, cancel: cancelWatches, consumer: emit}
 	results := make(chan watchTargetResult, len(targets))
 	for _, target := range targets {
 		go func() {
-			results <- watchTargetResult{key: target.key, err: runWatchTarget(watchCtx, dynamicClient, target, request.Context, timeoutSeconds, backoff, requestTimeout, send)}
+			results <- watchTargetResult{key: target.key, err: runWatchTarget(watchCtx, dynamicClient, target, request.Context, timeoutSeconds, backoff, requestTimeout, emitter)}
 		}()
 	}
 	var firstErr *Error
@@ -241,7 +268,7 @@ func watch(ctx context.Context, request WatchRequest, options watchOptions, emit
 			firstErr = result.err
 			continue
 		}
-		send(WatchEvent{Type: string(watchapi.Error), GVR: result.key, ObservedAt: observedNow(), Error: result.err})
+		emitter.emit(WatchEvent{Type: string(watchapi.Error), GVR: result.key, ObservedAt: observedNow(), Error: result.err})
 	}
 	return firstErr
 }
@@ -271,7 +298,7 @@ func supportsWatch(target resourceTarget, lists []*metav1.APIResourceList) bool 
 	return false
 }
 
-func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchTarget, contextName string, timeoutSeconds int64, backoff, requestTimeout time.Duration, emit func(WatchEvent) bool) *Error {
+func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchTarget, contextName string, timeoutSeconds int64, backoff, requestTimeout time.Duration, emit *watchEmitter) *Error {
 	lastGoodResourceVersion := target.resourceVersion
 	reconnectAttempts := 0
 	for {
@@ -306,7 +333,7 @@ func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchT
 			if reconnectAttempts > maxReconnectAttempts {
 				return clusterWatchError(err)
 			}
-			if !emitReconnect(target.key, lastGoodResourceVersion, reconnectAttempts, emit) || !waitReconnect(ctx, backoff, reconnectAttempts) {
+			if !emitReconnect(target.key, lastGoodResourceVersion, reconnectAttempts, emit.emit) || !waitReconnect(ctx, backoff, reconnectAttempts) {
 				return nil
 			}
 			continue
@@ -354,7 +381,7 @@ func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchT
 					lastGoodResourceVersion = resourceVersion
 					reconnectAttempts = 0
 				}
-				if !emit(WatchEvent{Type: string(event.Type), GVR: target.key, ResourceVersion: resourceVersion, ObservedAt: observedAt, Resource: &resource}) {
+				if !emit.emit(WatchEvent{Type: string(event.Type), GVR: target.key, ResourceVersion: resourceVersion, ObservedAt: observedAt, Resource: &resource}) {
 					resourceWatch.Stop()
 					return nil
 				}
@@ -385,7 +412,7 @@ func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchT
 				initialEvents = false
 				lastGoodResourceVersion = resourceVersion
 				reconnectAttempts = 0
-				if !emit(WatchEvent{Type: string(watchapi.Bookmark), GVR: target.key, ResourceVersion: resourceVersion, ObservedAt: observedNow()}) {
+				if !emit.emit(WatchEvent{Type: string(watchapi.Bookmark), GVR: target.key, ResourceVersion: resourceVersion, ObservedAt: observedNow()}) {
 					resourceWatch.Stop()
 					return nil
 				}
@@ -426,7 +453,7 @@ func runWatchTarget(ctx context.Context, client dynamic.Interface, target watchT
 		if reconnectAttempts > maxReconnectAttempts {
 			return retryableFailure("CLUSTER_UNAVAILABLE", "cluster watch closed repeatedly")
 		}
-		if !emitReconnect(target.key, lastGoodResourceVersion, reconnectAttempts, emit) || !waitReconnect(ctx, backoff, reconnectAttempts) {
+		if !emitReconnect(target.key, lastGoodResourceVersion, reconnectAttempts, emit.emit) || !waitReconnect(ctx, backoff, reconnectAttempts) {
 			return nil
 		}
 	}
@@ -448,7 +475,7 @@ func compareWatchResourceVersions(left, right string) (int, error) {
 	}
 }
 
-func relistWatchTarget(ctx context.Context, client dynamic.Interface, target watchTarget, contextName string, requestTimeout time.Duration, emit func(WatchEvent) bool) (string, *Error) {
+func relistWatchTarget(ctx context.Context, client dynamic.Interface, target watchTarget, contextName string, requestTimeout time.Duration, emit *watchEmitter) (string, *Error) {
 	relistCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	resources := make([]ObservedResource, 0)
@@ -484,47 +511,78 @@ func relistWatchTarget(ctx context.Context, client dynamic.Interface, target wat
 			break
 		}
 	}
-	events, eventsErr := buildRelistEvents(target.key, resourceVersion, resources)
+	events, eventsErr := buildRelistEvents(relistCtx, target.key, resourceVersion, resources)
 	if eventsErr != nil {
 		return "", eventsErr
 	}
-	for _, event := range events {
-		if !emit(event) {
-			return "", nil
-		}
+	if !emit.emitRelist(events) {
+		return "", nil
 	}
 	return resourceVersion, nil
 }
 
-func buildRelistEvents(key, resourceVersion string, resources []ObservedResource) ([]WatchEvent, *Error) {
+func buildRelistEvents(ctx context.Context, key, resourceVersion string, resources []ObservedResource) ([]WatchEvent, *Error) {
+	if err := ctx.Err(); err != nil {
+		return nil, clusterWatchError(err)
+	}
 	observedAt := observedNow()
+	empty := []ObservedResource{}
+	baseEnvelopeSize, err := relistEventSize(newRelistEvent(key, resourceVersion, 1, observedAt, empty))
+	if err != nil {
+		return nil, failure("WATCH_ENCODING_FAILED", "a relist chunk could not be encoded safely")
+	}
 	events := []WatchEvent{}
-	current := []ObservedResource{}
-	for _, resource := range resources {
-		candidate := append(append([]ObservedResource(nil), current...), resource)
-		fits, err := relistEventFits(newRelistEvent(key, resourceVersion, len(events)+1, observedAt, candidate))
-		if err != nil {
-			return nil, failure("WATCH_ENCODING_FAILED", "a relist chunk could not be encoded safely")
+	current := empty
+	currentBytes := 0
+	finalize := func() *Error {
+		if err := ctx.Err(); err != nil {
+			return clusterWatchError(err)
 		}
-		if fits {
-			current = candidate
-			continue
-		}
-		if len(current) == 0 {
-			return nil, failure("RESPONSE_TOO_LARGE", "a relisted object exceeds the 1 MiB event size limit")
-		}
-		events = append(events, newRelistEvent(key, resourceVersion, len(events)+1, observedAt, current))
-		current = []ObservedResource{resource}
-		fits, err = relistEventFits(newRelistEvent(key, resourceVersion, len(events)+1, observedAt, current))
-		if err != nil {
-			return nil, failure("WATCH_ENCODING_FAILED", "a relist chunk could not be encoded safely")
+		event := newRelistEvent(key, resourceVersion, len(events)+1, observedAt, current)
+		fits, marshalErr := relistEventFits(event)
+		if marshalErr != nil {
+			return failure("WATCH_ENCODING_FAILED", "a relist chunk could not be encoded safely")
 		}
 		if !fits {
-			return nil, failure("RESPONSE_TOO_LARGE", "a relisted object exceeds the 1 MiB event size limit")
+			return failure("RESPONSE_TOO_LARGE", "a relisted object exceeds the 1 MiB event size limit")
+		}
+		events = append(events, event)
+		current = nil
+		currentBytes = 0
+		return nil
+	}
+	for index := range resources {
+		if err := ctx.Err(); err != nil {
+			return nil, clusterWatchError(err)
+		}
+		encoded, marshalErr := json.Marshal(resources[index])
+		if marshalErr != nil {
+			return nil, failure("WATCH_ENCODING_FAILED", "a relist chunk could not be encoded safely")
+		}
+		for {
+			additionalBytes := len(encoded)
+			if len(current) > 0 {
+				additionalBytes++
+			}
+			chunk := len(events) + 1
+			envelopeSize := baseEnvelopeSize + len(strconv.Itoa(chunk)) - 1
+			if envelopeSize+currentBytes+additionalBytes <= MaxWatchEventBytes {
+				current = append(current, resources[index])
+				currentBytes += additionalBytes
+				break
+			}
+			if len(current) == 0 {
+				return nil, failure("RESPONSE_TOO_LARGE", "a relisted object exceeds the 1 MiB event size limit")
+			}
+			if buildErr := finalize(); buildErr != nil {
+				return nil, buildErr
+			}
 		}
 	}
 	if len(current) > 0 || len(events) == 0 {
-		events = append(events, newRelistEvent(key, resourceVersion, len(events)+1, observedAt, current))
+		if buildErr := finalize(); buildErr != nil {
+			return nil, buildErr
+		}
 	}
 	complete := true
 	events[len(events)-1].Complete = &complete
@@ -537,9 +595,14 @@ func newRelistEvent(key, resourceVersion string, chunk int, observedAt string, r
 }
 
 func relistEventFits(event WatchEvent) (bool, error) {
+	size, err := relistEventSize(event)
+	return size <= MaxWatchEventBytes, err
+}
+
+func relistEventSize(event WatchEvent) (int, error) {
 	event.JobID = strings.Repeat("j", 128)
 	body, err := json.Marshal(event)
-	return len(body)+1 <= MaxWatchEventBytes, err
+	return len(body) + 1, err
 }
 
 func emitReconnect(key, resourceVersion string, attempt int, emit func(WatchEvent) bool) bool {

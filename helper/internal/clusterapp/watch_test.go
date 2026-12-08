@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -135,6 +137,115 @@ func TestWatchNDJSONByteAndEventCaps(t *testing.T) {
 	})
 }
 
+func TestWatchStreamWriterRollingDeadline(t *testing.T) {
+	t.Run("blocked write times out", func(t *testing.T) {
+		writer := &deadlineTestWriter{block: true}
+		stream := newWatchStreamWriter(writer, writer, "job")
+		if stream.writeDeadline != 5*time.Second {
+			t.Fatalf("default write deadline is %s, want 5s", stream.writeDeadline)
+		}
+		stream.writeDeadline = 20 * time.Millisecond
+		started := time.Now()
+		err := stream.write(cluster.WatchEvent{Type: "BOOKMARK", ResourceVersion: "1"})
+		if !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("blocked write returned %v instead of a deadline error", err)
+		}
+		if elapsed := time.Since(started); elapsed > time.Second {
+			t.Fatalf("blocked write did not unblock promptly: %s", elapsed)
+		}
+		if len(writer.deadlines) != 2 || writer.deadlines[0].deadline.IsZero() || !writer.deadlines[1].deadline.IsZero() {
+			t.Fatalf("write deadline was not scoped to the blocked write: %+v", writer.deadlines)
+		}
+	})
+
+	t.Run("successful writes roll and clear the deadline", func(t *testing.T) {
+		writer := &deadlineTestWriter{}
+		stream := newWatchStreamWriter(writer, writer, "job")
+		stream.writeDeadline = time.Second
+		for range 2 {
+			if err := stream.write(cluster.WatchEvent{Type: "BOOKMARK", ResourceVersion: "1"}); err != nil {
+				t.Fatalf("successful write failed: %v", err)
+			}
+		}
+		if strings.Count(writer.body.String(), "\n") != 2 {
+			t.Fatalf("successful NDJSON writes were lost: %q", writer.body.String())
+		}
+		if len(writer.deadlines) != 4 {
+			t.Fatalf("got %d deadline updates for two writes, want four", len(writer.deadlines))
+		}
+		for index, observed := range writer.deadlines {
+			if index%2 == 1 {
+				if !observed.deadline.IsZero() {
+					t.Fatalf("deadline survived write %d and could expire an idle stream", index/2)
+				}
+				continue
+			}
+			remaining := observed.deadline.Sub(observed.recordedAt)
+			if remaining <= 0 || remaining > stream.writeDeadline {
+				t.Fatalf("write %d did not get a fresh rolling deadline: %+v", index/2, observed)
+			}
+		}
+	})
+}
+
+func TestWatchBlockedFlushErrorAndCleanup(t *testing.T) {
+	t.Run("write returns the flush error", func(t *testing.T) {
+		writer := &deadlineTestWriter{blockFlush: true}
+		stream := newWatchStreamWriter(writer, writer, "job")
+		stream.writeDeadline = 20 * time.Millisecond
+		err := stream.write(cluster.WatchEvent{Type: "BOOKMARK", ResourceVersion: "1"})
+		if !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("blocked flush returned %v instead of a deadline error", err)
+		}
+	})
+
+	t.Run("handler releases the active job", func(t *testing.T) {
+		server := &Server{active: make(map[string]context.CancelFunc)}
+		watchStarted := make(chan struct{})
+		watchStopped := make(chan struct{})
+		server.watch = func(ctx context.Context, _ cluster.WatchRequest, emit func(cluster.WatchEvent) bool) *cluster.Error {
+			close(watchStarted)
+			emit(cluster.WatchEvent{Type: "BOOKMARK", ResourceVersion: "1"})
+			<-ctx.Done()
+			close(watchStopped)
+			return nil
+		}
+		writer := &deadlineTestWriter{blockFlush: true, deadlineLimit: 20 * time.Millisecond}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		request := httptest.NewRequest(http.MethodPost, "/v1/cluster/watch", nil).WithContext(ctx)
+		done := make(chan struct{})
+		go func() {
+			server.handleWatch(writer, request, []byte(validWatchBody("watch-flush", "0")))
+			close(done)
+		}()
+		select {
+		case <-watchStarted:
+		case <-time.After(time.Second):
+			t.Fatal("watch did not start")
+		}
+		select {
+		case <-done:
+		case <-time.After(250 * time.Millisecond):
+			cancel()
+			<-done
+			t.Fatal("blocked flush error was discarded and retained the handler")
+		}
+		select {
+		case <-watchStopped:
+		case <-time.After(time.Second):
+			t.Fatal("flush failure did not cancel the watch")
+		}
+		server.mu.Lock()
+		active := len(server.active)
+		watchJobs := server.watchJobs
+		server.mu.Unlock()
+		if active != 0 || watchJobs != 0 || writer.flushCalls != 1 {
+			t.Fatalf("flush failure retained state: active=%d watchJobs=%d flushes=%d", active, watchJobs, writer.flushCalls)
+		}
+	})
+}
+
 func TestWatchJobLimitDisconnectAndRequestCancellation(t *testing.T) {
 	server, testServer, client := newTestServer(t, ServerConfig{})
 	started := make(chan struct{}, 3)
@@ -220,6 +331,70 @@ func TestWatchJobLimitDisconnectAndRequestCancellation(t *testing.T) {
 
 func validWatchBody(jobID, resourceVersion string) string {
 	return fmt.Sprintf(`{"version":1,"jobId":%q,"operation":"cluster.watch","kubeconfig":"credential-canary","context":"selected","namespace":"default","resourceVersions":{"v1/configmaps":%q}}`, jobID, resourceVersion)
+}
+
+type observedWriteDeadline struct {
+	deadline   time.Time
+	recordedAt time.Time
+}
+
+type deadlineTestWriter struct {
+	header        http.Header
+	body          bytes.Buffer
+	block         bool
+	blockFlush    bool
+	deadlineLimit time.Duration
+	deadlines     []observedWriteDeadline
+	flushCalls    int
+}
+
+func (writer *deadlineTestWriter) Header() http.Header {
+	if writer.header == nil {
+		writer.header = make(http.Header)
+	}
+	return writer.header
+}
+
+func (writer *deadlineTestWriter) WriteHeader(int) {}
+
+func (writer *deadlineTestWriter) Flush() {
+	_ = writer.FlushError()
+}
+
+func (writer *deadlineTestWriter) FlushError() error {
+	if !writer.blockFlush || writer.body.Len() == 0 {
+		return nil
+	}
+	writer.flushCalls++
+	if len(writer.deadlines) == 0 || writer.deadlines[len(writer.deadlines)-1].deadline.IsZero() {
+		return errors.New("blocking flush started without a deadline")
+	}
+	timer := time.NewTimer(time.Until(writer.deadlines[len(writer.deadlines)-1].deadline))
+	defer timer.Stop()
+	<-timer.C
+	return os.ErrDeadlineExceeded
+}
+
+func (writer *deadlineTestWriter) SetWriteDeadline(deadline time.Time) error {
+	recordedAt := time.Now()
+	if writer.deadlineLimit > 0 && !deadline.IsZero() {
+		deadline = recordedAt.Add(writer.deadlineLimit)
+	}
+	writer.deadlines = append(writer.deadlines, observedWriteDeadline{deadline: deadline, recordedAt: recordedAt})
+	return nil
+}
+
+func (writer *deadlineTestWriter) Write(body []byte) (int, error) {
+	if !writer.block {
+		return writer.body.Write(body)
+	}
+	if len(writer.deadlines) == 0 || writer.deadlines[len(writer.deadlines)-1].deadline.IsZero() {
+		return 0, errors.New("blocking write started without a deadline")
+	}
+	timer := time.NewTimer(time.Until(writer.deadlines[len(writer.deadlines)-1].deadline))
+	defer timer.Stop()
+	<-timer.C
+	return 0, os.ErrDeadlineExceeded
 }
 
 func decodeWatchEvents(t *testing.T, body []byte) []cluster.WatchEvent {

@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
@@ -183,6 +186,81 @@ func TestSnapshotAndStableErrorContracts(t *testing.T) {
 	if response.StatusCode == http.StatusOK || failure.JobID != "job-2" || failure.Status != "failed" || failure.Error.Code != "CLUSTER_UNAVAILABLE" || !failure.Error.Retryable || bytes.Contains(body, []byte("not-returned")) {
 		t.Fatalf("unstable or leaking error response: %s", body)
 	}
+	server.mu.Lock()
+	snapshotJobs := server.snapshotJobs
+	server.mu.Unlock()
+	if snapshotJobs != 0 {
+		t.Fatalf("snapshot success/error cleanup retained %d active jobs", snapshotJobs)
+	}
+}
+
+func TestSnapshotJobLimitAndCleanup(t *testing.T) {
+	server, testServer, client := newTestServer(t, ServerConfig{})
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseAll := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseAll()
+	server.collect = func(ctx context.Context, _, contextName, _ string) (*cluster.Result, *cluster.Error) {
+		if contextName != "busy" {
+			return &cluster.Result{}, nil
+		}
+		started <- struct{}{}
+		select {
+		case <-release:
+			return &cluster.Result{}, nil
+		case <-ctx.Done():
+			return nil, &cluster.Error{Code: "DISCONNECTED", Message: "cluster session disconnected", Retryable: true}
+		}
+	}
+	body := func(jobID, contextName string) []byte {
+		return []byte(fmt.Sprintf(`{"version":1,"jobId":%q,"operation":"cluster.snapshot","kubeconfig":"credential-canary","context":%q}`, jobID, contextName))
+	}
+	type result struct {
+		status int
+		body   []byte
+	}
+	results := make(chan result, 2)
+	for _, jobID := range []string{"snapshot-one", "snapshot-two"} {
+		go func() {
+			response, responseBody := requestJSON(t, client, testServer.URL+"/v1/cluster/snapshot", http.MethodPost, body(jobID, "busy"), nil)
+			results <- result{status: response.StatusCode, body: responseBody}
+		}()
+	}
+	for range 2 {
+		select {
+		case <-started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("snapshot jobs did not start")
+		}
+	}
+
+	conflict, _ := requestJSON(t, client, testServer.URL+"/v1/cluster/snapshot", http.MethodPost, body("snapshot-one", "ready"), nil)
+	limited, limitedBody := requestJSON(t, client, testServer.URL+"/v1/cluster/snapshot", http.MethodPost, body("snapshot-three", "ready"), nil)
+	releaseAll()
+	for range 2 {
+		select {
+		case result := <-results:
+			if result.status != http.StatusOK {
+				t.Fatalf("active snapshot returned %d: %s", result.status, result.body)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("active snapshots did not finish")
+		}
+	}
+	if conflict.StatusCode != http.StatusConflict {
+		t.Fatalf("same-job snapshot returned %d instead of 409", conflict.StatusCode)
+	}
+	if limited.StatusCode != http.StatusTooManyRequests || !strings.Contains(string(limitedBody), `"code":"SNAPSHOT_LIMIT"`) {
+		t.Fatalf("third distinct snapshot was not bounded: status=%d body=%s", limited.StatusCode, limitedBody)
+	}
+
+	for _, jobID := range []string{"snapshot-three", "snapshot-four"} {
+		response, responseBody := requestJSON(t, client, testServer.URL+"/v1/cluster/snapshot", http.MethodPost, body(jobID, "ready"), nil)
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("snapshot slots were not released: %s returned %d: %s", jobID, response.StatusCode, responseBody)
+		}
+	}
 }
 
 func TestResponseCapReturnsStableError(t *testing.T) {
@@ -222,9 +300,10 @@ func TestDisconnectCancelsAndCleansActiveCollection(t *testing.T) {
 	<-done
 	server.mu.Lock()
 	active := len(server.active)
+	snapshotJobs := server.snapshotJobs
 	server.mu.Unlock()
-	if active != 0 {
-		t.Fatal("disconnect retained raw connection state")
+	if active != 0 || snapshotJobs != 0 {
+		t.Fatalf("disconnect retained connection state: active=%d snapshots=%d", active, snapshotJobs)
 	}
 	response, _ = requestJSON(t, client, testServer.URL+"/v1/cluster/disconnect", http.MethodPost, []byte(`{"version":1,"operation":"cluster.disconnect"}`), nil)
 	if response.StatusCode != http.StatusOK {

@@ -13,12 +13,13 @@ import (
 )
 
 const (
-	maxWatchEventBytes      = cluster.MaxWatchEventBytes
-	maxWatchConnectionBytes = 9 << 20
-	maxWatchQueue           = 256
-	maxWatchEvents          = 1024
-	maxActiveWatchJobs      = 2
-	watchTerminalReserve    = 512
+	maxWatchEventBytes        = cluster.MaxWatchEventBytes
+	maxWatchConnectionBytes   = 9 << 20
+	maxWatchQueue             = 256
+	maxWatchEvents            = 1024
+	maxActiveWatchJobs        = 2
+	watchTerminalReserve      = 512
+	defaultWatchWriteDeadline = 5 * time.Second
 )
 
 var errWatchStreamClosed = errors.New("watch stream closed")
@@ -40,12 +41,13 @@ type watchStreamWriter struct {
 	maxEventBytes       int
 	maxConnectionBytes  int
 	maxEvents           int
+	writeDeadline       time.Duration
 	connectionByteCount int
 	eventCount          int
 }
 
 func newWatchStreamWriter(writer http.ResponseWriter, flusher http.Flusher, jobID string) *watchStreamWriter {
-	return &watchStreamWriter{writer: writer, flusher: flusher, jobID: jobID, maxEventBytes: maxWatchEventBytes, maxConnectionBytes: maxWatchConnectionBytes, maxEvents: maxWatchEvents}
+	return &watchStreamWriter{writer: writer, flusher: flusher, jobID: jobID, maxEventBytes: maxWatchEventBytes, maxConnectionBytes: maxWatchConnectionBytes, maxEvents: maxWatchEvents, writeDeadline: defaultWatchWriteDeadline}
 }
 
 func (server *Server) handleWatch(writer http.ResponseWriter, request *http.Request, body []byte) {
@@ -168,6 +170,11 @@ func (writer *watchStreamWriter) terminal(code, message string) error {
 }
 
 func (writer *watchStreamWriter) writeBody(body []byte) error {
+	controller := http.NewResponseController(writer.writer)
+	if writer.writeDeadline > 0 {
+		_ = controller.SetWriteDeadline(time.Now().Add(writer.writeDeadline))
+		defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
+	}
 	body = append(body, '\n')
 	written, err := writer.writer.Write(body)
 	if err != nil {
@@ -178,6 +185,5 @@ func (writer *watchStreamWriter) writeBody(body []byte) error {
 	}
 	writer.connectionByteCount += written
 	writer.eventCount++
-	writer.flusher.Flush()
-	return nil
+	return http.NewResponseController(writer.writer).Flush()
 }
