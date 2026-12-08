@@ -23,6 +23,7 @@ export interface ResourceExpansion {
   edges: ResourceRelationship[]
   replicas?: number
   diagnostics?: import('../model').Diagnostic[]
+  truncated?: boolean
 }
 
 export interface ResourceKindModule {
@@ -32,7 +33,7 @@ export interface ResourceKindModule {
   explanation: string
   schema?: string
   references: (resource: NormalizedResource, allResources?: NormalizedResource[]) => ResourceReference[]
-  expand?: (resource: NormalizedResource, allResources?: NormalizedResource[]) => ResourceExpansion
+  expand?: (resource: NormalizedResource, allResources?: NormalizedResource[], remainingBudget?: number) => ResourceExpansion
 }
 
 interface KindConfig {

@@ -44,9 +44,9 @@ function expectedPod(resource: NormalizedResource, id: string, name: string): Re
   }
 }
 
-export function podExpansion(resource: NormalizedResource, count: number): ResourceExpansion {
+export function podExpansion(resource: NormalizedResource, count: number, remainingBudget = Number.POSITIVE_INFINITY): ResourceExpansion {
   const diagnostics: Diagnostic[] = []
-  const rendered = Math.min(count, MAX_PODS)
+  const rendered = Math.min(count, MAX_PODS, Math.max(0, remainingBudget))
   if (count > rendered) {
     diagnostics.push({
       id: `pod-truncation-${resource.id}`,
@@ -81,8 +81,10 @@ export function replicaExpansion(resource: NormalizedResource): ResourceExpansio
   return result
 }
 
-export function statefulSetExpansion(resource: NormalizedResource, count: number): ResourceExpansion {
-  const base = podExpansion(resource, count)
+export function statefulSetExpansion(resource: NormalizedResource, count: number, remainingBudget = Number.POSITIVE_INFINITY): ResourceExpansion {
+  const budget = Math.max(0, remainingBudget)
+  const base = podExpansion(resource, count, budget)
+  base.replicas = count
   const ordinalIds = new Map<string, string>()
   base.nodes.forEach((pod, ordinal) => {
     ordinalIds.set(pod.id, `${resource.id}/ordinal-${ordinal}`)
@@ -94,12 +96,14 @@ export function statefulSetExpansion(resource: NormalizedResource, count: number
     edge.target = ordinalIds.get(edge.target) ?? edge.target
     edge.id = `${edge.source}=>${edge.target}#${edge.type}`
   }
-  const claims = isRecord(resource.spec.volumeClaimTemplates) ? [] : Array.isArray(resource.spec.volumeClaimTemplates) ? resource.spec.volumeClaimTemplates : []
+  const claims = (isRecord(resource.spec.volumeClaimTemplates) ? [] : Array.isArray(resource.spec.volumeClaimTemplates) ? resource.spec.volumeClaimTemplates : [])
+    .filter((claim) => isRecord(claim) && isRecord(claim.metadata) && typeof claim.metadata.name === 'string')
+  base.truncated = Math.min(count, MAX_PODS) * (1 + claims.length) > budget
   const podCount = base.nodes.length
-  for (let podIndex = 0; podIndex < podCount; podIndex += 1) {
+  for (let podIndex = 0; podIndex < podCount && base.nodes.length < budget; podIndex += 1) {
     const pod = base.nodes[podIndex]!
     for (const claim of claims) {
-      if (!isRecord(claim) || !isRecord(claim.metadata) || typeof claim.metadata.name !== 'string') continue
+      if (base.nodes.length >= budget) break
       const claimName = `${claim.metadata.name}-${resource.name}-${podIndex}`
       const pvc: ResourceNode = {
         id: `${resource.id}/claim-${claim.metadata.name}-${podIndex}`,
@@ -129,11 +133,11 @@ export function statefulSetExpansion(resource: NormalizedResource, count: number
   return base
 }
 
-export function statefulSetReplicaExpansion(resource: NormalizedResource): ResourceExpansion {
+export function statefulSetReplicaExpansion(resource: NormalizedResource, _allResources?: NormalizedResource[], remainingBudget?: number): ResourceExpansion {
   const diagnostics: Diagnostic[] = []
   const count = replicaCount(resource, diagnostics)
   if (count === undefined) return { nodes: [], edges: [], diagnostics }
-  const result = statefulSetExpansion(resource, count)
+  const result = statefulSetExpansion(resource, count, remainingBudget)
   result.diagnostics = [...diagnostics, ...(result.diagnostics ?? [])]
   return result
 }

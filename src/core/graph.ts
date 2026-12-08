@@ -299,12 +299,12 @@ export function buildResourceGraph(
   for (const resource of resources) {
     const module = getKindModule(resource.apiVersion, resource.kind)
     if (!module?.expand) continue
-    const expansion = module.expand(resource, resources)
+    const remainingBudget = Math.max(0, MAX_TOTAL_EXPECTED_NODES - expectedNodeCount)
+    const expansion = module.expand(resource, resources, remainingBudget)
     if (expansion.replicas !== undefined) {
       const declared = nodesById.get(resource.id)
       if (declared) declared.replicas = expansion.replicas
     }
-    const remainingBudget = Math.max(0, MAX_TOTAL_EXPECTED_NODES - expectedNodeCount)
     const included = expansion.nodes.slice(0, remainingBudget)
     const includedIds = new Set(included.map((node) => node.id))
     nodes.push(...included)
@@ -312,7 +312,7 @@ export function buildResourceGraph(
     edges.push(...expansion.edges.filter((edge) => includedIds.has(edge.source) && includedIds.has(edge.target)))
     diagnostics.push(...(expansion.diagnostics ?? []))
     expectedNodeCount += included.length
-    if (included.length < expansion.nodes.length && !globalCapWarningEmitted) {
+    if ((included.length < expansion.nodes.length || expansion.truncated) && !globalCapWarningEmitted) {
       diagnostics.push({
         id: 'global-expected-node-cap',
         severity: 'warning',
