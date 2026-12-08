@@ -124,3 +124,19 @@ Kind real-workload evidence is complete:
 AI E2E evidence includes the historical **4/4** run at `d3e0c5e`, subsequent route/unit/full-suite hardening, and the reviewer's final **5/5** acceptance run. Commits including `7caceb7` changed production AI code afterward; the earlier result is historical evidence, not a claim of an empty diff. The user's real Ollama listener was paused by approval for the fixture and then restarted.
 
 M6 independent acceptance reported **873 unit tests**, 81 original browser tests, 10 M5 helper tests, 16 cluster tests, four real telemetry tests, and **5 AI tests**, plus full Go verification, production build/bundle/audit, kind cleanup, and five production runs of **59/62/64/84/82 ms**, maximum **84 ms**. Earlier review-run evidence remains historical context. Live AI remains **NOT VERIFIED**. M6 is accepted at `1c76ca9`; M7 implementation is committed and its final security/performance/AI acceptance is in progress.
+
+# M7 production readiness and cloud exec review
+
+## Completed component reviews
+
+| Area | Independent findings and closed remediation |
+| --- | --- |
+| Reproducible kind and performance evidence | Managed lifecycle refuses pre-existing clusters, deletes only after its own creation attempt, preserves failure status, and verifies no clusters remain. Baseline **61/73/106/64/100 ms** was retained without changing assertions. Final **116/134/111/93/88 ms** also failed and remains an open acceptance blocker, not a hidden regression claim. |
+| Reduced motion and layout | Real frame sampling exposed saved positions preventing explicit Auto layout. The fix forces full layout only for explicit Auto/Retry and preserves saved-layout restoration. Four browser cases passed in both themes at 375/1280 px. |
+| Cloud exec backend | Initial review found second-stage GKE PATH hijacking, real `spec` response rejection, bare GKE token caching, unbounded termination, and cancellation-insensitive refresh. GKE is now ADC-only with empty PATH and no bare token-cache mode; real AWS/GKE `spec` shapes pass; process termination and refresh waiting are bounded and independently approved. |
+| Cloud exec browser | Review closed prototype-named context confirmation inheritance, stale-plan reuse, incomplete EKS DTO validation, non-vacuous provider-canary proof, and deferred Stop/disconnect commits. Confirmations use Maps, changed plans are prepared again, and all snapshot/watch generation guards passed independent follow-up review. |
+| CI and supply chain | Workflow has read-only permissions, no secrets, official full-SHA actions, all supportable gates, bounded artifact retention, and cleanup. SHAs matched the GitHub API; hosted execution is not claimed. |
+| Container and proxy | Same-origin exact-route proxy makes private loopback helpers reachable without broadening their bind. Final smoke proves non-root UID, both default-disabled helpers, real M5/cluster health, rejected cloud prepare, credential-safe logs, and all container cleanup. |
+| Manual TokenRequest path | Strict server/CA/token/namespace validation precedes helper calls. Real envtest workflows prove actual reads and no credential retention; failure assertions report only token length zero. Deployment docs use short-lived tokens and least-privilege RBAC without Secret access. |
+
+The final full-M1–M7 quick source audit is still in progress. Recon identified review hooks including Windows reparse-point verification, deployment-sensitive loopback publication, parser/ingestion bounds, and platform-dependent process controls. These are not final findings until independently hunted and validated. The final AI fixture remains blocked by the user's real listener on `127.0.0.1:11434`; reviewer/user must pause and restart it. **M7 is not accepted and no final no-critical/high verdict is claimed.**
