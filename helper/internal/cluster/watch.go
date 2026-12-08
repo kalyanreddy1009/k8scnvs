@@ -31,10 +31,11 @@ const (
 )
 
 type WatchRequest struct {
-	Kubeconfig       string
-	Context          string
-	Namespace        string
-	ResourceVersions map[string]string
+	Kubeconfig            string
+	Context               string
+	Namespace             string
+	ResourceVersions      map[string]string
+	CloudExecConfirmation *CloudExecPlan
 }
 
 type WatchEvent struct {
@@ -56,6 +57,7 @@ type watchOptions struct {
 	timeoutSeconds   int64
 	reconnectBackoff time.Duration
 	wrapTransport    func(http.RoundTripper) http.RoundTripper
+	cloudExecRuntime *cloudExecRuntime
 }
 
 type watchTarget struct {
@@ -157,7 +159,7 @@ func watch(ctx context.Context, request WatchRequest, options watchOptions, emit
 	if request.Namespace != "" && len(validation.IsDNS1123Label(request.Namespace)) != 0 {
 		return failure("INVALID_NAMESPACE", "requested namespace is invalid")
 	}
-	config, configErr := loadAndValidateKubeconfig(request.Kubeconfig)
+	config, configErr := loadCloudKubeconfig(request.Kubeconfig)
 	if configErr != nil {
 		return configErr
 	}
@@ -165,12 +167,20 @@ func watch(ctx context.Context, request WatchRequest, options watchOptions, emit
 	if requestTimeout == 0 {
 		requestTimeout = defaultRequestTimeout
 	}
-	restConfig, serverURL, configErr := restConfigFor(config, request.Context, 0)
+	runtimeOptions := options.cloudExecRuntime
+	if runtimeOptions == nil {
+		runtimeOptions = defaultCloudExecRuntime()
+	}
+	restConfig, serverURL, configErr := restConfigForCloud(config, request.Context, 0, request.CloudExecConfirmation, runtimeOptions)
 	if configErr != nil {
 		return configErr
 	}
 	var closeIdleConnections func()
+	cloudExecWrap := restConfig.WrapTransport
 	restConfig.WrapTransport = func(base http.RoundTripper) http.RoundTripper {
+		if cloudExecWrap != nil {
+			base = cloudExecWrap(base)
+		}
 		var transport http.RoundTripper = &readOnlyTransport{base: base, serverURL: serverURL}
 		if options.wrapTransport != nil {
 			transport = options.wrapTransport(transport)
@@ -637,6 +647,10 @@ func clusterWatchError(err error) *Error {
 		return retryableFailure("CLUSTER_UNAVAILABLE", "cluster watch exceeded its deadline")
 	case apierrors.IsUnauthorized(err), apierrors.IsForbidden(err):
 		return failure("CLUSTER_UNAUTHORIZED", "cluster credentials were not accepted for watch")
+	case errors.Is(err, errCloudExecTimeout):
+		return retryableFailure("CLOUD_EXEC_TIMEOUT", "cloud credential plugin exceeded its execution deadline")
+	case errors.Is(err, errCloudExec):
+		return failure("CLOUD_EXEC_FAILED", "cloud credential plugin failed safely")
 	case errors.Is(err, errResponseTooLarge):
 		return failure("RESPONSE_TOO_LARGE", "cluster watch response exceeds the transport size limit")
 	case errors.Is(err, errRedirectBlocked):

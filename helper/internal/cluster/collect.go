@@ -24,9 +24,11 @@ const (
 )
 
 type collectOptions struct {
-	pageSize       int64
-	requestTimeout time.Duration
-	wrapTransport  func(http.RoundTripper) http.RoundTripper
+	pageSize              int64
+	requestTimeout        time.Duration
+	wrapTransport         func(http.RoundTripper) http.RoundTripper
+	cloudExecConfirmation *CloudExecPlan
+	cloudExecRuntime      *cloudExecRuntime
 }
 
 type allowedResource struct {
@@ -77,9 +79,13 @@ func Collect(ctx context.Context, kubeconfig, contextName, namespace string) (*R
 	return collect(ctx, kubeconfig, contextName, namespace, collectOptions{})
 }
 
+func CollectWithCloudExecConfirmation(ctx context.Context, kubeconfig, contextName, namespace string, confirmation *CloudExecPlan) (*Result, *Error) {
+	return collect(ctx, kubeconfig, contextName, namespace, collectOptions{cloudExecConfirmation: confirmation})
+}
+
 func collect(ctx context.Context, kubeconfig, contextName, namespace string, options collectOptions) (*Result, *Error) {
 	started := time.Now().UTC()
-	config, configErr := loadAndValidateKubeconfig(kubeconfig)
+	config, configErr := loadCloudKubeconfig(kubeconfig)
 	if configErr != nil {
 		return nil, configErr
 	}
@@ -97,12 +103,20 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 	if requestTimeout == 0 {
 		requestTimeout = defaultRequestTimeout
 	}
-	restConfig, serverURL, configErr := restConfigFor(config, contextName, requestTimeout)
+	runtimeOptions := options.cloudExecRuntime
+	if runtimeOptions == nil {
+		runtimeOptions = defaultCloudExecRuntime()
+	}
+	restConfig, serverURL, configErr := restConfigForCloud(config, contextName, requestTimeout, options.cloudExecConfirmation, runtimeOptions)
 	if configErr != nil {
 		return nil, configErr
 	}
 	var closeIdleConnections func()
+	cloudExecWrap := restConfig.WrapTransport
 	restConfig.WrapTransport = func(base http.RoundTripper) http.RoundTripper {
+		if cloudExecWrap != nil {
+			base = cloudExecWrap(base)
+		}
 		var transport http.RoundTripper = &readOnlyTransport{base: base, serverURL: serverURL}
 		if options.wrapTransport != nil {
 			transport = options.wrapTransport(transport)
@@ -298,6 +312,10 @@ func clusterReadError(err error) *Error {
 		return retryableFailure("CLUSTER_UNAVAILABLE", "cluster did not respond within the collection deadline")
 	case apierrors.IsUnauthorized(err), apierrors.IsForbidden(err):
 		return failure("CLUSTER_UNAUTHORIZED", "cluster credentials were not accepted for discovery")
+	case errors.Is(err, errCloudExecTimeout):
+		return retryableFailure("CLOUD_EXEC_TIMEOUT", "cloud credential plugin exceeded its execution deadline")
+	case errors.Is(err, errCloudExec):
+		return failure("CLOUD_EXEC_FAILED", "cloud credential plugin failed safely")
 	case errors.Is(err, errResponseTooLarge):
 		return failure("RESPONSE_TOO_LARGE", "cluster response exceeds the transport size limit")
 	case errors.Is(err, errRedirectBlocked):

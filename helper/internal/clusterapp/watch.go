@@ -25,13 +25,14 @@ const (
 var errWatchStreamClosed = errors.New("watch stream closed")
 
 type watchRequest struct {
-	Version          int               `json:"version"`
-	JobID            string            `json:"jobId"`
-	Operation        string            `json:"operation"`
-	Kubeconfig       string            `json:"kubeconfig"`
-	Context          string            `json:"context"`
-	Namespace        string            `json:"namespace,omitempty"`
-	ResourceVersions map[string]string `json:"resourceVersions"`
+	Version               int                    `json:"version"`
+	JobID                 string                 `json:"jobId"`
+	Operation             string                 `json:"operation"`
+	Kubeconfig            string                 `json:"kubeconfig"`
+	Context               string                 `json:"context"`
+	Namespace             string                 `json:"namespace,omitempty"`
+	ResourceVersions      map[string]string      `json:"resourceVersions"`
+	CloudExecConfirmation *cluster.CloudExecPlan `json:"cloudExecConfirmation,omitempty"`
 }
 
 type watchStreamWriter struct {
@@ -89,7 +90,7 @@ func (server *Server) handleWatch(writer http.ResponseWriter, request *http.Requ
 	go func() {
 		defer close(watchDone)
 		defer close(queue)
-		watchErr := server.watch(ctx, cluster.WatchRequest{Kubeconfig: payload.Kubeconfig, Context: payload.Context, Namespace: payload.Namespace, ResourceVersions: payload.ResourceVersions}, func(event cluster.WatchEvent) bool {
+		watchErr := server.watch(ctx, cluster.WatchRequest{Kubeconfig: payload.Kubeconfig, Context: payload.Context, Namespace: payload.Namespace, ResourceVersions: payload.ResourceVersions, CloudExecConfirmation: payload.CloudExecConfirmation}, func(event cluster.WatchEvent) bool {
 			select {
 			case queue <- event:
 				return true

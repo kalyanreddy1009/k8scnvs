@@ -40,17 +40,21 @@ type ServerConfig struct {
 }
 
 type collectorFunc func(context.Context, string, string, string) (*cluster.Result, *cluster.Error)
+type collectorWithCloudExecFunc func(context.Context, string, string, string, *cluster.CloudExecPlan) (*cluster.Result, *cluster.Error)
+type prepareCloudExecFunc func(string, string) (*cluster.CloudExecPreparation, *cluster.Error)
 type watchFunc func(context.Context, cluster.WatchRequest, func(cluster.WatchEvent) bool) *cluster.Error
 
 type Server struct {
-	origin             string
-	host               string
-	tokenHash          [sha256.Size]byte
-	snapshotTimeout    time.Duration
-	collect            collectorFunc
-	watch              watchFunc
-	telemetryProviders map[string]telemetry.Provider
-	ai                 *aiService
+	origin               string
+	host                 string
+	tokenHash            [sha256.Size]byte
+	snapshotTimeout      time.Duration
+	collect              collectorFunc
+	collectWithCloudExec collectorWithCloudExecFunc
+	prepareCloudExec     prepareCloudExecFunc
+	watch                watchFunc
+	telemetryProviders   map[string]telemetry.Provider
+	ai                   *aiService
 
 	mu            sync.Mutex
 	active        map[string]context.CancelFunc
@@ -70,13 +74,20 @@ type contextsRequest struct {
 	Kubeconfig string `json:"kubeconfig"`
 }
 
-type snapshotRequest struct {
+type cloudExecPrepareRequest struct {
 	Version    int    `json:"version"`
-	JobID      string `json:"jobId"`
-	Operation  string `json:"operation"`
 	Kubeconfig string `json:"kubeconfig"`
-	Context    string `json:"context"`
-	Namespace  string `json:"namespace,omitempty"`
+	Context    string `json:"context,omitempty"`
+}
+
+type snapshotRequest struct {
+	Version               int                    `json:"version"`
+	JobID                 string                 `json:"jobId"`
+	Operation             string                 `json:"operation"`
+	Kubeconfig            string                 `json:"kubeconfig"`
+	Context               string                 `json:"context"`
+	Namespace             string                 `json:"namespace,omitempty"`
+	CloudExecConfirmation *cluster.CloudExecPlan `json:"cloudExecConfirmation,omitempty"`
 }
 
 type disconnectRequest struct {
@@ -129,7 +140,8 @@ func NewServer(config ServerConfig) (*Server, error) {
 	}
 	return &Server{
 		origin: config.Origin, host: fmt.Sprintf("127.0.0.1:%d", config.Port), tokenHash: sha256.Sum256([]byte(config.SessionToken)),
-		snapshotTimeout: timeout, collect: cluster.Collect, watch: cluster.Watch, telemetryProviders: providers, ai: configuredAI, active: make(map[string]context.CancelFunc),
+		snapshotTimeout: timeout, collect: cluster.Collect, collectWithCloudExec: cluster.CollectWithCloudExecConfirmation, prepareCloudExec: cluster.PrepareCloudExec,
+		watch: cluster.Watch, telemetryProviders: providers, ai: configuredAI, active: make(map[string]context.CancelFunc),
 	}, nil
 }
 
@@ -143,7 +155,7 @@ func validBrowserOrigin(origin string) bool {
 
 func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	switch request.URL.Path {
-	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query", "/v1/ai/status", "/v1/ai/complete":
+	case "/v1/health", "/v1/cluster/contexts", "/v1/cluster/exec/prepare", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query", "/v1/ai/status", "/v1/ai/complete":
 	default:
 		writeError(writer, http.StatusNotFound, "", failure("NOT_FOUND", "endpoint not found"))
 		return
@@ -186,6 +198,18 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 			return
 		}
 		writeJSON(writer, http.StatusOK, map[string][]cluster.Context{"contexts": contexts})
+	case "/v1/cluster/exec/prepare":
+		var payload cloudExecPrepareRequest
+		if decodeStrictJSON(body, &payload) != nil || payload.Version != 1 {
+			writeError(writer, http.StatusBadRequest, "", failure("INVALID_REQUEST", "cloud exec prepare request version is invalid"))
+			return
+		}
+		preparation, prepareErr := server.prepareCloudExec(payload.Kubeconfig, payload.Context)
+		if prepareErr != nil {
+			writeError(writer, errorHTTPStatus(prepareErr), "", prepareErr)
+			return
+		}
+		writeJSON(writer, http.StatusOK, preparation)
 	case "/v1/cluster/snapshot":
 		server.handleSnapshot(writer, request, body)
 	case "/v1/cluster/watch":
@@ -243,7 +267,13 @@ func (server *Server) handleSnapshot(writer http.ResponseWriter, request *http.R
 		server.mu.Unlock()
 	}()
 
-	result, collectErr := server.collect(ctx, payload.Kubeconfig, payload.Context, payload.Namespace)
+	var result *cluster.Result
+	var collectErr *cluster.Error
+	if payload.CloudExecConfirmation == nil {
+		result, collectErr = server.collect(ctx, payload.Kubeconfig, payload.Context, payload.Namespace)
+	} else {
+		result, collectErr = server.collectWithCloudExec(ctx, payload.Kubeconfig, payload.Context, payload.Namespace, payload.CloudExecConfirmation)
+	}
 	if ctx.Err() != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			collectErr = &cluster.Error{Code: "DEADLINE_EXCEEDED", Message: "cluster collection exceeded the server deadline", Retryable: true}
@@ -369,7 +399,7 @@ func failure(code, message string) *cluster.Error {
 
 func errorHTTPStatus(err *cluster.Error) int {
 	switch err.Code {
-	case "DEADLINE_EXCEEDED":
+	case "DEADLINE_EXCEEDED", "CLOUD_EXEC_TIMEOUT":
 		return http.StatusGatewayTimeout
 	case "DISCONNECTED", "REQUEST_CANCELLED":
 		return 499
@@ -379,11 +409,11 @@ func errorHTTPStatus(err *cluster.Error) int {
 		return http.StatusTooManyRequests
 	case "CLUSTER_UNAUTHORIZED", "TELEMETRY_UNAUTHORIZED":
 		return http.StatusForbidden
-	case "CLUSTER_UNAVAILABLE", "TELEMETRY_UNAVAILABLE":
+	case "CLUSTER_UNAVAILABLE", "TELEMETRY_UNAVAILABLE", "CLOUD_EXEC_FAILED":
 		return http.StatusBadGateway
 	case "TELEMETRY_LIMIT":
 		return http.StatusUnprocessableEntity
-	case "INVALID_REQUEST", "INVALID_KUBECONFIG", "UNKNOWN_CONTEXT", "INVALID_NAMESPACE", "REQUEST_TOO_LARGE":
+	case "INVALID_REQUEST", "INVALID_KUBECONFIG", "UNKNOWN_CONTEXT", "INVALID_NAMESPACE", "REQUEST_TOO_LARGE", "CLOUD_EXEC_INVALID":
 		return http.StatusBadRequest
 	case "RESPONSE_TOO_LARGE", "COLLECTION_FAILED":
 		return http.StatusInternalServerError

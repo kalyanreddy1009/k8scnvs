@@ -74,7 +74,7 @@ func TestHealthAuthenticationAndRouteBoundary(t *testing.T) {
 
 func TestExactSafePreflight(t *testing.T) {
 	_, testServer, client := newTestServer(t, ServerConfig{})
-	for _, route := range []string{"/v1/health", "/v1/cluster/contexts", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query"} {
+	for _, route := range []string{"/v1/health", "/v1/cluster/contexts", "/v1/cluster/exec/prepare", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query"} {
 		response, body := preflight(t, client, testServer.URL+route, nil)
 		if response.StatusCode != http.StatusNoContent || len(body) != 0 || response.Header.Get("Access-Control-Allow-Origin") != testOrigin || response.Header.Get("Access-Control-Allow-Methods") != "POST" || response.Header.Get("Access-Control-Allow-Headers") != "Content-Type, X-KubeCanvas-Session" {
 			t.Fatalf("unsafe preflight for %s: status=%d headers=%v", route, response.StatusCode, response.Header)

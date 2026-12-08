@@ -19,15 +19,27 @@ func ListContexts(kubeconfig string) ([]Context, *Error) {
 	if err != nil {
 		return nil, err
 	}
+	return sortedContexts(config), nil
+}
+
+func sortedContexts(config *clientcmdapi.Config) []Context {
 	contexts := make([]Context, 0, len(config.Contexts))
 	for name, context := range config.Contexts {
 		contexts = append(contexts, Context{Name: name, Cluster: context.Cluster, Namespace: context.Namespace})
 	}
 	sort.Slice(contexts, func(i, j int) bool { return contexts[i].Name < contexts[j].Name })
-	return contexts, nil
+	return contexts
 }
 
 func loadAndValidateKubeconfig(kubeconfig string) (*clientcmdapi.Config, *Error) {
+	return loadKubeconfig(kubeconfig, false)
+}
+
+func loadCloudKubeconfig(kubeconfig string) (*clientcmdapi.Config, *Error) {
+	return loadKubeconfig(kubeconfig, true)
+}
+
+func loadKubeconfig(kubeconfig string, allowCloudExec bool) (*clientcmdapi.Config, *Error) {
 	if len(kubeconfig) == 0 || len(kubeconfig) > maxKubeconfigBytes {
 		return nil, failure("INVALID_KUBECONFIG", "kubeconfig is empty or exceeds the size limit")
 	}
@@ -41,9 +53,17 @@ func loadAndValidateKubeconfig(kubeconfig string) (*clientcmdapi.Config, *Error)
 		}
 	}
 	for _, auth := range config.AuthInfos {
-		if auth == nil || auth.Exec != nil || auth.AuthProvider != nil || auth.ClientCertificate != "" || auth.ClientKey != "" || auth.TokenFile != "" ||
+		if auth == nil || auth.AuthProvider != nil || auth.ClientCertificate != "" || auth.ClientKey != "" || auth.TokenFile != "" ||
 			auth.Impersonate != "" || auth.ImpersonateUID != "" || len(auth.ImpersonateGroups) != 0 || len(auth.ImpersonateUserExtra) != 0 {
 			return nil, failure("INVALID_KUBECONFIG", "kubeconfig contains unsupported credentials or impersonation")
+		}
+		if auth.Exec != nil {
+			if !allowCloudExec {
+				return nil, failure("INVALID_KUBECONFIG", "kubeconfig contains unsupported credentials or impersonation")
+			}
+			if !validCloudExecAuth(auth) {
+				return nil, cloudExecInvalid()
+			}
 		}
 	}
 	for name, context := range config.Contexts {
@@ -67,6 +87,10 @@ func validServerURL(server string) bool {
 }
 
 func restConfigFor(config *clientcmdapi.Config, contextName string, timeout time.Duration) (*rest.Config, *url.URL, *Error) {
+	return restConfigForCloud(config, contextName, timeout, nil, defaultCloudExecRuntime())
+}
+
+func restConfigForCloud(config *clientcmdapi.Config, contextName string, timeout time.Duration, confirmation *CloudExecPlan, runtimeOptions *cloudExecRuntime) (*rest.Config, *url.URL, *Error) {
 	context := config.Contexts[contextName]
 	if context == nil {
 		return nil, nil, failure("UNKNOWN_CONTEXT", "requested kubeconfig context does not exist")
@@ -95,6 +119,24 @@ func restConfigFor(config *clientcmdapi.Config, contextName string, timeout time
 			KeyData:    append([]byte(nil), auth.ClientKeyData...),
 		},
 		Proxy: func(*http.Request) (*url.URL, error) { return nil, nil },
+	}
+	if auth.Exec != nil {
+		if confirmation == nil {
+			return nil, nil, failure("CLOUD_EXEC_REQUIRED", "exact cloud exec command confirmation is required")
+		}
+		plan, planErr := resolveCloudExecPlan(auth.Exec, contextName, runtimeOptions)
+		if planErr != nil {
+			return nil, nil, planErr
+		}
+		if !cloudExecPlansEqual(plan, *confirmation) {
+			return nil, nil, failure("CLOUD_EXEC_REQUIRED", "cloud exec confirmation does not match this connection")
+		}
+		source := newCloudExecTokenSource(plan, runtimeOptions)
+		restConfig.WrapTransport = func(base http.RoundTripper) http.RoundTripper {
+			return &cloudExecTransport{base: base, source: source}
+		}
+	} else if confirmation != nil {
+		return nil, nil, failure("CLOUD_EXEC_REQUIRED", "cloud exec confirmation does not match this connection")
 	}
 	return restConfig, serverURL, nil
 }
