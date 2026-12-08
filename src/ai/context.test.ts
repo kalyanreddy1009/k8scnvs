@@ -170,6 +170,35 @@ describe('AI sanitized context', () => {
     expect(observedRaw.spec).toEqual({ replicas: 3 })
   })
 
+  it('preserves declared labels when observed metadata has no labels, without merging them into observed evidence', () => {
+    const desired = node({
+      kind: 'ConfigMap', name: 'observed-a', labels: { z: 'last', a: 'first' },
+      raw: {
+        apiVersion: 'v1', kind: 'ConfigMap',
+        metadata: { name: 'observed-a', namespace: 'default', labels: { z: 'last', a: 'first' } },
+        data: { visible: 'desired-observed-a' },
+      },
+    })
+    const observed = node({
+      kind: 'ConfigMap', name: 'observed-a', provenance: 'observed', observed: observation, labels: {},
+      raw: {
+        apiVersion: 'v1', kind: 'ConfigMap',
+        metadata: { name: 'observed-a', namespace: 'default' },
+        data: { visible: 'actual-observed-a' },
+      },
+    })
+    const context = buildAIContext([entry({
+      id: 'core/ConfigMap/default/observed-a', desired, observed,
+      changedPaths: ['metadata.labels'],
+    })])
+    const resource = context.resources[0]
+    expect(resource?.labels).toEqual({ a: 'first', z: 'last' })
+    expect(resource?.observed?.metadata).not.toHaveProperty('labels')
+    const serialized = serializeAIContext(context)
+    expect(serialized).toContain('"labels":{"a":"first","z":"last"}')
+    expect(JSON.parse(serialized)).toEqual(context)
+  })
+
   it('preserves safe ConfigMap data but never emits data for another kind', () => {
     const configMap = node({
       id: 'core/ConfigMap/default/settings',

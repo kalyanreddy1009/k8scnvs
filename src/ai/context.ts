@@ -466,7 +466,9 @@ export function buildAIContext(
     const observed = entry.observed === undefined ? undefined : sanitizeNode(entry.observed)
     const primary = observed ?? desired
     if (!primary) throw invalidRequest()
-    const labels = stringMap(primary.source.labels)
+    // Preserve declared labels when present; observed metadata remains nested and is never merged.
+    const labelSource = desired && Object.keys(desired.source.labels).length > 0 ? desired : primary
+    const labels = stringMap(labelSource.source.labels)
     const resource: AIResourceContext = {
       id: requiredString(entry.id),
       apiVersion: primary.payload.apiVersion,
