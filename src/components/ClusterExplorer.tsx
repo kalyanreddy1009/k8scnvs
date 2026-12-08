@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Plug, RefreshCw, Unplug, Upload } from 'lucide-react'
-import { checkClusterHealth, disconnectCluster, listClusterContexts, snapshotCluster, watchCluster } from '../cluster/client'
-import type { ClusterContext, ClusterSnapshot } from '../cluster/types'
+import { checkClusterHealth, disconnectCluster, listClusterContexts, prepareCloudExec, snapshotCluster, watchCluster } from '../cluster/client'
+import { buildTokenKubeconfig } from '../cluster/kubeconfig'
+import { ClusterError } from '../cluster/types'
+import type { CloudExecPlan, ClusterContext, ClusterSnapshot } from '../cluster/types'
 import { applyClusterWatchEvent, createClusterWatchState } from '../cluster/watchState'
 import type { ClusterWatchState } from '../cluster/watchState'
 import { buildObservedGraph } from '../observed/observedGraph'
@@ -17,6 +19,7 @@ import '../styles/cluster.css'
 type HelperState = 'checking' | 'ready' | 'unavailable'
 type WatchStatus = 'starting' | 'running' | 'reconnecting' | 'stopping' | 'stopped' | 'error'
 type OperationKind = 'file' | 'snapshot' | 'disconnect' | 'watch' | null
+type CredentialMode = 'file' | 'manual'
 
 const NO_DRIFT_ENTRIES = [] as const
 
@@ -36,8 +39,16 @@ async function waitForWatchSettlement(promise: Promise<void> | null): Promise<vo
 
 export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const [helperState, setHelperState] = useState<HelperState>('checking')
+  const [credentialMode, setCredentialMode] = useState<CredentialMode>('file')
   const [kubeconfig, setKubeconfig] = useState('')
+  const [manualServer, setManualServer] = useState('')
+  const [manualCertificateAuthority, setManualCertificateAuthority] = useState('')
+  const [manualToken, setManualToken] = useState('')
+  const [manualNamespace, setManualNamespace] = useState('')
   const [contexts, setContexts] = useState<ClusterContext[]>([])
+  const [cloudExecPlans, setCloudExecPlans] = useState<CloudExecPlan[]>([])
+  const [cloudExecConfirmations, setCloudExecConfirmations] = useState<ReadonlyMap<string, CloudExecPlan>>(() => new Map())
+  const [pendingCloudExec, setPendingCloudExec] = useState<CloudExecPlan | null>(null)
   const [selectedContext, setSelectedContext] = useState('')
   const [namespace, setNamespace] = useState('')
   const [snapshot, setSnapshot] = useState<ClusterSnapshot | null>(null)
@@ -59,6 +70,15 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const watchGenerationRef = useRef(0)
   const watchStateRef = useRef<ClusterWatchState | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const cloudExecDialogRef = useRef<HTMLDialogElement | null>(null)
+  const staleCloudExecRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    const dialog = cloudExecDialogRef.current
+    if (!dialog) return
+    if (pendingCloudExec && !dialog.open) dialog.showModal()
+    if (!pendingCloudExec && dialog.open) dialog.close()
+  }, [pendingCloudExec])
 
   useEffect(() => {
     let current = true
@@ -89,6 +109,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   }, [snapshot])
 
   const context = contexts.find((candidate) => candidate.name === selectedContext)
+  const selectedCloudExecPlan = cloudExecPlans.find((plan) => plan.context === selectedContext)
   const watchActive = watchStatus === 'starting' || watchStatus === 'running' || watchStatus === 'reconnecting' || watchStatus === 'stopping'
   const graph = useMemo(() => snapshot ? buildObservedGraph(snapshot.resources) : null, [snapshot])
   const telemetryTraffic = useMemo(() => projectTelemetryTraffic(telemetryResult, graph), [telemetryResult, graph])
@@ -109,6 +130,29 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
 
   function resetAI() {
     setAIResetKey((current) => current + 1)
+  }
+
+  function clearManualCredentials() {
+    setManualServer('')
+    setManualCertificateAuthority('')
+    setManualToken('')
+    setManualNamespace('')
+  }
+
+  function clearCredentialState(clearManual = true) {
+    resetAI()
+    setKubeconfig('')
+    setContexts([])
+    setCloudExecPlans([])
+    setCloudExecConfirmations(new Map())
+    staleCloudExecRef.current.clear()
+    setPendingCloudExec(null)
+    setSelectedContext('')
+    setNamespace('')
+    setSnapshot(null)
+    setTelemetryResult(null)
+    if (clearManual) clearManualCredentials()
+    if (fileRef.current) fileRef.current.value = ''
   }
 
   function cancelWatch(): number {
@@ -137,6 +181,16 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
 
   async function startWatch() {
     if (!snapshot || !kubeconfig || !selectedContext || busy || watchActive) return
+    const cloudExecConfirmation = cloudExecConfirmations.get(selectedContext)
+    if (selectedCloudExecPlan && !cloudExecConfirmation) {
+      if (staleCloudExecRef.current.has(selectedContext)) {
+        setWatchStatus('error')
+        setWatchMessage('The cloud command plan must be refreshed. Use Refresh snapshot to prepare it again.')
+      } else {
+        setPendingCloudExec(selectedCloudExecPlan)
+      }
+      return
+    }
     const operationId = ++operationGenerationRef.current
     const previousWatch = watchPromiseRef.current
     setBusyOperation('watch')
@@ -161,6 +215,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         context: selectedContext,
         namespace,
         resourceVersions: { ...snapshot.provenance.resourceVersions },
+        cloudExecConfirmation,
       }, (event) => {
         if (!operationIsCurrent(operationId) || watchGeneration !== watchGenerationRef.current || controller.signal.aborted) return
         if (event.type === 'ERROR') throw new Error('Watch stream failed.')
@@ -187,9 +242,16 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       if (!operationIsCurrent(operationId) || watchGeneration !== watchGenerationRef.current) return
       setWatchStatus('stopped')
       setWatchMessage('Watch ended. Last observed state is retained.')
-    } catch {
+    } catch (reason) {
       if (!operationIsCurrent(operationId) || watchGeneration !== watchGenerationRef.current) return
-      if (controller.signal.aborted) {
+      const cloudExecRefresh = await cloudExecNeedsConfirmation(reason, selectedCloudExecPlan, operationId, watchGeneration)
+      if (!operationIsCurrent(operationId) || watchGeneration !== watchGenerationRef.current) return
+      if (cloudExecRefresh !== 'not-required') {
+        setWatchStatus('error')
+        setWatchMessage(cloudExecRefresh === 'failed'
+          ? 'The cloud command plan could not be refreshed safely. Use Refresh snapshot to retry.'
+          : 'Cloud command confirmation expired or changed. Confirm the refreshed command before reading a snapshot.')
+      } else if (controller.signal.aborted) {
         setWatchStatus('stopped')
         setWatchMessage('Watch stopped. Last observed state is retained.')
       } else {
@@ -206,16 +268,12 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     }
   }
 
-  async function chooseFile(file: File | undefined) {
-    if (!file || busy) return
+  async function loadKubeconfig(source: string | (() => Promise<string>), clearManual: boolean) {
+    if (busy) return
     setError(null)
     setNotice(null)
-    if (file.size > 1024 * 1024) {
-      setError('Kubeconfig input is limited to 1 MiB.')
-      return
-    }
     const operationId = ++operationGenerationRef.current
-    resetAI()
+    clearCredentialState(clearManual)
     setBusyOperation('file')
     abortRef.current?.abort()
     cancelWatch()
@@ -228,20 +286,28 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         if (!operationIsCurrent(operationId)) return
       }
       setWatchStatus('stopped')
-      const text = await file.text()
+      const text = typeof source === 'string' ? source : await source()
       if (!operationIsCurrent(operationId)) return
       if (text.length > 1024 * 1024) throw new Error('Kubeconfig input is limited to 1 MiB.')
-      const available = await listClusterContexts(text)
+      let available: ClusterContext[]
+      let preparedPlans: CloudExecPlan[] = []
+      try {
+        available = await listClusterContexts(text)
+      } catch (reason) {
+        if (!(reason instanceof ClusterError && reason.code === 'INVALID_KUBECONFIG')) throw reason
+        const preparation = await prepareCloudExec(text)
+        available = preparation.contexts
+        preparedPlans = preparation.plans
+      }
       if (!operationIsCurrent(operationId)) return
       if (available.length === 0) throw new Error('No usable contexts were found in this kubeconfig.')
       setWatchMessage('Watch stopped for the new kubeconfig. Read a snapshot before restarting.')
       setKubeconfig(text)
       setContexts(available)
+      setCloudExecPlans(preparedPlans)
       setSelectedContext(available[0]!.name)
       setNamespace(available[0]!.namespace)
-      setSnapshot(null)
-      setTelemetryResult(null)
-      setNotice(`Loaded ${available.length} ${available.length === 1 ? 'context' : 'contexts'} without storing the kubeconfig.`)
+      setNotice(`Loaded ${available.length} ${available.length === 1 ? 'context' : 'contexts'} without storing the kubeconfig.${preparedPlans.length > 0 ? ' Cloud commands require confirmation; real GKE/EKS are NOT VERIFIED.' : ''}`)
     } catch (reason) {
       if (!operationIsCurrent(operationId)) return
       setError(reason instanceof Error ? reason.message : 'The kubeconfig could not be read safely.')
@@ -250,8 +316,100 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     }
   }
 
-  async function readSnapshot() {
+  async function chooseFile(file: File | undefined) {
+    if (!file || busy) return
+    await loadKubeconfig(async () => {
+      if (file.size > 1024 * 1024) throw new Error('Kubeconfig input is limited to 1 MiB.')
+      return file.text()
+    }, true)
+  }
+
+  async function submitManual() {
+    if (busy) return
+    const token = manualToken
+    setManualToken('')
+    let text: string
+    try {
+      text = buildTokenKubeconfig({
+        server: manualServer,
+        certificateAuthorityData: manualCertificateAuthority,
+        token,
+        namespace: manualNamespace,
+      })
+    } catch (reason) {
+      setNotice(null)
+      setError(reason instanceof Error ? reason.message : 'The manual credentials are invalid.')
+      return
+    }
+    await loadKubeconfig(text, false)
+  }
+
+  async function changeCredentialMode(nextMode: CredentialMode) {
+    if (busy || nextMode === credentialMode) return
+    setError(null)
+    setNotice(null)
+    const operationId = ++operationGenerationRef.current
+    clearCredentialState()
+    setCredentialMode(nextMode)
+    setBusyOperation('file')
+    abortRef.current?.abort()
+    cancelWatch()
+    const previousWatch = watchPromiseRef.current
+    setWatchStatus(previousWatch ? 'stopping' : 'stopped')
+    setWatchMessage('Watch stopped. Choose credentials to read a new snapshot.')
+    if (previousWatch) {
+      setWatchStatus('stopping')
+      await waitForWatchSettlement(previousWatch)
+      if (!operationIsCurrent(operationId)) return
+      setWatchStatus('stopped')
+    }
+    if (operationIsCurrent(operationId)) setBusyOperation(null)
+  }
+
+  async function refreshCloudExecPlan(plan: CloudExecPlan, operationId: number, watchGeneration?: number): Promise<'ready' | 'failed'> {
+    staleCloudExecRef.current.add(plan.context)
+    setCloudExecConfirmations((current) => {
+      const next = new Map(current)
+      next.delete(plan.context)
+      return next
+    })
+    try {
+      const preparation = await prepareCloudExec(kubeconfig, plan.context)
+      if (!operationIsCurrent(operationId) || (watchGeneration !== undefined && watchGeneration !== watchGenerationRef.current)) return 'ready'
+      const fresh = preparation.plans.find((candidate) => candidate.context === plan.context)
+      if (!fresh) return 'failed'
+      staleCloudExecRef.current.delete(plan.context)
+      setCloudExecPlans((current) => [...current.filter((candidate) => candidate.context !== plan.context), fresh])
+      setPendingCloudExec(fresh)
+      return 'ready'
+    } catch {
+      return 'failed'
+    }
+  }
+
+  function cloudExecNeedsConfirmation(reason: unknown, plan: CloudExecPlan | undefined, operationId: number, watchGeneration?: number): Promise<'not-required' | 'ready' | 'failed'> {
+    if (!plan || !(reason instanceof ClusterError && reason.code === 'CLOUD_EXEC_REQUIRED')) return Promise.resolve('not-required')
+    return refreshCloudExecPlan(plan, operationId, watchGeneration)
+  }
+
+  async function readSnapshot(confirmationOverride?: CloudExecPlan) {
     if (!kubeconfig || !selectedContext || busy) return
+    const cloudExecConfirmation = confirmationOverride ?? cloudExecConfirmations.get(selectedContext)
+    if (selectedCloudExecPlan && !cloudExecConfirmation && staleCloudExecRef.current.has(selectedContext)) {
+      const refreshOperationId = ++operationGenerationRef.current
+      setBusyOperation('snapshot')
+      const refreshed = await refreshCloudExecPlan(selectedCloudExecPlan, refreshOperationId)
+      if (operationIsCurrent(refreshOperationId)) {
+        if (refreshed === 'failed') setError('The cloud command plan could not be refreshed safely. Read again to retry.')
+        setBusyOperation(null)
+      }
+      return
+    }
+    if (selectedCloudExecPlan && !cloudExecConfirmation) {
+      setError(null)
+      setPendingCloudExec(selectedCloudExecPlan)
+      return
+    }
     const operationId = ++operationGenerationRef.current
     setBusyOperation('snapshot')
     setError(null)
@@ -268,7 +426,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         if (!operationIsCurrent(operationId)) return
       }
       setWatchStatus('stopped')
-      const result = await snapshotCluster({ kubeconfig, context: selectedContext, namespace }, controller.signal)
+      const result = await snapshotCluster({ kubeconfig, context: selectedContext, namespace, cloudExecConfirmation }, controller.signal)
       if (!operationIsCurrent(operationId)) return
       resetAI()
       setSnapshot(result)
@@ -277,6 +435,15 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       setNotice(`Observed ${result.resources.length} resources from the selected API server.`)
     } catch (reason) {
       if (!operationIsCurrent(operationId)) return
+      const cloudExecRefresh = await cloudExecNeedsConfirmation(reason, selectedCloudExecPlan, operationId)
+      if (cloudExecRefresh !== 'not-required') {
+        if (operationIsCurrent(operationId)) {
+          setError(cloudExecRefresh === 'failed'
+            ? 'The cloud command plan could not be refreshed safely. Read again to retry.'
+            : 'Cloud command confirmation expired or changed. Confirm the refreshed exact command.')
+        }
+        return
+      }
       setError(reason instanceof Error ? reason.message : 'The cluster snapshot could not be read safely.')
     } finally {
       if (abortRef.current === controller) abortRef.current = null
@@ -292,6 +459,11 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     setNotice('Disconnecting…')
     resetAI()
     setKubeconfig('')
+    clearManualCredentials()
+    setCloudExecPlans([])
+    setCloudExecConfirmations(new Map())
+    staleCloudExecRef.current.clear()
+    setPendingCloudExec(null)
     setTelemetryResult(null)
     abortRef.current?.abort()
     cancelWatch()
@@ -342,26 +514,46 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         </div>
       )}
       <section className="cluster-connection" aria-label="Cluster connection">
-        <div className="cluster-file-actions">
-          <button className="button secondary" type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <Upload size={15} aria-hidden="true" /> Choose kubeconfig
-          </button>
-          <input
-            ref={fileRef}
-            className="visually-hidden"
-            type="file"
-            disabled={busy}
-            accept=".yaml,.yml,.conf,.config"
-            aria-label="Choose kubeconfig file"
-            onChange={(event) => void chooseFile(event.target.files?.[0])}
-          />
-          {kubeconfig && <span className="cluster-credential-state">In memory only · not displayed</span>}
+        <div className="cluster-file-actions" role="group" aria-label="Credential source">
+          <button className="button secondary" type="button" aria-pressed={credentialMode === 'file'} disabled={busy} onClick={() => void changeCredentialMode('file')}>Kubeconfig file</button>
+          <button className="button secondary" type="button" aria-pressed={credentialMode === 'manual'} disabled={busy} onClick={() => void changeCredentialMode('manual')}>Manual token</button>
         </div>
+        {credentialMode === 'file' ? (
+          <div className="cluster-file-actions">
+            <button className="button secondary" type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
+              <Upload size={15} aria-hidden="true" /> Choose kubeconfig
+            </button>
+            <input
+              ref={fileRef}
+              className="visually-hidden"
+              type="file"
+              disabled={busy}
+              accept=".yaml,.yml,.conf,.config"
+              aria-label="Choose kubeconfig file"
+              onChange={(event) => void chooseFile(event.target.files?.[0])}
+            />
+          </div>
+        ) : (
+          <form className="cluster-options cluster-manual-credentials" onSubmit={(event) => {
+            event.preventDefault()
+            void submitManual()
+          }}>
+            <label htmlFor="manual-server">API server URL<input id="manual-server" type="url" required value={manualServer} disabled={busy} autoComplete="off" onChange={(event) => setManualServer(event.target.value)} placeholder="https://127.0.0.1:6443" /></label>
+            <label htmlFor="manual-namespace">Default namespace (optional)<input id="manual-namespace" value={manualNamespace} disabled={busy} autoComplete="off" onChange={(event) => setManualNamespace(event.target.value)} placeholder="default" /></label>
+            <label htmlFor="manual-ca">CA certificate (PEM)<textarea id="manual-ca" required value={manualCertificateAuthority} disabled={busy} autoComplete="off" spellCheck={false} onChange={(event) => setManualCertificateAuthority(event.target.value)} /></label>
+            <label htmlFor="manual-token">ServiceAccount token<input id="manual-token" type="password" required value={manualToken} disabled={busy} autoComplete="off" onChange={(event) => setManualToken(event.target.value)} /></label>
+            <div className="cluster-action-buttons">
+              <button className="button primary" type="submit" disabled={busy}>{busyOperation === 'file' ? 'Connecting…' : 'Connect with token'}</button>
+            </div>
+          </form>
+        )}
+        {kubeconfig && <span className="cluster-credential-state">In memory only · not displayed</span>}
         {contexts.length > 0 && (
           <div className="cluster-options">
             <label>Context<select value={selectedContext} disabled={busy || watchActive} onChange={(event) => {
               const next = contexts.find((candidate) => candidate.name === event.target.value)
               resetAI()
+              setPendingCloudExec(null)
               setSelectedContext(event.target.value)
               setNamespace(next?.namespace ?? '')
               setSnapshot(null)
@@ -465,6 +657,37 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
           <p>Select a kubeconfig and context to read actual API objects. Static status, simulations, and desired state are not presented as observed evidence.</p>
         </div>
       )}
+      <dialog
+        ref={cloudExecDialogRef}
+        className="project-dialog cloud-exec-dialog"
+        aria-label="Confirm cloud credential plugin"
+        onCancel={(event) => { event.preventDefault(); setPendingCloudExec(null) }}
+        onClose={() => setPendingCloudExec(null)}
+      >
+        {pendingCloudExec && (
+          <>
+            <h2>Confirm cloud credential plugin</h2>
+            <p>Context <strong>{pendingCloudExec.context}</strong> requests the {pendingCloudExec.provider.toUpperCase()} credential plugin. No command has run yet. Real GKE/EKS are <strong>NOT VERIFIED</strong>.</p>
+            <p>Resolved command:</p>
+            <code className="cloud-exec-command">{pendingCloudExec.resolvedCommand}</code>
+            {pendingCloudExec.args.length > 0 ? (
+              <ol className="cloud-exec-arguments">
+                {pendingCloudExec.args.map((argument, index) => <li key={`${index}-${argument}`}><code>{argument}</code></li>)}
+              </ol>
+            ) : <p>No arguments.</p>}
+            <p>GKE uses Application Default Credentials without the bare gcloud/token-cache mode. Tokens remain in memory and are refreshed by the helper.</p>
+            <div className="dialog-actions">
+              <button className="button secondary" type="button" onClick={() => setPendingCloudExec(null)}>Cancel cloud exec</button>
+              <button className="button primary" type="button" onClick={() => {
+                const plan = pendingCloudExec
+                setPendingCloudExec(null)
+                setCloudExecConfirmations((current) => new Map(current).set(plan.context, plan))
+                if (selectedContext === plan.context) void readSnapshot(plan)
+              }}>Confirm and read snapshot</button>
+            </div>
+          </>
+        )}
+      </dialog>
     </main>
   )
 }

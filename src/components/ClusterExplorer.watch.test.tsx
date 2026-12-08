@@ -1,14 +1,16 @@
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   checkClusterHealth,
   disconnectCluster,
   listClusterContexts,
+  prepareCloudExec,
   snapshotCluster,
   watchCluster,
 } from '../cluster/client'
-import type { ClusterSnapshot, ClusterWatchEvent } from '../cluster/types'
+import { ClusterError } from '../cluster/types'
+import type { CloudExecPlan, ClusterSnapshot, ClusterWatchEvent } from '../cluster/types'
 import { ClusterExplorer } from './ClusterExplorer'
 
 vi.mock('../cluster/client', async (importOriginal) => {
@@ -18,6 +20,7 @@ vi.mock('../cluster/client', async (importOriginal) => {
     checkClusterHealth: vi.fn(),
     disconnectCluster: vi.fn(),
     listClusterContexts: vi.fn(),
+    prepareCloudExec: vi.fn(),
     snapshotCluster: vi.fn(),
     watchCluster: vi.fn(),
   }
@@ -67,10 +70,18 @@ async function renderLoadedSnapshot(): Promise<void> {
   expect(snapshotCluster).toHaveBeenCalledTimes(1)
 }
 
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event('close')) } },
+  })
+})
+
 beforeEach(() => {
   vi.mocked(checkClusterHealth).mockResolvedValue(undefined)
   vi.mocked(disconnectCluster).mockResolvedValue(undefined)
   vi.mocked(listClusterContexts).mockResolvedValue([{ name: 'envtest', cluster: 'envtest', namespace: 'default' }])
+  vi.mocked(prepareCloudExec).mockResolvedValue({ contexts: [], plans: [] })
   vi.mocked(snapshotCluster).mockResolvedValue(fixtureSnapshot())
   vi.mocked(watchCluster).mockImplementation(() => new Promise<void>(() => {}))
 })
@@ -186,5 +197,178 @@ describe('ClusterExplorer watch lifecycle serialization', () => {
     })
     expect(screen.getByText('No observed snapshot', { exact: true })).toBeInTheDocument()
     expect(screen.queryByLabelText('Cluster watch controls')).not.toBeInTheDocument()
+  })
+})
+
+describe('ClusterExplorer cloud exec confirmation', () => {
+  it('requires the exact command per context and reuses it only for that connection watch', async () => {
+    const plans: CloudExecPlan[] = [
+      { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\gke.exe', args: ['--use_application_default_credentials'] },
+      { provider: 'eks', context: 'constructor', resolvedCommand: 'C:\\approved\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] },
+    ]
+    vi.mocked(listClusterContexts).mockRejectedValue(new ClusterError('INVALID_KUBECONFIG', 'exec rejected', false))
+    vi.mocked(prepareCloudExec).mockResolvedValue({
+      contexts: [
+        { name: '__proto__', cluster: 'gke', namespace: 'default' },
+        { name: 'constructor', cluster: 'eks', namespace: 'default' },
+      ],
+      plans,
+    })
+
+    render(<ClusterExplorer theme="dark" />)
+    fireEvent.change(screen.getByLabelText('Choose kubeconfig file'), {
+      target: { files: [new File(['cloud-kubeconfig'], 'cloud.yaml')] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Read cluster snapshot' }))
+    const firstDialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    expect(within(firstDialog).getByText('C:\\approved\\gke.exe')).toBeInTheDocument()
+    expect(within(firstDialog).getByText('--use_application_default_credentials')).toBeInTheDocument()
+    expect(snapshotCluster).not.toHaveBeenCalled()
+
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cancel cloud exec' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirm cloud credential plugin' })).not.toBeInTheDocument())
+    expect(snapshotCluster).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read cluster snapshot' }))
+    const confirmed = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    fireEvent.click(within(confirmed).getByRole('button', { name: 'Confirm and read snapshot' }))
+    await screen.findByRole('button', { name: 'Start watch' })
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(snapshotCluster).mock.calls[0]?.[0].cloudExecConfirmation).toEqual(plans[0])
+
+    fireEvent.change(screen.getByLabelText('Context'), { target: { value: 'constructor' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Read cluster snapshot' }))
+    const secondDialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    expect(within(secondDialog).getByText('C:\\approved\\aws.exe')).toBeInTheDocument()
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(secondDialog).getByRole('button', { name: 'Confirm and read snapshot' }))
+    await waitFor(() => expect(snapshotCluster).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(snapshotCluster).mock.calls[1]?.[0].cloudExecConfirmation).toEqual(plans[1])
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start watch' }))
+    await waitFor(() => expect(watchCluster).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(watchCluster).mock.calls[0]?.[0].cloudExecConfirmation).toEqual(plans[1])
+    expect(prepareCloudExec).toHaveBeenCalledTimes(1)
+    expect(prepareCloudExec).toHaveBeenCalledWith('cloud-kubeconfig')
+  })
+
+  it.each(['__proto__', 'constructor', 'toString'])('ordinary context %s does not inherit a cloud confirmation', async (contextName) => {
+    vi.mocked(listClusterContexts).mockResolvedValue([{ name: contextName, cluster: 'cluster', namespace: 'default' }])
+    render(<ClusterExplorer theme="dark" />)
+    fireEvent.change(screen.getByLabelText('Choose kubeconfig file'), {
+      target: { files: [new File(['ordinary-kubeconfig'], 'ordinary.yaml')] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Read cluster snapshot' }))
+    await screen.findByRole('button', { name: 'Start watch' })
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(snapshotCluster).mock.calls[0]?.[0].cloudExecConfirmation).toBeUndefined()
+    expect(prepareCloudExec).not.toHaveBeenCalled()
+  })
+
+  async function renderConfirmedCloud(plan: CloudExecPlan): Promise<void> {
+    vi.mocked(listClusterContexts).mockRejectedValue(new ClusterError('INVALID_KUBECONFIG', 'exec rejected', false))
+    vi.mocked(prepareCloudExec).mockResolvedValueOnce({
+      contexts: [{ name: plan.context, cluster: 'cluster', namespace: 'default' }],
+      plans: [plan],
+    })
+    render(<ClusterExplorer theme="dark" />)
+    fireEvent.change(screen.getByLabelText('Choose kubeconfig file'), {
+      target: { files: [new File(['cloud-kubeconfig'], 'cloud.yaml')] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Read cluster snapshot' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and read snapshot' }))
+    await screen.findByRole('button', { name: 'Start watch' })
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
+  }
+
+  it('prepares a fresh command after a snapshot-origin confirmation mismatch', async () => {
+    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
+    await renderConfirmedCloud(stale)
+    vi.mocked(prepareCloudExec).mockResolvedValueOnce({
+      contexts: [{ name: stale.context, cluster: 'cluster', namespace: 'default' }],
+      plans: [fresh],
+    })
+    vi.mocked(snapshotCluster).mockRejectedValueOnce(new ClusterError('CLOUD_EXEC_REQUIRED', 'stale', false))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh snapshot' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    expect(within(dialog).getByText('C:\\approved\\fresh.exe')).toBeInTheDocument()
+    expect(snapshotCluster).toHaveBeenCalledTimes(2)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and read snapshot' }))
+    await waitFor(() => expect(snapshotCluster).toHaveBeenCalledTimes(3))
+    expect(vi.mocked(snapshotCluster).mock.calls[2]?.[0].cloudExecConfirmation).toEqual(fresh)
+    expect(prepareCloudExec).toHaveBeenCalledTimes(2)
+    expect(prepareCloudExec).toHaveBeenLastCalledWith('cloud-kubeconfig', stale.context)
+  })
+
+  it('prepares a fresh command after a watch-origin confirmation mismatch', async () => {
+    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
+    await renderConfirmedCloud(stale)
+    vi.mocked(prepareCloudExec).mockResolvedValueOnce({
+      contexts: [{ name: stale.context, cluster: 'cluster', namespace: 'default' }],
+      plans: [fresh],
+    })
+    vi.mocked(watchCluster).mockRejectedValueOnce(new ClusterError('CLOUD_EXEC_REQUIRED', 'stale', false))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start watch' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
+    expect(within(dialog).getByText('C:\\approved\\fresh.exe')).toBeInTheDocument()
+    expect(watchCluster).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and read snapshot' }))
+    await waitFor(() => expect(snapshotCluster).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(snapshotCluster).mock.calls[1]?.[0].cloudExecConfirmation).toEqual(fresh)
+    expect(prepareCloudExec).toHaveBeenCalledTimes(2)
+    expect(prepareCloudExec).toHaveBeenLastCalledWith('cloud-kubeconfig', stale.context)
+  })
+
+  it('does not commit a deferred watch-origin plan after Stop watch', async () => {
+    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
+    const refreshed = deferred<Awaited<ReturnType<typeof prepareCloudExec>>>()
+    await renderConfirmedCloud(stale)
+    vi.mocked(prepareCloudExec).mockReturnValueOnce(refreshed.promise)
+    vi.mocked(watchCluster).mockRejectedValueOnce(new ClusterError('CLOUD_EXEC_REQUIRED', 'stale', false))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start watch' }))
+    await waitFor(() => expect(prepareCloudExec).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop watch' }))
+    await screen.findByText('Watch stopped. Last observed state is retained.', { exact: true })
+    await act(async () => {
+      refreshed.resolve({ contexts: [{ name: stale.context, cluster: 'cluster', namespace: 'default' }], plans: [fresh] })
+      await refreshed.promise
+    })
+    await flushPromises()
+
+    expect(screen.queryByRole('dialog', { name: 'Confirm cloud credential plugin' })).not.toBeInTheDocument()
+    expect(screen.queryByText('C:\\approved\\fresh.exe')).not.toBeInTheDocument()
+    expect(screen.getByText('Watch stopped. Last observed state is retained.', { exact: true })).toBeInTheDocument()
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not commit a deferred watch-origin plan after disconnect', async () => {
+    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
+    const refreshed = deferred<Awaited<ReturnType<typeof prepareCloudExec>>>()
+    await renderConfirmedCloud(stale)
+    vi.mocked(prepareCloudExec).mockReturnValueOnce(refreshed.promise)
+    vi.mocked(watchCluster).mockRejectedValueOnce(new ClusterError('CLOUD_EXEC_REQUIRED', 'stale', false))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start watch' }))
+    await waitFor(() => expect(prepareCloudExec).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    await screen.findByText('Disconnected. Observed state and the in-memory kubeconfig were cleared.', { exact: true })
+    await act(async () => {
+      refreshed.resolve({ contexts: [{ name: stale.context, cluster: 'cluster', namespace: 'default' }], plans: [fresh] })
+      await refreshed.promise
+    })
+    await flushPromises()
+
+    expect(screen.queryByRole('dialog', { name: 'Confirm cloud credential plugin' })).not.toBeInTheDocument()
+    expect(screen.queryByText('C:\\approved\\fresh.exe')).not.toBeInTheDocument()
+    expect(screen.getByText('Disconnected. Observed state and the in-memory kubeconfig were cleared.', { exact: true })).toBeInTheDocument()
+    expect(snapshotCluster).toHaveBeenCalledTimes(1)
   })
 })

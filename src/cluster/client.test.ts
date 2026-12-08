@@ -5,6 +5,7 @@ import {
   clusterResourceGvr,
   disconnectCluster,
   listClusterContexts,
+  prepareCloudExec,
   resetClusterPairingForTests,
   snapshotCluster,
   watchCluster,
@@ -278,6 +279,70 @@ describe('cluster request envelopes', () => {
       },
     })
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).headers).not.toHaveProperty('Origin')
+  })
+
+  it('prepares sanitized per-context cloud plans without adding operation or destination fields', async () => {
+    const preparation = {
+      contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
+      plans: [{ provider: 'gke', context, resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'] }],
+    }
+    const fetchMock = stubFetch(response(pairingResponse()), response(preparation))
+
+    await expect(prepareCloudExec(kubeconfig, context)).resolves.toEqual(preparation)
+
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`${clusterUrl}/v1/cluster/exec/prepare`)
+    expect(requestBody(fetchMock, 1)).toEqual({ version: 1, kubeconfig, context })
+    expect(requestBody(fetchMock, 1)).not.toHaveProperty('operation')
+  })
+
+  it('rejects unknown or credential-like fields in cloud preparation responses', async () => {
+    const fetchMock = stubFetch(response(pairingResponse()), response({
+      contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
+      plans: [{ provider: 'gke', context, resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'], token: 'provider-token-canary' }],
+    }))
+
+    const error = await prepareCloudExec(kubeconfig).catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(ClusterError)
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
+    expect(exposedError(error)).not.toContain('provider-token-canary')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['wrong prefix', ['eks', 'get-token', '--cluster', 'demo']],
+    ['invalid cluster', ['eks', 'get-token', '--cluster-name', '-bad']],
+    ['duplicate option', ['eks', 'get-token', '--cluster-name', 'demo', '--region', 'us-east-1', '--region', 'us-west-2']],
+    ['invalid region', ['eks', 'get-token', '--cluster-name', 'demo', '--region', 'US-EAST-1']],
+    ['invalid role', ['eks', 'get-token', '--cluster-name', 'demo', '--role-arn', 'arn:aws:iam::user:role/demo']],
+    ['non-json output', ['eks', 'get-token', '--cluster-name', 'demo', '--output', 'text']],
+    ['extra flag', ['eks', 'get-token', '--cluster-name', 'demo', '--debug', 'true']],
+  ])('rejects malformed EKS plan arguments: %s', async (_name, args) => {
+    const fetchMock = stubFetch(response(pairingResponse()), response({
+      contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
+      plans: [{ provider: 'eks', context, resolvedCommand: 'C:\\\\approved\\\\aws.exe', args }],
+    }))
+
+    const error = await prepareCloudExec(kubeconfig).catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(ClusterError)
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends identical cloud confirmation objects on snapshot and watch', async () => {
+    const cloudExecConfirmation = { provider: 'eks' as const, context, resolvedCommand: 'C:\\\\approved\\\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] }
+    const fetchMock = stubFetch(
+      response(pairingResponse()),
+      response(snapshotResponse()),
+      new Response('', { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } }),
+    )
+
+    await snapshotCluster({ kubeconfig, context, cloudExecConfirmation })
+    await watchCluster(watchInput({ cloudExecConfirmation }), () => undefined)
+
+    expect(requestBody(fetchMock, 1)).toMatchObject({ operation: 'cluster.snapshot', cloudExecConfirmation })
+    expect(requestBody(fetchMock, 2)).toMatchObject({ operation: 'cluster.watch', cloudExecConfirmation })
   })
 
   it('sends the exact snapshot request, preserves observed raw data, and generates a job ID', async () => {

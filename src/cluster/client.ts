@@ -1,6 +1,8 @@
 import { isRecord } from '../core/model'
 import { ClusterError } from './types'
 import type {
+  CloudExecPlan,
+  CloudExecPreparation,
   ClusterContext,
   ClusterSnapshot,
   ClusterSnapshotInput,
@@ -370,6 +372,52 @@ function validateContexts(value: unknown): ClusterContext[] {
   })
 }
 
+function validEKSExecArgs(args: unknown[]): boolean {
+  if (args.length < 4 || args.length > 12 || args.length % 2 !== 0 ||
+    args[0] !== 'eks' || args[1] !== 'get-token' || args[2] !== '--cluster-name' ||
+    typeof args[3] !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(args[3])) return false
+  const seen = new Set<string>()
+  for (let index = 4; index < args.length; index += 2) {
+    const name = args[index]
+    const value = args[index + 1]
+    if (typeof name !== 'string' || typeof value !== 'string' || seen.has(name)) return false
+    seen.add(name)
+    if (name === '--output') {
+      if (value !== 'json') return false
+    } else if (name === '--region') {
+      const parts = value.split('-')
+      if (parts.length < 3 || parts.length > 4 || !/^[a-z]{2}$/.test(parts[0]!) ||
+        !parts.slice(1, -1).every((part) => /^[a-z]+$/.test(part)) || !/^\d$/.test(parts.at(-1)!)) return false
+    } else if (name === '--role-arn') {
+      if (value.length > 1024 || !/^arn:(aws|aws-us-gov|aws-cn|aws-iso|aws-iso-b):iam::\d{12}:role\/[A-Za-z0-9+=,.@_/-]+$/.test(value)) return false
+    } else return false
+  }
+  return true
+}
+
+function validateCloudExecPreparation(value: unknown): CloudExecPreparation {
+  if (!isRecord(value) || !onlyFields(value, ['contexts', 'plans']) || !Array.isArray(value.plans)) throw invalidResponse()
+  const contexts = validateContexts(value)
+  const contextNames = new Set(contexts.map((context) => context.name))
+  const seen = new Set<string>()
+  const plans = value.plans.map((entry): CloudExecPlan => {
+    if (!isRecord(entry) || !onlyFields(entry, ['provider', 'context', 'resolvedCommand', 'args']) ||
+      (entry.provider !== 'gke' && entry.provider !== 'eks') ||
+      typeof entry.context !== 'string' || entry.context.length === 0 || entry.context.length > 256 || !contextNames.has(entry.context) || seen.has(entry.context) ||
+      typeof entry.resolvedCommand !== 'string' || entry.resolvedCommand.length === 0 || entry.resolvedCommand.length > 1024 || hasControlCharacters(entry.resolvedCommand) ||
+      !Array.isArray(entry.args) || entry.args.length > 16 || (entry.provider === 'gke' && (entry.args.length !== 1 || entry.args[0] !== '--use_application_default_credentials')) || (entry.provider === 'eks' && !validEKSExecArgs(entry.args))) {
+      throw invalidResponse()
+    }
+    const args = entry.args.map((argument) => {
+      if (typeof argument !== 'string' || argument.length > 1024 || hasControlCharacters(argument)) throw invalidResponse()
+      return argument
+    })
+    seen.add(entry.context)
+    return { provider: entry.provider, context: entry.context, resolvedCommand: entry.resolvedCommand, args }
+  })
+  return { contexts, plans }
+}
+
 function validPathSegment(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..' &&
     !value.includes('/') && !value.includes('\\') && !value.includes('\0')
@@ -651,6 +699,7 @@ export async function snapshotCluster(
       kubeconfig: input.kubeconfig,
       context: input.context,
       ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
+      ...(input.cloudExecConfirmation !== undefined ? { cloudExecConfirmation: input.cloudExecConfirmation } : {}),
     }
     const deadline = createDeadline(SNAPSHOT_TIMEOUT_MS, signal)
     try {
@@ -965,6 +1014,7 @@ export async function watchCluster(
       context: input.context,
       ...(input.namespace !== undefined ? { namespace: input.namespace } : {}),
       resourceVersions,
+      ...(input.cloudExecConfirmation !== undefined ? { cloudExecConfirmation: input.cloudExecConfirmation } : {}),
     }, controller.signal), controller.signal)
     if (response.status === 401 || response.status === 403) clearPairing()
     if (!response.ok) throw await responseError(response, jobId, controller.signal)
@@ -988,6 +1038,33 @@ export async function watchCluster(
     throw requestFailed()
   } finally {
     signal?.removeEventListener('abort', onParentAbort)
+  }
+}
+
+export async function prepareCloudExec(kubeconfig: string, context?: string): Promise<CloudExecPreparation> {
+  const pairing = await getPairing()
+  const deadline = createDeadline(PAIRING_TIMEOUT_MS)
+  try {
+    const response = await withAbort(postJson(pairing, '/v1/cluster/exec/prepare', {
+      version: 1,
+      kubeconfig,
+      ...(context !== undefined ? { context } : {}),
+    }, deadline.signal), deadline.signal)
+    if (response.status === 401 || response.status === 403) clearPairing()
+    if (!response.ok) throw await responseError(response, undefined, deadline.signal)
+    const body = await readJson(response, MAX_PAIRING_OR_ERROR_JSON_BYTES, deadline.signal)
+    if (isRecord(body) && (body.status === 'failed' || body.status === 'cancelled')) {
+      throw nestedResponseError(body, response.status)
+    }
+    return validateCloudExecPreparation(body)
+  } catch (error) {
+    if (deadline.expired()) throw timeout()
+    if (error instanceof ResponseSizeError) throw invalidResponse()
+    if (error instanceof ClusterError) throw error
+    clearPairing()
+    throw requestFailed()
+  } finally {
+    deadline.dispose()
   }
 }
 

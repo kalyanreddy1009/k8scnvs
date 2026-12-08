@@ -41,11 +41,24 @@ export interface ClusterSnapshot {
   provenance: ClusterSnapshotProvenance
 }
 
+export interface CloudExecPlan {
+  provider: 'gke' | 'eks'
+  context: string
+  resolvedCommand: string
+  args: string[]
+}
+
+export interface CloudExecPreparation {
+  contexts: ClusterContext[]
+  plans: CloudExecPlan[]
+}
+
 export interface ClusterSnapshotInput {
   jobId?: string
   kubeconfig: string
   context: string
   namespace?: string
+  cloudExecConfirmation?: CloudExecPlan
 }
 
 export interface ClusterWatchInput extends ClusterSnapshotInput {
