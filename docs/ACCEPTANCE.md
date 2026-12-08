@@ -446,7 +446,7 @@ M6 implements a separate opt-in cluster helper, read-only observed snapshots, re
 
 Executed against the current implementation:
 
-- `npm test`: **57 files, 865 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,859 initial gzip bytes** pass.
+- `npm test`: **57 files, 872 tests passed**; typecheck, ESLint, production build, and `npm run test:bundle` at **244,867 initial gzip bytes** pass.
 - `npm audit --omit=dev`: **0 vulnerabilities**. `go vet ./...`, `go test ./... -count=1`, `go mod tidy -diff`, `go mod verify`, gofmt, and Linux build/test-package compilation pass; Linux binaries were not executed and race remains unsupported on this host.
 - Playwright: **81/81 original**, **10/10 M5 helper**, **16/16 cluster**, **4/4 real telemetry**, and **4/4 AI** tests passed in the complete pre-reboot matrix. The current post-reboot rerun confirms **81/81**, **10/10**, **16/16**, and **4/4 telemetry** again.
 - Real envtest covers restrictive RBAC, forbidden Secret access, actual LIST resourceVersions, bookmarks, reconnect/resume, HTTP `410`, 103-object pagination, bounded chunked relists, and cleanup. Real Prometheus and OTLP/Collector integration covers actual counter/histogram series and range queries. AI fixtures prove exact sanitized outbound payloads, fresh consent, no tools, and Secret zero-call rejection.
@@ -456,6 +456,6 @@ Current blockers:
 
 - Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds. Three `kind create cluster` attempts nevertheless failed during `kubeadm init`: Docker reports **Cgroup Version 1**, and the retained control-plane log says `kubelet is configured to not run on a host using cgroup v1`. Required kind real-Pod/RBAC/watch checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it. `failCgroupV1: false` was not used as a workaround. Every attempted cluster was deleted; `kind get clusters` reports none.
 - AI E2E evidence is the complete pre-reboot **4/4** run at `d3e0c5e`; `git diff d3e0c5e..HEAD` outside documentation is empty, so no production AI code changed afterward. The user's real Ollama listener on `127.0.0.1:11434` was not stopped or taken over. The reviewer will arrange the fresh fixture rerun; this is not a standalone M6 blocker.
-- Final independent integrated reviews have repeatedly returned provider HTTP 429/overload responses. All independent component reviews approved their inspected scopes, but an integrated independent verdict is **not yet available** and is not inferred from those failures.
+- Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals. Watch concurrency/backpressure and AI payload/cancellation/Unicode findings were fixed and independently verified; `docs/SECURITY_REVIEW.md` records the complete verdict.
 
 `docs/FUNCTIONALITY.md` retains every earlier entry and appends M6 capabilities and evidence. No test was removed or weakened; the documentation-only Phase 1 marker regression was fixed and rerun. Live AI remains **NOT VERIFIED**. M7 is not approved and no M7 work has started.

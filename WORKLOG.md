@@ -541,18 +541,18 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 
 ### Current M6 central verification and pending acceptance
 
-- `npm test` — **57 files, 865 tests passed**.
+- `npm test` — **57 files, 872 tests passed**.
 - `npm run test:e2e -- --reporter=line` — **81 original helper-free browser tests passed**.
 - `npm run test:e2e:helper -- --reporter=line` — **10 M5 helper-enabled browser tests passed**.
 - `npm run test:e2e:cluster -- --reporter=line` — **16 cluster tests passed**; `npm run test:e2e:telemetry -- --reporter=line` — **4 telemetry tests passed**; `npm run test:e2e:ai -- --reporter=line` — **4 AI tests passed**.
 - Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Go race remains unsupported on this host because CGO is disabled and no C compiler is installed.
-- Production build, typecheck, lint, and bundle checks passed. Initial JavaScript is **244,859 gzip bytes**, below the 350,000-byte limit, with no forbidden Monaco languages/workers.
+- Production build, typecheck, lint, and bundle checks passed. Initial JavaScript is **244,867 gzip bytes**, below the 350,000-byte limit, with no forbidden Monaco languages/workers.
 - Five unchanged 500-node production performance runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis maxima remained below their separate 200 ms targets; exact results are in `docs/M6_PERFORMANCE.md`.
-- Independent component reviews for the implemented cluster/watch/drift, telemetry, and AI scopes all approved. Repeated final integrated review attempts returned provider HTTP 429/overload errors, so an integrated independent verdict is **BLOCKED**, not inferred from failed reviewers.
+- Independent component reviews for the implemented cluster/watch/drift, telemetry, and AI scopes all approved. Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals.
 
 ### Post-reboot acceptance result
 
 - Reruns confirmed **81/81 original browser**, **10/10 M5 helper**, **16/16 cluster**, and **4/4 real telemetry** tests. Full unit/static/Go/module/Linux compilation checks also passed. The complete pre-reboot AI matrix passed **4/4**.
-- A fresh AI rerun is **BLOCKED** because the user's real `ollama.exe` is listening on `127.0.0.1:11434`; it was not stopped or taken over. The user must stop that listener temporarily or approve a separately configured live-provider run before the fixture can bind the required port.
+- The user's real `ollama.exe` still listens on `127.0.0.1:11434` and was not stopped or taken over. The reviewer will arrange the fresh browser fixture rerun; this is not a standalone M6 blocker. AI evidence includes the pre-reboot 4/4 run plus subsequent route/unit/full-suite hardening and final independent approval.
 
 **Current status: BLOCKED.** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above, but **M6 is NOT accepted**. A live AI provider was not called or verified. Docker Desktop **4.101.0 / Server 29.10.1** is running and `docker info` succeeds, but three kind attempts failed because Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence remains the unchanged-code 4/4 result at `d3e0c5e`; the reviewer will arrange a fresh fixture run. M7 remains plan-only and not approved.

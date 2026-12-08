@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Independent component reviews approved their scopes. Envtest is the real API-server test bed. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence remains the unchanged-code 4/4 result at `d3e0c5e`; the reviewer will arrange a fresh fixture run. No live AI provider was called or verified.
+**Status: implemented; M6 acceptance is BLOCKED. M7 is plan-only and not approved.** Both final integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest is the real API-server test bed. Docker Desktop 4.101.0 / Server 29.10.1 is running and `docker info` succeeds, but Docker reports **Cgroup Version 1** and Kubelet exits with `kubelet is configured to not run on a host using cgroup v1`. Kind checks are **BLOCKED** until the user enables **cgroup v2** in Docker Desktop and restarts it; `failCgroupV1: false` was not used as a workaround and every attempted cluster was deleted. AI evidence includes the 4/4 result at `d3e0c5e` plus subsequent route/unit/full-suite hardening and final independent approval; the reviewer will arrange a fresh fixture run. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
@@ -74,11 +74,11 @@ The approved sequence below was followed with failing tests first. Steps 1–6 a
 
 Executed evidence for the current implementation:
 
-- **57 files / 865 unit tests passed**. Browser suites passed independently: **81 original helper-free**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests. The suites are not additive with their historical subsets.
+- **57 files / 872 unit tests passed**. Browser suites passed independently: **81 original helper-free**, **10 M5 helper**, **16 cluster**, **4 telemetry**, and **4 AI** tests. The suites are not additive with their historical subsets.
 - Real envtest covers discovery, restrictive RBAC, forbidden Secret access, pagination, resourceVersion/bookmarks, HTTP `410` relist, chunked relist, reconnect/resume, and cleanup. Real Prometheus and OTLP/Collector integration covers actual series, distinct providers, traffic overlays, and unavailable/empty states. AI fixtures prove exact sanitized outbound payloads, fresh consent, and no tool/action path.
 - Full native Go tests, vet, gofmt, module-tidy verification, and Linux build/test-package compilation passed; Linux binaries were not executed. Production build, typecheck, lint, and bundle checks passed.
 - Five unchanged 500-node production runs passed with longest import/layout tasks **53, 76, 53, 56, and 58 ms**, maximum **76 ms**, and zero tasks over 100 ms. Direct/worker analysis stayed below its separate 200 ms target. See `docs/M6_PERFORMANCE.md`.
-- Credential-bearing cluster, telemetry, and AI Playwright configurations use `trace: 'off'` so network credentials cannot be retained in traces. Independent component reviews all approved their inspected scopes.
+- Credential-bearing cluster, telemetry, and AI Playwright configurations use `trace: 'off'` so network credentials cannot be retained in traces. Both final integrated reviews approved their scopes with no remaining critical, high, or other findings.
 
 Still required before any M6 acceptance claim:
 
