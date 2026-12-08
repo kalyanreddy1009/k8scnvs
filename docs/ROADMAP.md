@@ -80,7 +80,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 
 ## Phase 8 — Hardening and production readiness
 
-**Status: M7 is approved and planned. Implementation has not started.** M6 is accepted at `1c76ca9`; M7 is the final planned milestone and no M8 is authorized.
+**Status: M7 is approved and implementation is in progress.** M6 is accepted at `1c76ca9`; M7 is the final planned milestone and no M8 is authorized.
 
 Completed hardening includes fail-closed Secret handling, bounded ingestion/helper DTOs, loopback/session controls, local assets, cancellable workers, responsive/axe browser matrices, lazy bundles, and repeated production performance checks. The approved M7 work below is ordered so the reproducible kind path and performance baseline precede new main-thread behavior, then the cloud exec-plugin boundary, CI, container, deployment, and final review.
 

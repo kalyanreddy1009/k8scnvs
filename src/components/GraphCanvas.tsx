@@ -550,11 +550,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     }
 
     const previousNodes = new Map(nodesRef.current.map((node) => [node.id, node.position]))
+    const explicitLayout = fullLayoutRef.current && !layoutIsAutomaticRef.current
     const previousPositions = currentGraph.nodes.flatMap((resource) => {
-      const position = savedLayoutRef.current[resource.id] ?? (resetLayout ? undefined : previousNodes.get(resource.id))
+      const position = explicitLayout ? undefined : savedLayoutRef.current[resource.id] ?? (resetLayout ? undefined : previousNodes.get(resource.id))
       return position ? [{ id: resource.id, position }] : []
     })
-    const fullLayout = (fullLayoutRef.current || nodesRef.current.length === 0) && previousPositions.length === 0
+    const fullLayout = (fullLayoutRef.current || nodesRef.current.length === 0) && (explicitLayout || previousPositions.length === 0)
     const plan = planGraphLayout(previousPositions, currentGraph.nodes, fullLayout)
     if (!fullLayout && plan.newResourceIds.length === 0 && !resetLayout) {
       setNodes((current) => currentGraph.nodes.map((resource) => {
