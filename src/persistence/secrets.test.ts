@@ -1,3 +1,4 @@
+import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { sourceMayContainSecret } from './secrets'
 
@@ -35,6 +36,18 @@ metadata:
     ['a multiline anchored Secret with a syntax error', 'apiVersion: v1\nkind: &k\n  Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
     ['a multiline tagged Secret with a syntax error', 'apiVersion: v1\nkind: !!str\n  Secret\nmetadata: [broken\ndata:\n  password: PRIVATE_SENTINEL\n'],
   ])('blocks persistence for %s', (_name, source) => {
+    expect(sourceMayContainSecret(source)).toBe(true)
+  })
+
+  it('blocks persistence for a Secret kind written with YAML Unicode escapes', () => {
+    const source = String.raw`apiVersion: v1
+kind: "Sec\u0072et"
+metadata:
+  name: dummy
+data:
+  token: UFJJVkFURQ==
+`
+    expect(parse(source).kind).toBe('Secret')
     expect(sourceMayContainSecret(source)).toBe(true)
   })
 

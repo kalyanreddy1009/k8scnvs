@@ -29,7 +29,6 @@ function containsSecret(value: unknown, seen: WeakSet<object>, depth: number): b
 
 export function sourceMayContainSecret(source: string, depth = 0): boolean {
   if (source.trim() === '') return false
-  if (!sourceHasSecretHint(source)) return false
   if (depth > 20) return true
 
   let documents: ReturnType<typeof parseAllDocuments>

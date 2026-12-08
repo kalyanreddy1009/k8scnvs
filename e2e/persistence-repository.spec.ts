@@ -60,6 +60,39 @@ test('repository saves safe files and deletes stored Secret source when opt-in i
   expect(result.revoked.variants[0].files[1].source).toContain('kind: Pod')
 })
 
+test('repository omits YAML-escaped Secret source and still requires export confirmation', async ({ page }) => {
+  const project = projectRecord()
+  project.variants[0].files[0].source = String.raw`apiVersion: v1
+kind: "Sec\u0072et"
+metadata:
+  name: dummy
+data:
+  token: PRIVATE_SENTINEL
+`
+  project.variants[0].files[0].savedSource = project.variants[0].files[0].source
+  project.variants[0].files[0].containsSecret = false
+  const result = await page.evaluate(async (input) => {
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const { projectContainsSecrets } = await import('/src/exporters/reports.ts')
+    const repository = new ProjectRepository()
+    await repository.saveProject(input, 0)
+    const stored = await repository.getProject(input.id)
+    return {
+      file: stored.variants[0].files[0],
+      stored,
+      inputNeedsConfirmation: projectContainsSecrets(input),
+      sanitizedExportNeedsConfirmation: projectContainsSecrets(stored),
+    }
+  }, project)
+
+  expect(result.file.source).toBeUndefined()
+  expect(result.file.savedSource).toBeUndefined()
+  expect(result.file.secretSourceOmitted).toBe(true)
+  expect(result.inputNeedsConfirmation).toBe(true)
+  expect(result.sanitizedExportNeedsConfirmation).toBe(false)
+  expect(JSON.stringify(result.stored)).not.toContain('PRIVATE_SENTINEL')
+})
+
 test('repository scrubs stale savedSource after a Secret-to-safe edit', async ({ page }) => {
   const result = await page.evaluate(async (project) => {
     const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
