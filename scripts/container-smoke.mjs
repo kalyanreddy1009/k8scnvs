@@ -115,6 +115,17 @@ async function checkHelperHealth(pairing) {
   assert(JSON.parse(response.body).status === 'ok', 'Proxied helper health did not report ok.')
 }
 
+async function checkRejectedCloudPrepare(pairing) {
+  const response = await http(`${pairing.url}/v1/cluster/exec/prepare`, {
+    Origin: ORIGIN,
+    'Content-Type': 'application/json',
+    'X-KubeCanvas-Session': pairing.sessionToken,
+  }, { method: 'POST', body: JSON.stringify({ version: 1, kubeconfig: '' }) })
+  assert(response.status === 400, `Proxied cloud prepare returned HTTP ${response.status} instead of rejecting an empty kubeconfig.`)
+  assert(response.body.includes('INVALID_KUBECONFIG'), 'Proxied cloud prepare did not preserve the safe validation error.')
+  assert(!response.body.includes(pairing.sessionToken), 'Cloud prepare exposed the session token.')
+}
+
 async function run() {
   const info = docker(['info', '--format', '{{.ServerVersion}}'], { allowFailure: true })
   if (info.error || info.status !== 0) {
@@ -170,7 +181,8 @@ async function run() {
     await ready()
     const pairing = await checkPairing('/__kubecanvas/cluster-session', ORIGIN)
     await checkHelperHealth(pairing)
-    console.log('Cluster-only same-origin pairing and real proxied health passed.')
+    await checkRejectedCloudPrepare(pairing)
+    console.log('Cluster-only same-origin pairing, real proxied health, and rejected cloud prepare passed.')
   } finally {
     await removeContainer(cluster)
   }

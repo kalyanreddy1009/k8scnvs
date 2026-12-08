@@ -103,7 +103,7 @@ These commands were executed during the initial workflow-only task on the Window
 - **GitHub-hosted execution itself has not run.** No claim is made that either hosted job passed. The action commits and kind release digest were verified through GitHub APIs, but the actions were not executed locally.
 - `npm ci`, the full M6 archive download/extraction, and Chromium installation were not repeated; only the installer's self-check and existing envtest asset resolution were run.
 - The initial workflow task did not duplicate the unit/Go/browser/performance matrix. Main-session integration later executed the results below. Ubuntu/bash behavior and GitHub-hosted execution were not run on this Windows host.
-- The initial container smoke predates the additive `/v1/cluster/exec/prepare` proxy route; a current-revision smoke rerun is still required before final M7 acceptance.
+- The initial container smoke predated the additive `/v1/cluster/exec/prepare` proxy route. The later current-revision rerun below includes that route and both default-disabled helper checks.
 - No live AI provider or real GKE/EKS service was contacted, and no Go race result is claimed.
 
 ### Integrated follow-up evidence
@@ -112,6 +112,6 @@ These commands were executed during the initial workflow-only task on the Window
 - Full Go fmt/vet/test, `go mod tidy -diff`, and `go mod verify` pass, including real fake-plugin success/refresh/timeout/output/environment cases.
 - Browser suites: **85/85 main**, **10/10 M5 helper**, **20/20 cluster** (including 2 real-token and 2 cloud-confirmation tests), and **4/4 real telemetry** pass. AI remains a final user-managed fixture step.
 - Production build passes with 3,328 modules; `npm run test:bundle` reports **244,879 initial gzip bytes** and `npm audit --omit=dev` reports **0 vulnerabilities**.
-- `npm run test:kind` completed all eight real checks and printed `No kind clusters found.` A final current-revision lifecycle rerun remains part of acceptance.
-- The container build and four-container smoke passed static app/health, non-root UID, M5 default-disabled pairing, M5-only and cluster-only real proxied health, dual-helper token routing, credential-safe logs, and cleanup. The current script also asserts cluster default-disabled pairing, but that assertion and the additive prepare route have not had their final rerun.
-- The main session's final five production performance runs and the full M1–M7 independent security verdict remain pending; no M7 acceptance is declared here.
+- `npm run test:kind` completed all eight real checks at `03ee389` and printed `No kind clusters found.`
+- The current-revision container build and four-container smoke passed static app/health, non-root UID, both default-disabled pairing paths, M5-only and cluster-only real proxied health, dual-helper token routing, credential-safe logs, the additive prepare route, and cleanup. The image was not pushed.
+- The final production series at `03ee389` **failed** with longest import/layout tasks **116/134/111/93/88 ms** and at least one task over 100 ms in every run. Every result and profile is retained in `docs/M7_PERFORMANCE.md`; no assertion was changed. The full M1–M7 independent security audit and final AI fixture are still pending, so M7 is not accepted.
