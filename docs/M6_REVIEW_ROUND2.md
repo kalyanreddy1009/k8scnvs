@@ -54,4 +54,10 @@ At `ddfa0a5`, the reviewer independently reported:
 - helper E2E **10/10**, main E2E **81/81**, cluster E2E **16/16**, telemetry E2E **4/4**;
 - five production longest tasks **50/65/77/59/56 ms**, maximum **77 ms**.
 
-After the AI label regression and kind checks, the unit total is **873 tests**. M6 implementation is complete and waits for final review. M7 is not approved and has not started.
+After the AI label regression and kind checks, the unit total is **873 tests**. M6 was subsequently accepted at `1c76ca9`, including the reviewer's fresh **5/5 AI** browser run and all final gates. M7 is separately approved.
+
+## M7 reproducible kind follow-up
+
+`npm run test:kind` now invokes `scripts/kind-m6.mjs`: it requires Docker cgroup v2 and a dedicated environment with no existing kind clusters, creates the same digest-pinned v1.37.0 cluster, runs the checker, and deletes the cluster in a `finally` path after any creation attempt. `npm run test:kind:existing` retains the former checker-only command. See `docs/KIND.md`.
+
+The main session ran the new managed lifecycle successfully: all eight checker `PASS` lines above passed again and the launcher printed `No kind clusters found.` The preflight refuses existing clusters and does not delete anything unless its own creation has started.
