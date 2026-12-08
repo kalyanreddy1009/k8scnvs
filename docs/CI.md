@@ -95,7 +95,7 @@ These commands were executed during the initial workflow-only task on the Window
 | `npm run vet:go` | Exit 0 |
 | `npm audit --omit=dev` | Exit 0; `found 0 vulnerabilities` |
 | `npm run build` | Exit 0; 3,327 modules transformed and production build completed; existing chunk-size/directive warnings remained non-fatal |
-| `npm run test:bundle` | Initial task: **244,863 / 350,000 bytes**; integrated build: **244,879 bytes**, with `forbiddenLanguages: []` and `forbiddenWorkers: []` |
+| `npm run test:bundle` | Initial task: **244,863 / 350,000 bytes**; integrated build: **244,881 bytes**, with `forbiddenLanguages: []` and `forbiddenWorkers: []` |
 | `npm run lint` | Initial concurrent failure on an unused reduced-motion local; final integrated reruns exit 0 |
 
 ### Not locally verified
@@ -111,7 +111,7 @@ These commands were executed during the initial workflow-only task on the Window
 - Unit suite: **58 files, 928 tests passed**. Typecheck and final integrated lint pass.
 - Full Go fmt/vet/test, `go mod tidy -diff`, and `go mod verify` pass, including real fake-plugin success/refresh/timeout/output/environment cases.
 - Browser suites: **85/85 main**, **10/10 M5 helper**, **20/20 cluster** (including 2 real-token and 2 cloud-confirmation tests), and **4/4 real telemetry** pass. AI remains a final user-managed fixture step.
-- Production build passes with 3,328 modules; `npm run test:bundle` reports **244,879 initial gzip bytes** and `npm audit --omit=dev` reports **0 vulnerabilities**.
+- Production build passes with 3,328 modules; `npm run test:bundle` reports **244,881 initial gzip bytes** and `npm audit --omit=dev` reports **0 vulnerabilities**.
 - `npm run test:kind` completed all eight real checks at `03ee389` and printed `No kind clusters found.`
 - The current-revision container build and four-container smoke passed static app/health, non-root UID, both default-disabled pairing paths, M5-only and cluster-only real proxied health, dual-helper token routing, credential-safe logs, the additive prepare route, and cleanup. The image was not pushed.
 - The final production series at `03ee389` **failed** with longest import/layout tasks **116/134/111/93/88 ms** and at least one task over 100 ms in every run. Every result and profile is retained in `docs/M7_PERFORMANCE.md`; no assertion was changed. The full M1–M7 independent security audit and final AI fixture are still pending, so M7 is not accepted.
