@@ -6,12 +6,14 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 	"k8s.io/apimachinery/pkg/util/validation"
+	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
 	"kubecanvas.local/helper/internal/cluster"
 )
 
@@ -30,12 +32,16 @@ const (
 )
 
 var (
-	aiModelPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
-	aiVersionPattern      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$`)
-	aiKindPattern         = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{0,127}$`)
-	aiSensitiveAssignment = regexp.MustCompile(`(?i)(password|passwd|secret|token|authorization|credentials?|kubeconfig|api[-_. ]?key|client[-_. ]?(cert|certificate|key)|private[-_. ]?key)[-_.a-z0-9]*\s*[:=]\s*[^\s,;}]+`)
-	aiBearerValue         = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
-	aiPEMValue            = regexp.MustCompile(`(?i)-----BEGIN (?:[A-Z ]+)?(?:PRIVATE KEY|CERTIFICATE)-----`)
+	aiModelPattern         = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+	aiVersionPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$`)
+	aiKindPattern          = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{0,127}$`)
+	aiSensitiveAssignment  = regexp.MustCompile(`(?i)(password|passwd|secret|token|authorization|credentials?|kubeconfig|api[-_. ]?key|client[-_. ]?(cert|certificate|key)|private[-_. ]?key)[-_.a-z0-9]*\s*[:=]\s*[^\s,;}]+`)
+	aiBearerValue          = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
+	aiPEMValue             = regexp.MustCompile(`(?i)-----BEGIN (?:[A-Z ]+)?(?:PRIVATE KEY|CERTIFICATE)-----`)
+	aiAPIVersionHint       = regexp.MustCompile(`(?i)["']?apiversion["']?\s*:`)
+	aiKindHint             = regexp.MustCompile(`(?i)["']?kind["']?\s*:`)
+	aiUnicodeEscape        = regexp.MustCompile(`\\u\{[0-9a-fA-F]{1,6}\}|\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}`)
+	aiUnicodeSurrogatePair = regexp.MustCompile(`\\u[dD][89aAbB][0-9a-fA-F]{2}\\u[dD][cCdDeEfF][0-9a-fA-F]{2}`)
 )
 
 type aiCompleteRequest struct {
@@ -451,13 +457,17 @@ func validAIField(value string, maximum int, empty bool) bool {
 	return (empty || value != "") && len(value) <= maximum && utf8.ValidString(value) && strings.IndexFunc(value, unicode.IsControl) < 0
 }
 
-func normalizedAISecurityValue(value string) string {
+func foldAISecurityUnicode(value string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Cf, r) {
 			return -1
 		}
-		return unicode.ToLower(r)
+		return r
 	}, norm.NFKC.String(value))
+}
+
+func normalizedAISecurityValue(value string) string {
+	return strings.ToLower(foldAISecurityUnicode(value))
 }
 
 func normalizedAISecurityKey(key string) string {
@@ -479,12 +489,112 @@ func sensitiveAIKey(key string) bool {
 	return false
 }
 
+func decodeAIUnicodeEscapes(value string) string {
+	combined := aiUnicodeSurrogatePair.ReplaceAllStringFunc(value, func(pair string) string {
+		high, highErr := strconv.ParseUint(pair[2:6], 16, 16)
+		low, lowErr := strconv.ParseUint(pair[8:12], 16, 16)
+		if highErr != nil || lowErr != nil {
+			return "\ufffd"
+		}
+		point := 0x10000 + (high-0xd800)<<10 + low - 0xdc00
+		return string(rune(point))
+	})
+	return aiUnicodeEscape.ReplaceAllStringFunc(combined, func(escape string) string {
+		hex := escape[2:]
+		if strings.HasPrefix(hex, "{") {
+			hex = strings.TrimSuffix(strings.TrimPrefix(hex, "{"), "}")
+		}
+		point, err := strconv.ParseUint(hex, 16, 32)
+		if err != nil || point > utf8.MaxRune || point >= 0xd800 && point <= 0xdfff {
+			return "\ufffd"
+		}
+		return string(rune(point))
+	})
+}
+
+func hasAIManifestHint(value string) bool {
+	normalized := normalizedAISecurityValue(value)
+	return aiAPIVersionHint.MatchString(normalized) && aiKindHint.MatchString(normalized)
+}
+
+func containsAIManifest(value any, depth int) bool {
+	if depth > 64 {
+		return true
+	}
+	switch typed := value.(type) {
+	case map[string]any:
+		hasAPIVersion := false
+		hasKind := false
+		for key, item := range typed {
+			switch normalizedAISecurityKey(key) {
+			case "apiversion":
+				if _, ok := item.(string); ok {
+					hasAPIVersion = true
+				}
+			case "kind":
+				if _, ok := item.(string); ok {
+					hasKind = true
+				}
+			}
+			if containsAIManifest(item, depth+1) {
+				return true
+			}
+		}
+		return hasAPIVersion && hasKind
+	case []any:
+		for _, item := range typed {
+			if containsAIManifest(item, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func parseAIManifestCandidate(value string) bool {
+	decoder := k8syaml.NewYAMLOrJSONDecoder(strings.NewReader(value), 4096)
+	for documents := 0; ; documents++ {
+		if documents >= 16 {
+			return hasAIManifestHint(value)
+		}
+		var raw json.RawMessage
+		err := decoder.Decode(&raw)
+		if errors.Is(err, io.EOF) {
+			return false
+		}
+		if err != nil || inspectAIJSON(raw) != nil {
+			return hasAIManifestHint(value)
+		}
+		var decoded any
+		if decodeAIAny(raw, &decoded) != nil {
+			return hasAIManifestHint(value)
+		}
+		if containsAIManifest(decoded, 0) {
+			return true
+		}
+	}
+}
+
+func manifestBearingAIValue(value string) bool {
+	if strings.TrimSpace(value) == "" {
+		return false
+	}
+	decoded := decodeAIUnicodeEscapes(value)
+	folded := foldAISecurityUnicode(decoded)
+	for _, candidate := range []string{value, decoded, folded} {
+		if parseAIManifestCandidate(candidate) {
+			return true
+		}
+	}
+	return false
+}
+
 func sensitiveAIValue(value string) bool {
 	normalized := strings.NewReplacer("\"", "", "'", "").Replace(normalizedAISecurityValue(value))
 	return aiSensitiveAssignment.MatchString(normalized) || aiBearerValue.MatchString(normalized) || aiPEMValue.MatchString(normalized) ||
 		strings.Contains(normalized, "client-certificate-data") || strings.Contains(normalized, "client-key-data") ||
 		strings.Contains(normalized, "current-context:") && strings.Contains(normalized, "clusters:") && strings.Contains(normalized, "users:") ||
-		strings.Contains(normalized, "apiversion:") && strings.Contains(normalized, "kind:")
+		manifestBearingAIValue(value)
 }
 
 func invalidAIRequest() *cluster.Error {

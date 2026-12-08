@@ -17,6 +17,7 @@ const MAX_RESOURCES = 8
 const MAX_TELEMETRY = 8
 const MAX_POINTS = 3
 const MAX_CONTEXT_BYTES = 64 * 1024
+const KEY_ENCODER = new TextEncoder()
 const TELEMETRY_LABELS = new Set([
   'source', 'destination', 'namespace', 'service', 'code', 'status', 'method', 'le', 'quantile',
 ])
@@ -65,6 +66,18 @@ function containsManifest(value: unknown, depth = 0): boolean {
   if (!isRecord(value)) return false
   if (typeof value.apiVersion === 'string' && typeof value.kind === 'string') return true
   return Object.values(value).some((entry) => containsManifest(entry, depth + 1))
+}
+
+function wellFormedUTF16(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (next < 0xdc00 || next > 0xdfff || Number.isNaN(next)) return false
+      index += 1
+    } else if (code >= 0xdc00 && code <= 0xdfff) return false
+  }
+  return true
 }
 
 function foldUnicode(value: string): string {
@@ -117,6 +130,7 @@ function isManifestBearing(value: string): boolean {
 function assertSafeJson(value: unknown, seen = new WeakSet<object>(), depth = 0): void {
   if (depth > 100) throw invalidRequest()
   if (typeof value === 'string') {
+    if (!wellFormedUTF16(value)) throw invalidRequest()
     const normalized = securityText(value)
     if (SENSITIVE_VALUE.test(normalized) || PEM_VALUE.test(normalized) || isManifestBearing(value)) {
       throw invalidRequest()
@@ -137,7 +151,7 @@ function assertSafeJson(value: unknown, seen = new WeakSet<object>(), depth = 0)
     const prototype = Object.getPrototypeOf(value) as unknown
     if (prototype !== Object.prototype && prototype !== null) throw invalidRequest()
     for (const [key, entry] of Object.entries(value)) {
-      if (SENSITIVE_KEY.test(securityKey(key))) throw invalidRequest()
+      if (!wellFormedUTF16(key) || SENSITIVE_KEY.test(securityKey(key))) throw invalidRequest()
       assertSafeJson(entry, seen, depth + 1)
     }
   }
@@ -194,6 +208,106 @@ function validatePayload(value: unknown): void {
     if (kind !== 'ConfigMap') throw invalidRequest()
     stringMap(value.data)
   }
+}
+
+function compareMapKeys(left: string, right: string): number {
+  const leftBytes = KEY_ENCODER.encode(left)
+  const rightBytes = KEY_ENCODER.encode(right)
+  const length = Math.min(leftBytes.length, rightBytes.length)
+  for (let index = 0; index < length; index += 1) {
+    const difference = leftBytes[index]! - rightBytes[index]!
+    if (difference !== 0) return difference
+  }
+  return leftBytes.length - rightBytes.length
+}
+
+class SortedAIJSONMap {
+  constructor(readonly entries: ReadonlyArray<readonly [string, unknown]>) {}
+}
+
+function sortedJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((entry) => sortedJson(entry))
+  if (!isRecord(value)) return value
+  return new SortedAIJSONMap(Object.keys(value).sort(compareMapKeys)
+    .map((key) => [key, sortedJson(value[key])] as const))
+}
+
+function sortedStringMap(value: Record<string, string>): SortedAIJSONMap {
+  return new SortedAIJSONMap(Object.keys(value).sort(compareMapKeys).map((key) => [key, value[key]] as const))
+}
+
+export function stringifyAIJSON(value: unknown): string {
+  if (value instanceof SortedAIJSONMap) {
+    return `{${value.entries.map(([key, entry]) => `${stringifyAIJSON(key)}:${stringifyAIJSON(entry)}`).join(',')}}`
+  }
+  if (Array.isArray(value)) return `[${value.map((entry) => stringifyAIJSON(entry)).join(',')}]`
+  if (isRecord(value)) {
+    return `{${Object.entries(value).filter(([, entry]) => entry !== undefined)
+      .map(([key, entry]) => `${stringifyAIJSON(key)}:${stringifyAIJSON(entry)}`).join(',')}}`
+  }
+  const serialized = JSON.stringify(value)
+  if (serialized === undefined) throw invalidRequest()
+  return serialized.replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+}
+
+function canonicalPayload(payload: AIResourcePayload): Record<string, unknown> {
+  const metadata: Record<string, unknown> = {
+    name: payload.metadata.name,
+    namespace: payload.metadata.namespace,
+    ...(payload.metadata.labels !== undefined && Object.keys(payload.metadata.labels).length > 0
+      ? { labels: sortedStringMap(payload.metadata.labels) }
+      : {}),
+  }
+  return {
+    apiVersion: payload.apiVersion,
+    kind: payload.kind,
+    metadata,
+    ...(payload.spec !== undefined ? { spec: sortedJson(payload.spec) } : {}),
+    ...(payload.data !== undefined ? { data: sortedStringMap(payload.data) } : {}),
+  }
+}
+
+function canonicalContext(context: AIContext): Record<string, unknown> {
+  return {
+    resources: context.resources.map((resource) => ({
+      id: resource.id,
+      apiVersion: resource.apiVersion,
+      kind: resource.kind,
+      name: resource.name,
+      namespace: resource.namespace,
+      ...(resource.labels !== undefined && Object.keys(resource.labels).length > 0
+        ? { labels: sortedStringMap(resource.labels) }
+        : {}),
+      ...(resource.desired !== undefined ? { desired: canonicalPayload(resource.desired) } : {}),
+      ...(resource.observed !== undefined ? { observed: canonicalPayload(resource.observed) } : {}),
+      ...(resource.observation !== undefined ? {
+        observation: {
+          uid: resource.observation.uid,
+          resourceVersion: resource.observation.resourceVersion,
+          generation: resource.observation.generation,
+          observedAt: resource.observation.observedAt,
+        },
+      } : {}),
+      ...(resource.drift !== undefined ? {
+        drift: {
+          status: resource.drift.status,
+          changedPaths: resource.drift.changedPaths,
+          unknownPaths: resource.drift.unknownPaths,
+        },
+      } : {}),
+    })),
+    telemetry: (context.telemetry ?? []).map((series) => ({
+      provider: series.provider,
+      metric: series.metric,
+      labels: sortedStringMap(series.labels),
+      points: series.points.map((point) => ({ timestamp: point.timestamp, value: point.value })),
+    })),
+  }
+}
+
+function serializeValidatedContext(context: AIContext): string {
+  return stringifyAIJSON(canonicalContext(context))
 }
 
 function validateContext(value: unknown): AIContext {
@@ -265,7 +379,7 @@ function validateContext(value: unknown): AIContext {
   assertSafeJson(normalized)
   let serialized: string
   try {
-    serialized = JSON.stringify(normalized)
+    serialized = serializeValidatedContext(normalized as AIContext)
   } catch {
     throw invalidRequest()
   }
@@ -387,4 +501,8 @@ export function assertSafeAIContent(value: string): void {
 
 export function validateAIContext(value: unknown): AIContext {
   return validateContext(value)
+}
+
+export function serializeAIContext(value: unknown): string {
+  return serializeValidatedContext(validateContext(value))
 }

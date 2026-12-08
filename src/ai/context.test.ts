@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ResourceNode } from '../core'
 import type { DriftEntry } from '../observed/drift'
 import type { TelemetryQueryResult, TelemetrySeries } from '../telemetry/types'
-import { buildAIContext, validateAIContext } from './context'
+import { buildAIContext, serializeAIContext, validateAIContext } from './context'
 
 const canonicalId = 'apps/Deployment/default/shop'
 const observation = {
@@ -93,6 +93,25 @@ function telemetry(seriesValues: TelemetrySeries[] = [series()]): TelemetryQuery
       end: '2026-12-06T12:00:45Z',
       stepSeconds: 15,
     },
+  }
+}
+
+function unicodeContext(spec: Record<string, unknown>) {
+  return {
+    resources: [{
+      id: 'core/Namespace/<cluster>/team',
+      apiVersion: 'v1',
+      kind: 'Namespace',
+      name: 'team',
+      namespace: '',
+      desired: {
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        metadata: { name: 'team', namespace: '' },
+        spec,
+      },
+    }],
+    telemetry: [],
   }
 }
 
@@ -393,6 +412,60 @@ describe('AI sanitized context', () => {
     const invalid = structuredClone(valid)
     invalid.resources[0]!.id = id
     expect(() => validateAIContext(invalid)).toThrow()
+  })
+
+  it('uses the helper canonical JSON for HTML escapes, map order, and empty labels', () => {
+    const input = {
+      resources: [{
+        id: 'core/Namespace/<cluster>/team',
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        name: 'team',
+        namespace: '',
+        labels: {},
+        desired: {
+          apiVersion: 'v1',
+          kind: 'Namespace',
+          metadata: { name: 'team', namespace: '', labels: {} },
+          spec: { z: 'last', '2': 'two', a: '<safe>&', '10': 'ten' },
+        },
+      }],
+      telemetry: [{ provider: 'prometheus', metric: '', labels: {}, points: [] }],
+    }
+
+    const serialized = serializeAIContext(input)
+    const validated = validateAIContext(input)
+
+    expect(serialized).toBe(String.raw`{"resources":[{"id":"core/Namespace/\u003ccluster\u003e/team","apiVersion":"v1","kind":"Namespace","name":"team","namespace":"","desired":{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"team","namespace":""},"spec":{"10":"ten","2":"two","a":"\u003csafe\u003e\u0026","z":"last"}}}],"telemetry":[{"provider":"prometheus","metric":"","labels":{},"points":[]}]}`)
+    expect(validated.resources[0]!.desired!.spec).toEqual({ a: '<safe>&', '10': 'ten', '2': 'two', z: 'last' })
+    expect(validated.resources[0]).not.toHaveProperty('labels')
+    expect(validated.resources[0]!.desired!.metadata).not.toHaveProperty('labels')
+    expect(validated.telemetry?.[0]?.labels).toEqual({})
+  })
+
+  it.each([
+    ['an isolated high surrogate value', { note: 'bad\uD800' }],
+    ['an isolated low surrogate value', { note: 'bad\uDC00' }],
+    ['a high surrogate followed by a non-low surrogate', { note: 'bad\uD800A' }],
+    ['an isolated surrogate object key', { 'bad\uD800': 'value' }],
+  ])('rejects %s instead of diverging from Go UTF-8 replacement', (_name, spec) => {
+    const error = caught(() => serializeAIContext(unicodeContext(spec)))
+
+    expect(error).toMatchObject({ code: 'AI_INVALID_REQUEST', retryable: false })
+  })
+
+  it('preserves valid supplementary Unicode across canonical serialization', () => {
+    const serialized = serializeAIContext(unicodeContext({
+      'emoji-🙂': 'value-🙂',
+      mathematical: '\uD835\uDC1A',
+    }))
+
+    expect(serialized).toContain('"emoji-🙂":"value-🙂"')
+    expect(serialized).toContain('"mathematical":"𝐚"')
+    expect(JSON.parse(serialized).resources[0].desired.spec).toEqual({
+      'emoji-🙂': 'value-🙂',
+      mathematical: '𝐚',
+    })
   })
 
   it('accepts canonical core default and cluster-scoped identities', () => {

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ClusterError, resetClusterPairingForTests } from '../cluster/client'
+import {
+  ClusterError,
+  requestTelemetry,
+  resetClusterPairingForTests,
+  watchCluster,
+} from '../cluster/client'
 import { completeAI, getAIStatus } from './client'
 import type { AICompletionInput, AIContext } from './types'
 
@@ -53,6 +58,16 @@ function requestBody(fetchMock: ReturnType<typeof vi.fn>, call: number): unknown
 
 function exposedError(error: unknown): string {
   return `${String(error)}\n${JSON.stringify(error)}`
+}
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
 }
 
 function completeInput(overrides: Partial<AICompletionInput> = {}): AICompletionInput {
@@ -471,7 +486,7 @@ describe('AI failures, limits, cancellation, and re-pairing', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('disconnects once on completion abort and never retries or reflects sensitive input', async () => {
+  it('aborts only the completion request without a global disconnect or sensitive reflection', async () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -480,7 +495,6 @@ describe('AI failures, limits, cancellation, and re-pairing', () => {
         controller.abort()
         throw new DOMException(`Aborted ${canary} ${sessionToken}`, 'AbortError')
       }
-      if (url.endsWith('/v1/cluster/disconnect')) return response({ status: 'disconnected' })
       throw new Error('Unexpected request')
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -492,8 +506,87 @@ describe('AI failures, limits, cancellation, and re-pairing', () => {
     expect(exposedError(error)).not.toContain(canary)
     expect(exposedError(error)).not.toContain(sessionToken)
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith('/v1/ai/complete'))).toHaveLength(1)
-    expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith('/v1/cluster/disconnect'))).toHaveLength(1)
-    expect(requestBody(fetchMock, 2)).toEqual({ version: 1, operation: 'cluster.disconnect' })
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith('/v1/cluster/disconnect'))).toHaveLength(0)
+  })
+
+  it('keeps unrelated and replacement jobs alive when an AI completion abort races them', async () => {
+    cachePairing()
+    const firstController = new AbortController()
+    const replacementController = new AbortController()
+    const telemetry = deferred<Response>()
+    const replacement = deferred<Response>()
+    let replacementRequested = false
+    let watchCancelled = false
+    let watchStream!: ReadableStreamDefaultController<Uint8Array>
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) { watchStream = controller },
+      cancel() { watchCancelled = true },
+    })
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/v1/cluster/watch')) {
+        return Promise.resolve(new Response(stream, {
+          headers: { 'Content-Type': 'application/x-ndjson' },
+        }))
+      }
+      if (url.endsWith('/v1/telemetry/query')) return telemetry.promise
+      if (url.endsWith('/v1/ai/complete')) {
+        const body = JSON.parse(String(init?.body)) as { jobId: string }
+        if (body.jobId === 'replacement-ai') {
+          replacementRequested = true
+          return replacement.promise
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('AI request aborted', 'AbortError'))
+          }, { once: true })
+        })
+      }
+      if (url.endsWith('/v1/cluster/disconnect')) {
+        replacementController.abort()
+        telemetry.reject(new DOMException('Session disconnected', 'AbortError'))
+        watchStream.error(new DOMException('Session disconnected', 'AbortError'))
+        return Promise.resolve(response({ status: 'disconnected' }))
+      }
+      return Promise.reject(new Error('Unexpected request'))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const watch = watchCluster({
+      jobId: 'unrelated-watch',
+      kubeconfig: 'unrelated-kubeconfig',
+      context: 'selected-context',
+      resourceVersions: {},
+    }, vi.fn()).catch((reason: unknown) => reason)
+    const query = requestTelemetry('telemetry.query', {
+      version: 1,
+      jobId: 'unrelated-telemetry',
+      operation: 'telemetry.query',
+      provider: 'prometheus',
+      query: 'up',
+      rangeSeconds: 60,
+      stepSeconds: 15,
+    }).catch((reason: unknown) => reason)
+    const first = completeAI(completeInput({ jobId: 'first-ai' }), firstController.signal)
+      .catch((reason: unknown) => reason)
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/v1/ai/complete'))).toBe(true)
+    })
+
+    firstController.abort()
+    const replaced = completeAI(completeInput({ jobId: 'replacement-ai' }), replacementController.signal)
+      .catch((reason: unknown) => reason)
+    await expect(first).resolves.toMatchObject({ name: 'AbortError' })
+    await vi.waitFor(() => { expect(replacementRequested).toBe(true) })
+    replacement.resolve(response(completionResponse({ jobId: 'replacement-ai' })))
+    telemetry.resolve(response({ jobId: 'unrelated-telemetry', status: 'complete' }))
+    watchStream.close()
+
+    await expect(replaced).resolves.toMatchObject({ jobId: 'replacement-ai', status: 'complete' })
+    await expect(query).resolves.toMatchObject({ jobId: 'unrelated-telemetry', status: 'complete' })
+    await expect(watch).resolves.toBeUndefined()
+    expect(watchCancelled).toBe(false)
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/v1/cluster/disconnect'))).toHaveLength(0)
   })
 
   it('does not disconnect status on abort', async () => {

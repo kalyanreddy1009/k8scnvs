@@ -34,6 +34,41 @@ func TestAIClientReviewSmugglingAttacksRejectBeforeProvider(t *testing.T) {
 				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"apiVersion":"v1","kind":"Secret","data":{"password":"AI-QUOTED-JSON-CANARY"}}`
 			})
 		}},
+		{name: "whitespace embedded JSON Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"apiVersion" : "v1", "kind" : "Secret", "metadata" : {"name" : "hidden"}}`
+			})
+		}},
+		{name: "NFKC whitespace embedded JSON Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"ａｐｉＶｅｒｓｉｏｎ" : "v1", "ｋｉｎｄ" : "Secret", "metadata" : {"name" : "hidden"}}`
+			})
+		}},
+		{name: "literal Unicode escapes in embedded JSON Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"\u0061piVersion":"v1","\u006bind":"Secret","metadata":{"name":"hidden"}}`
+			})
+		}},
+		{name: "surrogate pair Unicode escapes in embedded JSON Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"\uD835\uDC1ApiVersion":"v1","\uD835\uDC24ind":"Secret","metadata":{"name":"hidden"}}`
+			})
+		}},
+		{name: "surrogate pair Unicode escapes in embedded YAML Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = "\\uD835\\uDC1ApiVersion: v1\n\\uD835\\uDC24ind: Secret\nmetadata:\n  name: hidden"
+			})
+		}},
+		{name: "literal Unicode escapes in embedded YAML Secret", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = "\"\\u0061piVersion\": v1\n\"\\u006bind\": Secret\nmetadata:\n  name: hidden"
+			})
+		}},
+		{name: "ambiguous embedded manifest", body: func(t *testing.T) string {
+			return mutateAIComplete(t, func(payload map[string]any) {
+				aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = `{"apiVersion" : "v1", "kind" : "Secret",`
+			})
+		}},
 		{name: "nested template annotations", body: func(t *testing.T) string {
 			return mutateAIComplete(t, func(payload map[string]any) {
 				aiTestResource(payload)["desired"].(map[string]any)["spec"].(map[string]any)["template"] = map[string]any{"metadata": map[string]any{"annotations": map[string]any{"team": "hidden"}}}
@@ -102,6 +137,38 @@ func TestAIClientReviewSmugglingAttacksRejectBeforeProvider(t *testing.T) {
 	}
 	if requests.Load() != 0 {
 		t.Fatalf("client-review attacks reached provider %d times", requests.Load())
+	}
+}
+
+func TestAIConfigMapStringsRemainValid(t *testing.T) {
+	var requests atomic.Int32
+	providerServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests.Add(1)
+		_, _ = io.WriteString(writer, `{"message":{"role":"assistant","content":"grounded"},"done":true}`)
+	}))
+	defer providerServer.Close()
+	server, testServer, client := newTestServer(t, ServerConfig{})
+	installTestAIProvider(t, server, "ollama", "llama-test", "", providerServer.URL, providerServer.Client())
+
+	values := []string{
+		"feature: enabled",
+		`{"visible":"actual"}`,
+		"visible: actual\nother: value",
+		`{"apiVersion":"not-a-resource"}`,
+		"kind: ConfigMap",
+		"apiVersion and kind are Kubernetes document fields",
+	}
+	for _, value := range values {
+		body := mutateAIComplete(t, func(payload map[string]any) {
+			aiTestResource(payload)["desired"].(map[string]any)["data"].(map[string]any)["visible"] = value
+		})
+		response, responseBody := requestJSON(t, client, testServer.URL+"/v1/ai/complete", http.MethodPost, []byte(body), nil)
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("safe ConfigMap string returned %d: %s", response.StatusCode, responseBody)
+		}
+	}
+	if got := requests.Load(); got != int32(len(values)) {
+		t.Fatalf("safe ConfigMap strings caused %d provider calls, want %d", got, len(values))
 	}
 }
 

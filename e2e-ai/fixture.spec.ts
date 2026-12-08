@@ -8,6 +8,9 @@ const groundedContext = {
     id: 'core/ConfigMap/default/observed-a',
     observed: { metadata: {}, data: { visible: 'actual-observed-a' } },
     observation: { uid: 'fixture-uid', resourceVersion: '1', observedAt: '2026-12-07T00:00:00Z', generation: 0 },
+  }, {
+    id: 'core/Namespace/<cluster>/ai-canonical',
+    desired: {},
   }],
   telemetry: [],
 }

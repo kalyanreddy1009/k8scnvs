@@ -587,7 +587,6 @@ export async function requestAI(
   const isComplete = operation === 'ai.complete'
   const jobId = isComplete && typeof envelope.jobId === 'string' ? envelope.jobId : undefined
   let pairing: ClusterPairing | undefined
-  let completionInitiated = false
 
   try {
     if (parentSignal?.aborted) throw abortError()
@@ -595,7 +594,6 @@ export async function requestAI(
     const deadline = createDeadline(isComplete ? AI_COMPLETE_TIMEOUT_MS : PAIRING_TIMEOUT_MS, parentSignal)
     try {
       if (deadline.signal.aborted) throw abortError()
-      completionInitiated = isComplete
       const response = await withAbort(postJson(
         pairing,
         isComplete ? '/v1/ai/complete' : '/v1/ai/status',
@@ -626,7 +624,6 @@ export async function requestAI(
     }
   } catch (error) {
     if (isAbort(error, parentSignal)) {
-      if (completionInitiated && pairing) await bestEffortDisconnect(pairing)
       throw new DOMException(
         isComplete ? 'Local AI completion was cancelled.' : 'Local AI status was cancelled.',
         'AbortError',

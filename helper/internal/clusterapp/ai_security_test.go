@@ -23,7 +23,7 @@ func TestAICanonicalizesMapOrderAndPreservesJSONNumbers(t *testing.T) {
 	defer providerServer.Close()
 	server, testServer, client := newTestServer(t, ServerConfig{})
 	installTestAIProvider(t, server, "ollama", "llama-test", "", providerServer.URL, providerServer.Client())
-	body := `{"version":1,"jobId":"canonical","operation":"ai.complete","question":"Explain","consent":true,"context":{"resources":[{"id":"core/ConfigMap/default/demo","apiVersion":"v1","kind":"ConfigMap","name":"demo","namespace":"default","labels":{"z":"last","a":"first"},"desired":{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"demo","namespace":"default","labels":{"z":"last","a":"first"}},"spec":{"z":1,"big":9007199254740993,"a":2},"data":{"z":"last","a":"first"}}}],"telemetry":[]}}`
+	body := `{"version":1,"jobId":"canonical","operation":"ai.complete","question":"Explain","consent":true,"context":{"resources":[{"id":"core/ConfigMap/default/demo","apiVersion":"v1","kind":"ConfigMap","name":"demo","namespace":"default","labels":{"z":"last","a":"first"},"desired":{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"demo","namespace":"default","labels":{"z":"last","a":"first"}},"spec":{"z":1,"2":"two","big":9007199254740993,"10":"ten","a":2},"data":{"z":"last","a":"first"}}}],"telemetry":[]}}`
 	response, responseBody := requestJSON(t, client, testServer.URL+"/v1/ai/complete", http.MethodPost, []byte(body), nil)
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("canonical completion returned %d: %s", response.StatusCode, responseBody)
@@ -34,7 +34,7 @@ func TestAICanonicalizesMapOrderAndPreservesJSONNumbers(t *testing.T) {
 	if err := json.Unmarshal(<-captured, &outbound); err != nil {
 		t.Fatal(err)
 	}
-	contextJSON := `{"resources":[{"id":"core/ConfigMap/default/demo","apiVersion":"v1","kind":"ConfigMap","name":"demo","namespace":"default","labels":{"a":"first","z":"last"},"desired":{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"demo","namespace":"default","labels":{"a":"first","z":"last"}},"spec":{"a":2,"big":9007199254740993,"z":1},"data":{"a":"first","z":"last"}}}],"telemetry":[]}`
+	contextJSON := `{"resources":[{"id":"core/ConfigMap/default/demo","apiVersion":"v1","kind":"ConfigMap","name":"demo","namespace":"default","labels":{"a":"first","z":"last"},"desired":{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"demo","namespace":"default","labels":{"a":"first","z":"last"}},"spec":{"10":"ten","2":"two","a":2,"big":9007199254740993,"z":1},"data":{"a":"first","z":"last"}}}],"telemetry":[]}`
 	if len(outbound.Messages) != 2 || outbound.Messages[1].Content != expectedAIUserContent(contextJSON, "Explain") {
 		t.Fatalf("context was not independently canonicalized: %+v", outbound.Messages)
 	}

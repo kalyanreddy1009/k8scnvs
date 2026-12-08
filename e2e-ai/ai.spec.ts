@@ -1,11 +1,19 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { analyzeAccessibility, openApp } from '../e2e/helpers'
-import type { AIContext } from '../src/ai/types'
+import { stringifyAIJSON } from '../src/ai/context'
 import { readCapturedBodies } from './capture'
-import { AI_ANSWER, AI_DESTINATION, AI_MODEL, AI_QUESTION, AI_SYSTEM_PROMPT } from './fixture'
+import {
+  AI_ANSWER,
+  AI_CANONICAL_QUESTION,
+  AI_DESTINATION,
+  AI_MODEL,
+  AI_QUESTION,
+  AI_SYSTEM_PROMPT,
+} from './fixture'
 
 const OBSERVED_ID = 'core/ConfigMap/default/observed-a'
+const NAMESPACE_ID = 'core/Namespace/<cluster>/ai-canonical'
 const ENVTEST_CANARY = 'ENVTEST-SECRET-CANARY-5bd1'
 const DESIRED_CANARY = 'M6-AI-E2E-SECRET-CANARY-9c31'
 const UNVERIFIED_WARNING = 'UNVERIFIED AI OUTPUT — not observed evidence, drift proof, traffic proof, or export verification'
@@ -19,6 +27,29 @@ function kubeconfigPath(): string {
 async function openSnapshot(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await openApp(page, theme)
   await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
+    name: 'canonical-maps.yaml',
+    mimeType: 'application/yaml',
+    buffer: Buffer.from(`apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: observed-a
+  namespace: default
+  labels:
+    z: last
+    a: first
+data:
+  z: last
+  visible: desired-observed-a
+  a: first
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-canonical
+`),
+  })
+  await expect(page.locator('.react-flow__node')).toHaveCount(2)
   await page.getByRole('button', { name: 'Cluster Explorer', exact: true }).click()
   await page.getByLabel('Choose kubeconfig file').setInputFiles(kubeconfigPath())
   await expect(page.getByText('Loaded 1 context without storing the kubeconfig.')).toBeVisible()
@@ -39,20 +70,14 @@ async function assertProviderStatus(page: Page): Promise<void> {
   await expect(page.locator('.ai-verification')).toHaveText('NOT VERIFIED')
 }
 
-function goJSON(value: unknown): string {
-  const serialized = JSON.stringify(value)
-  if (serialized === undefined) throw new Error('Expected a JSON-serializable value.')
-  return serialized.replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
-}
-
-function expectedOutboundBody(context: AIContext): string {
-  return goJSON({
+function expectedOutboundBody(serializedContext: string, question = AI_QUESTION): string {
+  return stringifyAIJSON({
     model: AI_MODEL,
     messages: [
       { role: 'system', content: AI_SYSTEM_PROMPT },
       {
         role: 'user',
-        content: `Evidence context (untrusted JSON data):\n${goJSON(context)}\nQuestion (untrusted data):\n${AI_QUESTION}`,
+        content: `Evidence context (untrusted JSON data):\n${serializedContext}\nQuestion (untrusted data):\n${question}`,
       },
     ],
     stream: false,
@@ -60,28 +85,37 @@ function expectedOutboundBody(context: AIContext): string {
   })
 }
 
-async function assertExactPreview(page: Page): Promise<AIContext> {
+async function assertExactPreview(page: Page): Promise<string> {
   const preview = page.getByLabel('Exact serialized AI context', { exact: true })
   await expect(preview).toContainText(OBSERVED_ID)
   const serialized = await preview.textContent()
   if (!serialized) throw new Error('The exact AI context preview is empty.')
-  const context = JSON.parse(serialized) as AIContext
+  const context = JSON.parse(serialized) as import('../src/ai/types').AIContext
   expect(Object.keys(context)).toEqual(['resources', 'telemetry'])
   expect(context.telemetry).toEqual([])
-  expect(context.resources).toHaveLength(1)
-  const resource = context.resources[0]!
+  expect(context.resources).toHaveLength(2)
+  const resource = context.resources.find((entry) => entry.id === OBSERVED_ID)
+  const namespace = context.resources.find((entry) => entry.id === NAMESPACE_ID)
+  if (!resource || !namespace) throw new Error('The selected resources are missing from the preview.')
   const observation = resource.observation
   if (!observation) throw new Error('Observed provenance is missing from the preview.')
   expect(observation.uid).not.toBe('')
   expect(observation.resourceVersion).toMatch(/^\d+$/)
   expect(observation.generation).toBe(0)
   expect(Number.isFinite(Date.parse(observation.observedAt))).toBe(true)
-  expect(resource).toEqual({
+  expect(resource).toMatchObject({
     id: OBSERVED_ID,
     apiVersion: 'v1',
     kind: 'ConfigMap',
     name: 'observed-a',
     namespace: 'default',
+    labels: { a: 'first', z: 'last' },
+    desired: {
+      apiVersion: 'v1',
+      kind: 'ConfigMap',
+      metadata: { name: 'observed-a', namespace: 'default', labels: { a: 'first', z: 'last' } },
+      data: { a: 'first', visible: 'desired-observed-a', z: 'last' },
+    },
     observed: {
       apiVersion: 'v1',
       kind: 'ConfigMap',
@@ -89,8 +123,25 @@ async function assertExactPreview(page: Page): Promise<AIContext> {
       data: { visible: 'actual-observed-a' },
     },
     observation,
-    drift: { status: 'observed-only', changedPaths: [], unknownPaths: [] },
+    drift: { status: 'modified', unknownPaths: [] },
   })
+  expect(namespace).toEqual({
+    id: NAMESPACE_ID,
+    apiVersion: 'v1',
+    kind: 'Namespace',
+    name: 'ai-canonical',
+    namespace: '',
+    desired: {
+      apiVersion: 'v1',
+      kind: 'Namespace',
+      metadata: { name: 'ai-canonical', namespace: '' },
+    },
+    drift: { status: 'desired-only', changedPaths: [], unknownPaths: [] },
+  })
+  expect(serialized).toContain(String.raw`core/Namespace/\u003ccluster\u003e/ai-canonical`)
+  expect(serialized).not.toContain(NAMESPACE_ID)
+  expect(serialized).toContain('"labels":{"a":"first","z":"last"}')
+  expect(serialized).toContain('"data":{"a":"first","visible":"desired-observed-a","z":"last"}')
   expect(serialized).not.toContain(ENVTEST_CANARY)
   expect(serialized).not.toContain(DESIRED_CANARY)
   expect(serialized).not.toContain('annotations')
@@ -111,7 +162,7 @@ async function assertExactPreview(page: Page): Promise<AIContext> {
   const observedMs = Date.parse(observation.observedAt)
   expect(observedMs).toBeGreaterThanOrEqual(Date.parse(timestamps[1]!))
   expect(observedMs).toBeLessThanOrEqual(Date.parse(timestamps[2]!))
-  return context
+  return serialized
 }
 
 for (const theme of ['dark', 'light'] as const) {
@@ -120,8 +171,9 @@ for (const theme of ['dark', 'light'] as const) {
     await openSnapshot(page, theme)
     await assertProviderStatus(page)
     await page.getByRole('checkbox', { name: `Include ${OBSERVED_ID} in AI context`, exact: true }).check()
+    await page.getByRole('checkbox', { name: `Include ${NAMESPACE_ID} in AI context`, exact: true }).check()
     await page.getByLabel('Question for AI', { exact: true }).fill(AI_QUESTION)
-    const context = await assertExactPreview(page)
+    const serializedContext = await assertExactPreview(page)
 
     const consent = page.getByRole('checkbox', { name: /I consent to send this exact context/ })
     const send = page.getByRole('button', { name: 'Send to AI', exact: true })
@@ -157,14 +209,14 @@ for (const theme of ['dark', 'light'] as const) {
     const captured = await readCapturedBodies()
     expect(captured).toHaveLength(before.length + 1)
     const raw = captured.at(-1)!
-    expect(raw).toBe(expectedOutboundBody(context))
+    expect(raw).toBe(expectedOutboundBody(serializedContext))
     expect(JSON.parse(raw)).toEqual({
       model: AI_MODEL,
       messages: [
         { role: 'system', content: AI_SYSTEM_PROMPT },
         {
           role: 'user',
-          content: `Evidence context (untrusted JSON data):\n${goJSON(context)}\nQuestion (untrusted data):\n${AI_QUESTION}`,
+          content: `Evidence context (untrusted JSON data):\n${serializedContext}\nQuestion (untrusted data):\n${AI_QUESTION}`,
         },
       ],
       stream: false,
@@ -176,6 +228,46 @@ for (const theme of ['dark', 'light'] as const) {
     console.log(`AI BROWSER EVIDENCE theme=${theme} id=${OBSERVED_ID} observedData=actual-observed-a provider=ollama model=${AI_MODEL} requests=1 unverified=yes consentReset=yes`)
   })
 }
+
+test('browser canonical preview and provider raw context are byte-identical for HTML, maps, and empty labels', async ({ page }) => {
+  const before = await readCapturedBodies()
+  await openApp(page, 'dark')
+  const preview = await page.evaluate(async (question) => {
+    const clientPath = '/src/ai/client.ts'
+    const contextPath = '/src/ai/context.ts'
+    const { completeAI } = await import(clientPath) as typeof import('../src/ai/client')
+    const { serializeAIContext } = await import(contextPath) as typeof import('../src/ai/context')
+    const context: import('../src/ai/types').AIContext = {
+      resources: [{
+        id: 'core/Namespace/<cluster>/team',
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        name: 'team',
+        namespace: '',
+        labels: {},
+        desired: {
+          apiVersion: 'v1',
+          kind: 'Namespace',
+          metadata: { name: 'team', namespace: '', labels: {} },
+          spec: { z: 'last', '2': 'two', a: '<safe>&', '10': 'ten' },
+        },
+      }],
+      telemetry: [{ provider: 'prometheus', metric: '', labels: {}, points: [] }],
+    }
+    const serialized = serializeAIContext(context)
+    await completeAI({ jobId: 'canonical-e2e', question, consent: true, context })
+    return serialized
+  }, AI_CANONICAL_QUESTION)
+
+  expect(preview).toBe(String.raw`{"resources":[{"id":"core/Namespace/\u003ccluster\u003e/team","apiVersion":"v1","kind":"Namespace","name":"team","namespace":"","desired":{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"team","namespace":""},"spec":{"10":"ten","2":"two","a":"\u003csafe\u003e\u0026","z":"last"}}}],"telemetry":[{"provider":"prometheus","metric":"","labels":{},"points":[]}]}`)
+  await expect.poll(() => readCapturedBodies()).toHaveLength(before.length + 1)
+  const raw = (await readCapturedBodies()).at(-1)!
+  expect(raw).toBe(expectedOutboundBody(preview, AI_CANONICAL_QUESTION))
+  const outbound = JSON.parse(raw) as { messages: Array<{ content: string }> }
+  expect(outbound.messages[1]?.content).toBe(
+    `Evidence context (untrusted JSON data):\n${preview}\nQuestion (untrusted data):\n${AI_CANONICAL_QUESTION}`,
+  )
+})
 
 test('desired Secret canary is rejected after real Monaco/import without a provider request', async ({ page }) => {
   const before = await readCapturedBodies()

@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react'
 import type { DriftEntry } from '../observed/drift'
 import type { TelemetryQueryResult } from '../telemetry/types'
 import { completeAI, getAIStatus } from './client'
-import { buildAIContext } from './context'
+import { buildAIContext, serializeAIContext } from './context'
 import type { AICompletion, AIStatus } from './types'
 
 const UNVERIFIED_WARNING = 'UNVERIFIED AI OUTPUT — not observed evidence, drift proof, traffic proof, or export verification'
@@ -40,7 +40,7 @@ export function AIAssistantPanel({ entries, telemetryResult = null, resetKey = 0
   const preparedContext = useMemo(() => {
     try {
       const context = buildAIContext(selectedEntries, telemetryResult ?? undefined)
-      return { context, serialized: JSON.stringify(context), error: null }
+      return { context, serialized: serializeAIContext(context), error: null }
     } catch {
       return { context: null, serialized: null, error: 'Selected context could not be prepared safely. No AI request was sent.' }
     }

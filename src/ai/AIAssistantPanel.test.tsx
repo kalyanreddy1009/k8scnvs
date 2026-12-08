@@ -17,7 +17,7 @@ import { useWorkspaceStore } from '../store/workspace'
 import type { TelemetryQueryResult } from '../telemetry/types'
 import { AIAssistantPanel } from './AIAssistantPanel'
 import { completeAI, getAIStatus } from './client'
-import { buildAIContext } from './context'
+import { buildAIContext, serializeAIContext } from './context'
 import type { AICompletion, AIConfiguredStatus, AIStatus } from './types'
 
 vi.mock('./client', () => ({
@@ -221,12 +221,12 @@ describe('AIAssistantPanel', () => {
     const preview = screen.getByLabelText('Exact serialized AI context')
     expect(screen.getAllByRole('checkbox', { name: /Include .* in AI context/ })).toHaveLength(2)
     expect(screen.getAllByRole('checkbox', { name: /Include .* in AI context/ }).every((input) => !(input as HTMLInputElement).checked)).toBe(true)
-    expect(preview.textContent).toBe(JSON.stringify(buildAIContext([], telemetryResult)))
+    expect(preview.textContent).toBe(serializeAIContext(buildAIContext([], telemetryResult)))
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include apps/Deployment/default/shop in AI context' }))
-    expect(preview.textContent).toBe(JSON.stringify(buildAIContext([entries[0]!], telemetryResult)))
+    expect(preview.textContent).toBe(serializeAIContext(buildAIContext([entries[0]!], telemetryResult)))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include apps/Deployment/default/other in AI context' }))
-    expect(preview.textContent).toBe(JSON.stringify(buildAIContext(entries, telemetryResult)))
+    expect(preview.textContent).toBe(serializeAIContext(buildAIContext(entries, telemetryResult)))
   })
 
   it('limits explicit selection to eight drift entries', async () => {
