@@ -109,6 +109,7 @@ Do not use Docker build arguments, `ENV`, copied `.env` files, or committed cred
 - The server provides HTTP, not TLS. Do not expose it through a public reverse proxy without adding appropriate authentication and transport security.
 - The M5 helper retains its network-denied behavior. Enabling M6 deliberately permits its existing cluster, telemetry, and AI connections. The same-origin proxy is an exact-route allowlist, not an arbitrary proxy; it adds no Secret list/watch, write, exec, log, or other network capability.
 - Session tokens are per start, not durable credentials. Browser pairing security depends on using the literal `127.0.0.1` URL and preserving the same-origin checks.
+- **One trusted OS principal per network namespace is required.** Loopback and fetch metadata do not authenticate the OS user behind a non-browser TCP client. The optional helpers **must not run on shared multi-user hosts**: another OS account could reproduce those headers and receive the session token for bounded rendering or transient queue displacement. Use browser-only workflows with helpers disabled where that precondition cannot be enforced. Extra headers do not provide OS-peer authentication.
 - The smoke test requires an already usable Docker daemon. It will not change daemon settings, bypass Docker Desktop sign-in/user management, or push an image. If Docker is stopped, start Docker Desktop manually only to run this container check.
 
 Run all container build and runtime checks:

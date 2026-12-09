@@ -157,6 +157,7 @@ function tokenMatches(session, token) {
   return timingSafeEqual(expected, provided)
 }
 
+// Fetch Metadata is not OS-principal authentication. Optional helpers require one trusted OS user per network namespace.
 async function pairing(request, response, helper, unavailableCode) {
   if (!helper) {
     json(response, 404, { error: { code: unavailableCode, message: 'Helper pairing is unavailable.', retryable: true } })

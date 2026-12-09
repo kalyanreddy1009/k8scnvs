@@ -30,6 +30,8 @@ npm run helper:dev -- --host 127.0.0.1 --port 5173
 
 This builds and starts the M5 helper with a private per-start session. It renders local virtual files through official SDKs. Remote charts, bases, plugins, post-renderers, and repository updates are not downloaded or executed.
 
+**OS-principal requirement:** optional helpers require one trusted OS principal per network namespace and **must not run on shared multi-user hosts**. Loopback and fetch metadata do not authenticate another local OS account, and the pairing response could disclose the session token for bounded rendering or transient queue displacement. Use browser-only workflows with helpers disabled where that precondition cannot be enforced.
+
 ## Optional cluster, telemetry, and AI helper
 
 Use the separate M6 launcher:

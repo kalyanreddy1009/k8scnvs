@@ -10,6 +10,7 @@ interface PairingResponse {
   end(body?: string): unknown
 }
 
+// Fetch Metadata is not OS-principal authentication. Optional helpers require one trusted OS user per network namespace.
 export function createHelperPairingMiddleware(sessionFile: string, origin: string) {
   const expectedHost = new URL(origin).host
   return (request: PairingRequest, response: PairingResponse): void => {

@@ -30,6 +30,10 @@ Implementation order and checks:
 - Every actual helper route is POST-only and requires the exact loopback Host, exact configured Origin, `Content-Type: application/json`, and a constant-time `X-KubeCanvas-Session` match. Missing/`null`/wildcard Origins, forwarding headers, and DNS-rebinding Hosts are rejected without reflecting CORS permission. Because the helper uses a different loopback port, an exact `OPTIONS` preflight is allowed only for POST with `Content-Type` and `X-KubeCanvas-Session`; hostile or unexpected preflights fail closed, and preflight never substitutes for request authentication. CORS is not authentication.
 - Routes are limited to `/v1/health`, `/v1/render/helm`, `/v1/render/kustomize`, `/v1/jobs/status`, and `/v1/jobs/cancel`. There is no filesystem, exec, environment, proxy, log-download, kubeconfig, or credential API.
 
+### Required OS-principal boundary
+
+Loopback binding and Fetch Metadata do **not** authenticate the OS principal behind an arbitrary TCP client. Private session-file permissions protect the file at rest, but the pairing service itself returns that file's token after only caller-supplied HTTP metadata. The optional helpers therefore require **one trusted OS principal per network namespace** and **must not run on shared multi-user hosts**. A process under a different OS account could otherwise reproduce those headers and use the disclosed token for bounded rendering or transient queue displacement. If this precondition cannot be enforced, use browser-only workflows with helpers disabled; do not treat extra headers as a fix or claim OS-peer authentication.
+
 Render envelopes are versioned and strictly decoded with unknown-field rejection:
 
 ```text
