@@ -210,9 +210,9 @@ func watch(ctx context.Context, request WatchRequest, options watchOptions, emit
 		return failure("INVALID_KUBECONFIG", "cluster read client could not be initialized")
 	}
 	setupCtx, cancelSetup := context.WithTimeout(ctx, requestTimeout)
-	_, resourceLists, discoveryErr := discoveryClient.ServerGroupsAndResourcesWithContext(setupCtx)
+	resourceLists, _, discoveryErr := boundedDiscovery(setupCtx, discoveryClient)
 	cancelSetup()
-	if discoveryErr != nil && len(resourceLists) == 0 {
+	if discoveryErr != nil {
 		return clusterWatchError(discoveryErr)
 	}
 	selectedNamespace := request.Namespace

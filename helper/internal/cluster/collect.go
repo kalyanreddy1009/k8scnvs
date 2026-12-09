@@ -150,12 +150,12 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 	if err != nil {
 		return nil, clusterReadError(err)
 	}
-	_, resourceLists, discoveryErr := discoveryClient.ServerGroupsAndResourcesWithContext(ctx)
-	if discoveryErr != nil && len(resourceLists) == 0 {
+	resourceLists, partialDiscovery, discoveryErr := boundedDiscovery(ctx, discoveryClient)
+	if discoveryErr != nil {
 		return nil, clusterReadError(discoveryErr)
 	}
 	result := &Result{Resources: []ObservedResource{}, Warnings: []Warning{}, Provenance: Provenance{ResourceVersions: map[string]string{}}}
-	if discoveryErr != nil {
+	if partialDiscovery {
 		result.Warnings = append(result.Warnings, Warning{Code: "PARTIAL_DISCOVERY", Message: "some API groups were unavailable during discovery"})
 	}
 	targets := discoverTargets(resourceLists)
@@ -272,6 +272,7 @@ func discoverTargets(lists []*metav1.APIResourceList) []resourceTarget {
 		allowed[apiVersion+"\x00"+resource.kind+"\x00"+resource.resource] = resource
 	}
 	targets := []resourceTarget{}
+	seen := map[string]bool{}
 	for _, list := range lists {
 		if list == nil {
 			continue
@@ -281,6 +282,11 @@ func discoverTargets(lists []*metav1.APIResourceList) []resourceTarget {
 			if !found || !supportsList(resource.Verbs) {
 				continue
 			}
+			key := gvrKey(schema.GroupVersionResource{Group: allowedResource.group, Version: allowedResource.version, Resource: allowedResource.resource})
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
 			targets = append(targets, resourceTarget{
 				gvr:        schema.GroupVersionResource{Group: allowedResource.group, Version: allowedResource.version, Resource: allowedResource.resource},
 				apiVersion: list.GroupVersion, kind: allowedResource.kind, namespaced: resource.Namespaced,
