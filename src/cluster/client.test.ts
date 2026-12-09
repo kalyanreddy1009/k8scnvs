@@ -7,6 +7,7 @@ import {
   listClusterContexts,
   prepareCloudExec,
   resetClusterPairingForTests,
+  seedClusterPairingForTests,
   snapshotCluster,
   watchCluster,
 } from './client'
@@ -155,7 +156,7 @@ function chunkedWatchResponse(chunks: Uint8Array[], onCancel: () => void = () =>
 }
 
 function cachePairing(): void {
-  window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+  seedClusterPairingForTests(pairingResponse())
 }
 
 function stubFetch(...responses: Response[]) {
@@ -241,7 +242,7 @@ describe('cluster pairing', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('caches only validated pairing in the cluster sessionStorage key', async () => {
+  it('keeps the validated pairing in module memory only and never in browser storage', async () => {
     const fetchMock = stubFetch(
       response(pairingResponse()),
       response({ contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }] }),
@@ -249,10 +250,9 @@ describe('cluster pairing', () => {
 
     await listClusterContexts(kubeconfig)
 
-    expect(JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')).toEqual(pairingResponse())
-    expect(window.sessionStorage.length).toBe(1)
+    expect(window.sessionStorage.getItem(storageKey)).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
     expect(window.localStorage.length).toBe(0)
-    expect(window.sessionStorage.getItem(storageKey)).not.toContain(kubeconfig)
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes(sessionToken))).toBe(true)
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes(kubeconfig))).toBe(true)
   })
@@ -438,7 +438,7 @@ describe('cluster request envelopes', () => {
   })
 
   it('sends the disconnect operation and clears local pairing', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     const fetchMock = stubFetch(response({ status: 'disconnected' }))
 
     await disconnectCluster()
@@ -784,7 +784,7 @@ describe('cluster response streaming and deadlines', () => {
 
   it('times out snapshot body streaming after 15 seconds and cancels the reader', async () => {
     vi.useFakeTimers()
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     let cancelled = false
     const stream = new ReadableStream<Uint8Array>({ cancel() { cancelled = true } })
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(stream))
@@ -802,7 +802,7 @@ describe('cluster response streaming and deadlines', () => {
 
   it('times out a stalled health request with cached pairing after 10 seconds', async () => {
     vi.useFakeTimers()
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
 
     let settled = false
@@ -850,7 +850,7 @@ describe('cluster failures, abort, and re-pairing', () => {
   })
 
   it('clears auth pairing and re-pairs only on the next explicit snapshot', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     const replacementToken = 'fedcba9876543210fedcba9876543210'
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({
@@ -878,7 +878,7 @@ describe('cluster failures, abort, and re-pairing', () => {
   })
 
   it('clears network pairing without retrying and returns a safe request failure', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new TypeError(`Connection failed ${kubeconfig}`))
       .mockResolvedValueOnce(response(pairingResponse()))
@@ -899,7 +899,7 @@ describe('cluster failures, abort, and re-pairing', () => {
   })
 
   it.each([401, 403])('reports health auth status %s as unavailable and clears pairing', async (status) => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     const fetchMock = stubFetch(response({
       status: 'failed',
       error: { code: 'SESSION_EXPIRED', message: kubeconfig, retryable: false },
@@ -914,7 +914,7 @@ describe('cluster failures, abort, and re-pairing', () => {
   })
 
   it('reports health network failure as unavailable and clears pairing', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedClusterPairingForTests(pairingResponse())
     const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError(kubeconfig))
     vi.stubGlobal('fetch', fetchMock)
 

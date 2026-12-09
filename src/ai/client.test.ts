@@ -3,6 +3,7 @@ import {
   ClusterError,
   requestTelemetry,
   resetClusterPairingForTests,
+  seedClusterPairingForTests,
   watchCluster,
 } from '../cluster/client'
 import { completeAI, getAIStatus } from './client'
@@ -41,7 +42,7 @@ function response(body: unknown, status = 200, contentType = 'application/json')
 }
 
 function cachePairing(): void {
-  window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+  seedClusterPairingForTests(pairingResponse())
 }
 
 function stubFetch(...responses: Response[]) {
@@ -141,7 +142,7 @@ describe('AI status transport and DTOs', () => {
       },
     })
     expect(window.localStorage.length).toBe(0)
-    expect(window.sessionStorage.length).toBe(1)
+    expect(window.sessionStorage.length).toBe(0)
   })
 
   it('returns a configured provider without inventing verification', async () => {

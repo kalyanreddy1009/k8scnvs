@@ -1,4 +1,4 @@
-import { parse } from 'yaml'
+import { parse, parseAllDocuments } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { sourceMayContainSecret } from './secrets'
 
@@ -71,6 +71,38 @@ metadata:
 `
     expect(parse(source).kind).toBe('Secret')
     expect(sourceMayContainSecret(source)).toBe(true)
+  })
+
+  describe('fail closed when the document cannot be fully analysed', () => {
+    const escapedSecret = String.raw`apiVersion: v1
+kind: "Secret"
+metadata:
+  name: dummy
+data:
+  token: UFJJVkFURQ==
+`
+
+    it('still detects a valid Secret whose kind uses a YAML escape', () => {
+      expect(parse(escapedSecret).kind).toBe('Secret')
+      expect(sourceMayContainSecret(escapedSecret)).toBe(true)
+    })
+
+    it('blocks an escaped-kind Secret followed by an invalid line', () => {
+      expect(sourceMayContainSecret(`${escapedSecret}foo: bar: baz\n`)).toBe(true)
+    })
+
+    it('blocks an escaped-kind Secret when more than 100 aliases make toJS throw', () => {
+      const aliases = ['base: &a0 {k: v}']
+      for (let index = 1; index <= 120; index += 1) aliases.push(`a${index}: *a0`)
+      const source = `${escapedSecret}${aliases.join('\n')}\n`
+      const [document] = parseAllDocuments(source, { version: '1.2' })
+      expect(() => document.toJS({ maxAliasCount: 100 })).toThrow()
+      expect(sourceMayContainSecret(source)).toBe(true)
+    })
+
+    it('does not block invalid YAML that has no backslash and no Secret hint', () => {
+      expect(sourceMayContainSecret('apiVersion: v1\nkind: Pod\nfoo: bar: baz\n')).toBe(false)
+    })
   })
 
   it('does not block ordinary invalid YAML or unrelated custom resources', () => {

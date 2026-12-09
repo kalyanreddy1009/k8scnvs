@@ -2,6 +2,8 @@
 
 The local image contains the production static app, a Node-standard-library server, and the optional M5 and M6 Go helpers. The final stage is pinned `node:26-bookworm-slim`, runs as the existing `node` user (UID 1000), and has no npm installation step or project dependencies. Application files are root-owned and read-only to that user. No socket, package manager, shell utilities, source tree, tests, or credentials are added to the final stage.
 
+> **Warning: publish only as `-p 127.0.0.1:8080:8080`.** Never publish the port on a shared or untrusted network, and do not attach the container to shared Docker networks. The pairing endpoints rely on request headers that any non-browser client can forge, so anyone who can reach the port can pair with the helpers and use them, including spending the operator's AI key (`K8SCNVS_AI_API_KEY`) through the AI helper.
+
 ## Build
 
 From the repository root:
@@ -102,6 +104,13 @@ docker run --rm \
 ```
 
 Do not use Docker build arguments, `ENV`, copied `.env` files, or committed credential files for keys. Docker environment values are visible to Docker administrators through inspection. The production server discards helper stdout/stderr and never logs provider configuration, keys, pairing responses, tokens, or proxied request/response bodies. OpenAI still makes its existing fixed HTTPS provider connection; Ollama uses its existing fixed loopback address inside the container.
+
+## Server environment
+
+- `K8SCNVS_BIND_HOST` (default `0.0.0.0`): the interface the Node server binds. The container needs `0.0.0.0` for Docker port forwarding. Outside Docker, set `127.0.0.1`. The value must be an IPv4 or IPv6 address literal; anything else makes the server exit with an error at start.
+- `K8SCNVS_PORT` (default `8080`): the listen port, an integer from 1 to 65535. The same-origin checks and the helper origin follow this port. The container and its documentation use the default.
+
+Every response carries a `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. The policy allows `'unsafe-eval'` in `script-src` only because schema validation compiles validators at runtime; see `docs/SECURITY_REVIEW.md`.
 
 ## Security limits and smoke test
 

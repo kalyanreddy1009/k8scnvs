@@ -13,7 +13,6 @@ import type {
 } from './types'
 
 const PAIRING_PATH = '/__k8scnvs/cluster-session'
-const SESSION_STORAGE_KEY = 'k8scnvs-cluster-session-v1'
 const MAX_PAIRING_OR_ERROR_JSON_BYTES = 64 * 1024
 const MAX_SNAPSHOT_JSON_BYTES = 9 * 1024 * 1024
 const MAX_RAW_SOURCE_BYTES = 8 * 1024 * 1024
@@ -243,43 +242,12 @@ function validatePairing(value: unknown): ClusterPairing | undefined {
 }
 
 function clearPairing(): void {
+  // The session token lives in module memory only; a reload pairs again.
   cachedPairing = undefined
-  try {
-    window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-  } catch {
-    // The in-memory pairing is still cleared when storage is disabled.
-  }
-}
-
-function readStoredPairing(): ClusterPairing | undefined {
-  try {
-    const stored = window.sessionStorage.getItem(SESSION_STORAGE_KEY)
-    if (stored === null) return undefined
-    if (stored.length > MAX_PAIRING_OR_ERROR_JSON_BYTES) {
-      clearPairing()
-      return undefined
-    }
-    const pairing = validatePairing(JSON.parse(stored) as unknown)
-    if (!pairing) window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    return pairing
-  } catch {
-    try {
-      window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    } catch {
-      // Storage can be unavailable; module-only pairing remains usable.
-    }
-    return undefined
-  }
 }
 
 async function getPairing(parentSignal?: AbortSignal): Promise<ClusterPairing> {
   if (cachedPairing) return cachedPairing
-  const stored = readStoredPairing()
-  if (stored) {
-    cachedPairing = stored
-    return stored
-  }
-
   const deadline = createDeadline(PAIRING_TIMEOUT_MS, parentSignal)
   try {
     const response = await withAbort(fetch(PAIRING_PATH, {
@@ -295,11 +263,6 @@ async function getPairing(parentSignal?: AbortSignal): Promise<ClusterPairing> {
     ))
     if (!pairing) throw unavailable()
     cachedPairing = pairing
-    try {
-      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(pairing))
-    } catch {
-      // The in-memory cache is sufficient when browser storage is disabled.
-    }
     return pairing
   } catch (error) {
     if (deadline.expired()) throw timeout()
@@ -310,6 +273,10 @@ async function getPairing(parentSignal?: AbortSignal): Promise<ClusterPairing> {
   } finally {
     deadline.dispose()
   }
+}
+
+export function seedClusterPairingForTests(value: unknown): void {
+  cachedPairing = validatePairing(value)
 }
 
 export function resetClusterPairingForTests(): void {

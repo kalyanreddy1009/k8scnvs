@@ -150,7 +150,7 @@ export async function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-function sanitizeProject(project: StoredProject): StoredProject {
+export function sanitizeProject(project: StoredProject): StoredProject {
   return {
     ...project,
     schemaVersion: PROJECT_SCHEMA_VERSION,

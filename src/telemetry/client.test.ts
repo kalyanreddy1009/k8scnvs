@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ClusterError, resetClusterPairingForTests } from '../cluster/client'
+import { ClusterError, resetClusterPairingForTests, seedClusterPairingForTests } from '../cluster/client'
 import { listTelemetryProviders, queryTelemetry } from './client'
 import type { TelemetryQueryInput } from './types'
 
@@ -25,7 +25,7 @@ function response(body: unknown, status = 200, contentType = 'application/json')
 }
 
 function cachePairing(): void {
-  window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+  seedClusterPairingForTests(pairingResponse())
 }
 
 function stubFetch(...responses: Response[]) {

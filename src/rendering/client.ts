@@ -3,7 +3,6 @@ import { HelperError } from './types'
 import type { RenderInput, RenderResult } from './types'
 
 const PAIRING_PATH = '/__k8scnvs/helper-session'
-const SESSION_STORAGE_KEY = 'k8scnvs-helper-session-v1'
 const MAX_DOCUMENTS = 200
 const MAX_DOCUMENT_BYTES = 1024 * 1024
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024
@@ -192,31 +191,8 @@ function validatePairing(value: unknown): HelperPairing | undefined {
   return { origin: value.origin, url: value.url, sessionToken: value.sessionToken }
 }
 
-function readStoredPairing(): HelperPairing | undefined {
-  try {
-    const stored = window.sessionStorage.getItem(SESSION_STORAGE_KEY)
-    if (stored === null) return undefined
-    const pairing = validatePairing(JSON.parse(stored) as unknown)
-    if (!pairing) window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    return pairing
-  } catch {
-    try {
-      window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    } catch {
-      // Storage can be unavailable; module-only pairing remains usable.
-    }
-    return undefined
-  }
-}
-
 async function getPairing(parentSignal?: AbortSignal): Promise<HelperPairing> {
   if (cachedPairing) return cachedPairing
-  const stored = readStoredPairing()
-  if (stored) {
-    cachedPairing = stored
-    return stored
-  }
-
   const deadline = createDeadline(PAIRING_TIMEOUT_MS, parentSignal)
   try {
     const response = await withAbort(fetch(PAIRING_PATH, {
@@ -228,11 +204,6 @@ async function getPairing(parentSignal?: AbortSignal): Promise<HelperPairing> {
     const pairing = validatePairing(await readJson(response, MAX_PAIRING_OR_ERROR_JSON_BYTES, deadline.signal))
     if (!pairing) throw unavailable()
     cachedPairing = pairing
-    try {
-      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(pairing))
-    } catch {
-      // The in-memory cache is sufficient when browser storage is disabled.
-    }
     return pairing
   } catch (error) {
     if (deadline.expired()) throw timeout()
@@ -245,12 +216,12 @@ async function getPairing(parentSignal?: AbortSignal): Promise<HelperPairing> {
 }
 
 function clearPairing(): void {
+  // The session token lives in module memory only; a reload pairs again.
   cachedPairing = undefined
-  try {
-    window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
-  } catch {
-    // The in-memory pairing is still cleared when storage is disabled.
-  }
+}
+
+export function seedHelperPairingForTests(value: unknown): void {
+  cachedPairing = validatePairing(value)
 }
 
 export function resetHelperPairingForTests(): void {

@@ -27,6 +27,12 @@ function containsSecret(value: unknown, seen: WeakSet<object>, depth: number): b
   return Object.values(value).some((entry) => containsSecret(entry, seen, depth + 1))
 }
 
+// Fail closed when the document cannot be fully analysed: an escaped or folded kind
+// (for example a unicode escape in the kind value) is invisible to the plain-text hint.
+function unparsableSourceMayHideSecret(source: string): boolean {
+  return sourceHasSecretHint(source) || (source.includes('\\') && /kind/i.test(source))
+}
+
 export function sourceMayContainSecret(source: string, depth = 0): boolean {
   if (source.trim() === '') return false
   // Explicit keys, escapes, and line continuations can conceal a Secret kind from the hint.
@@ -37,16 +43,16 @@ export function sourceMayContainSecret(source: string, depth = 0): boolean {
   try {
     documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
   } catch {
-    return sourceHasSecretHint(source)
+    return unparsableSourceMayHideSecret(source)
   }
 
-  if (documents.some((document) => document.errors.length > 0) && sourceHasSecretHint(source)) return true
+  if (documents.some((document) => document.errors.length > 0) && unparsableSourceMayHideSecret(source)) return true
   for (const document of documents) {
     if (document.errors.length > 0 || document.contents == null) continue
     try {
       if (containsSecret(document.toJS({ maxAliasCount: 100 }), new WeakSet(), depth)) return true
     } catch {
-      if (sourceHasSecretHint(source)) return true
+      if (unparsableSourceMayHideSecret(source)) return true
     }
   }
   return false

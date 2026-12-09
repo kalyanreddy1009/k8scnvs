@@ -4,6 +4,7 @@ import {
   HelperError,
   renderWithHelper,
   resetHelperPairingForTests,
+  seedHelperPairingForTests,
 } from './client'
 
 const jobId = '11111111-1111-4111-8111-111111111111'
@@ -109,12 +110,13 @@ describe('helper pairing', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('caches validated pairing only in sessionStorage and never in localStorage', async () => {
+  it('keeps the validated pairing in module memory only and never in browser storage', async () => {
     const fetchMock = stubFetch(response(pairingResponse()), response(renderResult()))
 
     await renderWithHelper({ files, helm })
 
-    expect(JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')).toEqual(pairingResponse())
+    expect(window.sessionStorage.getItem(storageKey)).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
     expect(window.localStorage.getItem(storageKey)).toBeNull()
     expect(fetchMock.mock.calls.flat().every((value) => typeof value !== 'string' || !value.includes(sessionToken))).toBe(true)
   })
@@ -238,7 +240,7 @@ describe('response streaming and deadlines', () => {
 
   it('times out render body streaming after 15 seconds and cancels the reader', async () => {
     vi.useFakeTimers()
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     let cancelled = false
     const stream = new ReadableStream<Uint8Array>({
       cancel() {
@@ -324,7 +326,7 @@ describe('helper requests', () => {
   })
 
   it('clears a stored pairing after an auth failure and re-pairs only on the next explicit render', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     const replacementToken = 'fedcba9876543210fedcba9876543210'
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({
@@ -352,7 +354,7 @@ describe('helper requests', () => {
   })
 
   it('clears a stored pairing after a network failure without automatically retrying render', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new TypeError('Connection failed'))
       .mockResolvedValueOnce(response(pairingResponse()))
@@ -372,7 +374,7 @@ describe('helper requests', () => {
   })
 
   it.each([401, 403])('reports health auth status %s as unavailable and clears stale pairing', async (status) => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     const fetchMock = stubFetch(response({
       jobId,
       status: 'failed',
@@ -391,7 +393,7 @@ describe('helper requests', () => {
   })
 
   it('reports health network failure as unavailable and clears stale pairing', async () => {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Connection failed'))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -551,7 +553,7 @@ describe('helper requests', () => {
 
   it('times out a stalled health request with cached pairing', async () => {
     vi.useFakeTimers()
-    window.sessionStorage.setItem(storageKey, JSON.stringify(pairingResponse()))
+    seedHelperPairingForTests(pairingResponse())
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
 
     let settled = false

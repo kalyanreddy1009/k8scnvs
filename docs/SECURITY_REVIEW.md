@@ -140,3 +140,26 @@ M6 independent acceptance reported **873 unit tests**, 81 original browser tests
 | Manual TokenRequest path | Strict server/CA/token/namespace validation precedes helper calls. Real envtest workflows prove actual reads and no credential retention; failure assertions report only token length zero. Deployment docs use short-lived tokens and least-privilege RBAC without Secret access. |
 
 The final full-M1–M7 quick source audit is still in progress. Recon identified review hooks including Windows reparse-point verification, deployment-sensitive loopback publication, parser/ingestion bounds, and platform-dependent process controls. These are not final findings until independently hunted and validated. The final AI fixture remains blocked by the user's real listener on `127.0.0.1:11434`; reviewer/user must pause and restart it. **M7 is not accepted and no final no-critical/high verdict is claimed.**
+
+
+# M8 audit (2026-12-09)
+
+Findings from the pre-release security audit and their fixes.
+
+| Finding | Severity | Fix |
+|---|---|---|
+| `sourceMayContainSecret` missed a Secret whose `kind` is written with a YAML escape (for example a unicode escape for the first letter) when the document had parse errors or `toJS` threw (more than 100 aliases). | Medium | Both paths now fail closed: they also return true when the source contains a backslash and the text `kind`. Regression tests cover the escaped kind with an invalid line, the escaped kind with more than 100 aliases (asserting `toJS` throws), the valid escaped case, and ordinary invalid YAML without a backslash, which still returns false. |
+| The pairing endpoints depend only on the `Host` header and `Sec-Fetch-Site: same-origin`, which any non-browser client can forge. | Medium | `K8SCNVS_BIND_HOST` (default `0.0.0.0`, validated as an IP literal, fail fast otherwise) was added, and `docs/CONTAINER.md` now warns to publish only as `-p 127.0.0.1:8080:8080` and never on a shared or untrusted network. `remoteAddress` filtering was deliberately not added: Docker port publishing NATs the source address, so every client, local or remote, appears as the bridge gateway and the check would be unreliable and give false assurance. The loopback-only publish is the control. |
+| No security headers on static or JSON responses. | Medium | Every response now sends a `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff` (also on proxied helper responses). Tests assert them on JSON responses, `/`, the SPA fallback and a static asset. A real-browser check (import `testdata/folder/deployment.yaml`, graph and Monaco rendered) recorded 0 `securitypolicyviolation` events and no console messages. |
+| The legacy-database migration copied records with a raw `put`. | Low | Records now pass through `sanitizeProject` (exported from the repository), the same scrubbing a normal save applies. Migration backups are scrubbed the same way, and an unreadable backup is not copied. A test seeds a Secret-bearing legacy project and verifies it is scrubbed. |
+| The migration was awaited before the first render with no time limit, so another tab holding the old database could stop the app from rendering. | Low | A 3 s timeout (`MIGRATION_TIMEOUT_MS`) now guards the project migration; on timeout it logs a warning and continues. Tested with fake timers. |
+| The helper session token was cached in `sessionStorage`. | Low | Both clients keep it in module memory only; a reload pairs again. The storage keys were removed and the client tests updated. |
+
+CSP justification: `script-src` includes `'unsafe-eval'` because `src/schema/schema.ts` uses Ajv, whose `compile` builds validators with `new Function`. Without it the browser check reported one `script-src` violation (`eval`) and "Error compiling schema" messages, which silently disables schema diagnostics. Monaco (bundled ESM, workers from `'self'` or `blob:`) and React Flow inline styles (`style-src 'unsafe-inline'`) needed nothing else. Future hardening: precompile the schemas with Ajv standalone code generation, then drop `'unsafe-eval'`.
+
+Documented, not fixed:
+
+- Consent and cloud-exec confirmation are client-attested UI controls. They are not a boundary against a compromised page that holds the session token.
+- Kustomize runs with `LoadRestrictionsNone` on disk, and containment relies on the preflight checks. Future hardening: an in-memory filesystem.
+- Cluster server URLs may point at link-local addresses. Requests are GET-only and limited to allowlisted paths.
+- A `setsid` descendant of the AWS `credential_process` can escape the POSIX process-group kill.

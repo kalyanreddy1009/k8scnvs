@@ -4,14 +4,58 @@ import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { createServer, request as openRequest } from 'node:http'
+import { isIP } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const PORT = 8080
-const HOST = '0.0.0.0'
-const ORIGIN = 'http://127.0.0.1:8080'
-const EXPECTED_HOST = '127.0.0.1:8080'
+const DEFAULT_PORT = 8080
+// The container must bind 0.0.0.0 for Docker port forwarding; override for other setups.
+const DEFAULT_BIND_HOST = '0.0.0.0'
+
+function configuredPort() {
+  const raw = process.env.K8SCNVS_PORT
+  if (raw === undefined || raw === '') return DEFAULT_PORT
+  const value = Number(raw)
+  if (!/^\d{1,5}$/.test(raw) || value < 1 || value > 65535) {
+    console.error('K8SCNVS_PORT must be an integer from 1 to 65535.')
+    process.exit(1)
+  }
+  return value
+}
+
+function configuredBindHost() {
+  const raw = process.env.K8SCNVS_BIND_HOST
+  if (raw === undefined || raw === '') return DEFAULT_BIND_HOST
+  if (isIP(raw) === 0) {
+    console.error('K8SCNVS_BIND_HOST must be an IPv4 or IPv6 address literal.')
+    process.exit(1)
+  }
+  return raw
+}
+
+const PORT = configuredPort()
+const HOST = configuredBindHost()
+const ORIGIN = `http://127.0.0.1:${PORT}`
+const EXPECTED_HOST = `127.0.0.1:${PORT}`
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "worker-src 'self' blob:",
+    "connect-src 'self'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+}
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = resolve(ROOT, 'dist')
 const MIME = new Map(Object.entries({
@@ -61,7 +105,7 @@ function json(response, status, value, head = false) {
     'Cache-Control': 'no-store',
     'Content-Length': body.length,
     'Content-Type': 'application/json; charset=utf-8',
-    'X-Content-Type-Options': 'nosniff',
+    ...SECURITY_HEADERS,
   })
   response.end(head ? undefined : body)
 }
@@ -218,7 +262,7 @@ async function proxy(request, response, path) {
   proxies.add(upstream)
   upstream.once('close', () => proxies.delete(upstream))
   upstream.once('response', (helperResponse) => {
-    const responseHeaders = {}
+    const responseHeaders = { ...SECURITY_HEADERS }
     for (const [name, value] of Object.entries(helperResponse.headers)) {
       if (!HOP_HEADERS.has(name)) responseHeaders[name] = value
     }
@@ -244,7 +288,7 @@ async function proxy(request, response, path) {
 
 async function staticFile(request, response, pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD', 'X-Content-Type-Options': 'nosniff' })
+    response.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY_HEADERS })
     response.end()
     return
   }
@@ -285,7 +329,7 @@ async function staticFile(request, response, pathname) {
     'Cache-Control': filename.endsWith('index.html') ? 'no-cache' : 'public, max-age=3600',
     'Content-Length': info.size,
     'Content-Type': MIME.get(extname(filename)) ?? 'application/octet-stream',
-    'X-Content-Type-Options': 'nosniff',
+    ...SECURITY_HEADERS,
   })
   if (request.method === 'HEAD') {
     response.end()

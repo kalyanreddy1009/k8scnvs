@@ -1,4 +1,4 @@
-import { openDatabase } from './projectRepository'
+import { openDatabase, sanitizeProject, type StoredProject } from './projectRepository'
 
 // One-time migration from the pre-rename product name (kubecanvas) to k8scnvs.
 // The legacy names are intentionally kept here and only here.
@@ -8,6 +8,9 @@ const LEGACY_DATABASE_NAME = 'kubecanvas-projects'
 const THEME_KEY = 'k8scnvs-theme'
 const LEARNING_PREFIX = 'k8scnvs-learning-v1:'
 const PROJECTS_STORE = 'projects'
+const BACKUPS_STORE = 'migrationBackups'
+// The migration runs before the first render; a blocked open or delete must never stall the app.
+export const MIGRATION_TIMEOUT_MS = 3000
 
 function legacyStorageKeys(storage: Storage): string[] {
   const keys: string[] = []
@@ -78,13 +81,38 @@ async function readLegacyRecords(source: IDBDatabase): Promise<Map<string, unkno
   return records
 }
 
+function isProjectRecord(value: unknown): value is StoredProject {
+  return typeof value === 'object' && value !== null && Array.isArray((value as { variants?: unknown }).variants)
+}
+
+// Legacy records go through the same scrubbing as a normal save, so a Secret that was
+// persisted by an older build is not copied into the new database.
+function sanitizeRecord(storeName: string, record: unknown): unknown {
+  if (storeName === PROJECTS_STORE) {
+    return isProjectRecord(record) ? sanitizeProject(record) : record
+  }
+  if (storeName !== BACKUPS_STORE || typeof record !== 'object' || record === null) return record
+  const backup = record as { json?: unknown }
+  if (typeof backup.json !== 'string') return record
+  try {
+    const project: unknown = JSON.parse(backup.json)
+    if (!isProjectRecord(project)) return record
+    return { ...record, json: JSON.stringify({ ...sanitizeProject(project), schemaVersion: project.schemaVersion }) }
+  } catch {
+    // An unreadable backup cannot be verified Secret-free, so it is not copied.
+    console.warn('k8scnvs: skipped a legacy backup that could not be checked for Secrets.')
+    return undefined
+  }
+}
+
 async function writeRecords(target: IDBDatabase, records: Map<string, unknown[]>): Promise<void> {
   const storeNames = [...records.keys()]
   const transaction = target.transaction(storeNames, 'readwrite')
   for (const name of storeNames) {
     const store = transaction.objectStore(name)
     for (const record of records.get(name) ?? []) {
-      store.put(record)
+      const sanitized = sanitizeRecord(name, record)
+      if (sanitized !== undefined) store.put(sanitized)
     }
   }
   await transactionDone(transaction)
@@ -131,15 +159,28 @@ async function migrateProjectDatabase(): Promise<void> {
   }
 }
 
+function withTimeout(work: Promise<void>): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      console.warn('k8scnvs: the saved-project migration timed out; continuing without it.')
+      resolve()
+    }, MIGRATION_TIMEOUT_MS)
+    work.then(() => {
+      clearTimeout(timer)
+      resolve()
+    }, (error: unknown) => {
+      clearTimeout(timer)
+      console.warn('k8scnvs: could not check for saved projects from the previous name.', error)
+      resolve()
+    })
+  })
+}
+
 export async function migrateLegacyStorage(): Promise<void> {
   try {
     migrateLocalStorage(globalThis.localStorage)
   } catch (error) {
     console.warn('k8scnvs: could not read saved settings for migration.', error)
   }
-  try {
-    await migrateProjectDatabase()
-  } catch (error) {
-    console.warn('k8scnvs: could not check for saved projects from the previous name.', error)
-  }
+  await withTimeout(migrateProjectDatabase())
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { migrateLegacyStorage } from './legacyMigration'
+import { MIGRATION_TIMEOUT_MS, migrateLegacyStorage } from './legacyMigration'
 
 // Minimal in-memory IndexedDB stand-in. fake-indexeddb is not installed, so only the
 // calls used by the migration and the project repository are implemented.
@@ -134,6 +134,7 @@ function createFakeIndexedDB() {
   }
 }
 
+const LF = String.fromCharCode(10)
 const LEGACY_DB = 'kubecanvas-projects'
 const NEW_DB = 'k8scnvs-projects'
 
@@ -193,6 +194,67 @@ describe('migrateLegacyStorage', () => {
     expect(fake.rows(NEW_DB, 'projects')).toEqual([{ id: 'p1', name: 'Shop' }])
     expect(fake.rows(NEW_DB, 'migrationBackups')).toEqual([{ projectId: 'p1', json: '{}' }])
     expect(fake.has(LEGACY_DB)).toBe(false)
+  })
+
+  it('scrubs a Secret-bearing legacy project exactly as a normal save would', async () => {
+    const secret = ['apiVersion: v1', 'kind: Secret', 'metadata:', '  name: s', 'data:', '  token: UFJJVkFURQ==', ''].join(LF)
+    const pod = ['apiVersion: v1', 'kind: Pod', 'metadata:', '  name: p', ''].join(LF)
+    const project = {
+      id: 'p2',
+      name: 'Leaky',
+      secretPersistenceOptIn: false,
+      variants: [{
+        id: 'v1',
+        name: 'main',
+        layout: {},
+        files: [
+          { id: 'f1', name: 'secret.yaml', source: secret, savedSource: secret, revision: 1, containsSecret: false },
+          { id: 'f2', name: 'pod.yaml', source: pod, savedSource: secret, revision: 1, containsSecret: false },
+          { id: 'f3', name: 'ok.yaml', source: pod, savedSource: pod, revision: 1, containsSecret: false },
+        ],
+      }],
+    }
+    fake.seed(LEGACY_DB, {
+      projects: { keyPath: 'id', rows: [project] },
+      migrationBackups: { keyPath: 'projectId', rows: [
+        { projectId: 'p2', json: JSON.stringify(project) },
+        { projectId: 'p3', json: 'not json' },
+      ] },
+    })
+
+    await migrateLegacyStorage()
+
+    const [copied] = fake.rows(NEW_DB, 'projects') as typeof project[]
+    const files = copied.variants[0].files as Array<Record<string, unknown>>
+    expect(JSON.stringify(copied)).not.toContain('UFJJVkFURQ')
+    expect(files[0]).toMatchObject({ containsSecret: true, secretSourceOmitted: true })
+    expect(files[0]).not.toHaveProperty('source')
+    expect(files[0]).not.toHaveProperty('savedSource')
+    expect(files[1]).toMatchObject({ source: pod, containsSecret: true })
+    expect(files[1]).not.toHaveProperty('savedSource')
+    expect(files[2]).toMatchObject({ source: pod, savedSource: pod, containsSecret: false })
+    const backups = fake.rows(NEW_DB, 'migrationBackups') as Array<{ projectId: string; json: string }>
+    expect(backups.map((backup) => backup.projectId)).toEqual(['p2'])
+    expect(backups[0].json).not.toContain('UFJJVkFURQ')
+  })
+
+  it('stops waiting after the timeout when the legacy database check never completes', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.stubGlobal('indexedDB', { databases: () => new Promise(() => undefined) })
+    try {
+      let finished = false
+      const pending = migrateLegacyStorage().then(() => { finished = true })
+      await vi.advanceTimersByTimeAsync(MIGRATION_TIMEOUT_MS - 1)
+      expect(finished).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await pending
+      expect(finished).toBe(true)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('timed out'))
+    } finally {
+      vi.useRealTimers()
+      warn.mockRestore()
+    }
   })
 
   it('does nothing when no legacy data exists', async () => {
