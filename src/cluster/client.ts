@@ -395,15 +395,28 @@ function validEKSExecArgs(args: unknown[]): boolean {
   return true
 }
 
+function validCloudExecServer(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 2048 || hasControlCharacters(value)) return false
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' && parsed.host.length > 0 && parsed.username === '' && parsed.password === '' &&
+      parsed.search === '' && parsed.hash === '' &&
+      (value === parsed.href || (parsed.pathname === '/' && value === parsed.href.slice(0, -1)))
+  } catch {
+    return false
+  }
+}
+
 function validateCloudExecPreparation(value: unknown): CloudExecPreparation {
   if (!isRecord(value) || !onlyFields(value, ['contexts', 'plans']) || !Array.isArray(value.plans)) throw invalidResponse()
   const contexts = validateContexts(value)
   const contextNames = new Set(contexts.map((context) => context.name))
   const seen = new Set<string>()
   const plans = value.plans.map((entry): CloudExecPlan => {
-    if (!isRecord(entry) || !onlyFields(entry, ['provider', 'context', 'resolvedCommand', 'args']) ||
+    if (!isRecord(entry) || !onlyFields(entry, ['provider', 'context', 'server', 'resolvedCommand', 'args']) ||
       (entry.provider !== 'gke' && entry.provider !== 'eks') ||
       typeof entry.context !== 'string' || entry.context.length === 0 || entry.context.length > 256 || !contextNames.has(entry.context) || seen.has(entry.context) ||
+      !validCloudExecServer(entry.server) ||
       typeof entry.resolvedCommand !== 'string' || entry.resolvedCommand.length === 0 || entry.resolvedCommand.length > 1024 || hasControlCharacters(entry.resolvedCommand) ||
       !Array.isArray(entry.args) || entry.args.length > 16 || (entry.provider === 'gke' && (entry.args.length !== 1 || entry.args[0] !== '--use_application_default_credentials')) || (entry.provider === 'eks' && !validEKSExecArgs(entry.args))) {
       throw invalidResponse()
@@ -413,7 +426,7 @@ function validateCloudExecPreparation(value: unknown): CloudExecPreparation {
       return argument
     })
     seen.add(entry.context)
-    return { provider: entry.provider, context: entry.context, resolvedCommand: entry.resolvedCommand, args }
+    return { provider: entry.provider, context: entry.context, server: entry.server, resolvedCommand: entry.resolvedCommand, args }
   })
   return { contexts, plans }
 }

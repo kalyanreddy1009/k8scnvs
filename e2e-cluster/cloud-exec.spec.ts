@@ -12,6 +12,7 @@ const KUBECONFIG_CANARY = 'kubeconfig-credential-canary-never-retain-82bd'
 const plan = {
   provider: 'gke',
   context: 'gke-context',
+  server: 'https://gke.example',
   resolvedCommand: 'C:\\Program Files\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gke-gcloud-auth-plugin.exe',
   args: ['--use_application_default_credentials'],
 } as const
@@ -91,6 +92,7 @@ for (const theme of ['dark', 'light'] as const) {
     const dialog = page.getByRole('dialog', { name: 'Confirm cloud credential plugin' })
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText(plan.resolvedCommand)
+    await expect(dialog).toContainText(plan.server)
     await expect(dialog).toContainText(plan.args[0])
     await expect(dialog).toContainText('NOT VERIFIED')
     await analyzeAccessibility(page)

@@ -21,7 +21,7 @@ func TestCloudExecPrepareRouteReturnsOnlySanitizedPlans(t *testing.T) {
 		}
 		return &cluster.CloudExecPreparation{
 			Contexts: []cluster.Context{{Name: "selected", Cluster: "cluster", Namespace: "default"}},
-			Plans:    []cluster.CloudExecPlan{{Provider: "gke", Context: "selected", ResolvedCommand: `C:\\Program Files\\Google\\plugin.exe`, Args: []string{}}},
+			Plans:    []cluster.CloudExecPlan{{Provider: "gke", Context: "selected", Server: "https://cluster.example", ResolvedCommand: `C:\\Program Files\\Google\\plugin.exe`, Args: []string{}}},
 		}, nil
 	}
 	response, body := requestJSON(t, client, testServer.URL+"/v1/cluster/exec/prepare", http.MethodPost,
@@ -61,11 +61,11 @@ func TestCloudExecPrepareStrictJSONAndErrorContract(t *testing.T) {
 
 func TestCloudExecSnapshotConfirmationIsPassedExactly(t *testing.T) {
 	server, testServer, client := newTestServer(t, ServerConfig{})
-	plan := cluster.CloudExecPlan{Provider: "eks", Context: "selected", ResolvedCommand: `C:\\Program Files\\Amazon\\aws.exe`, Args: []string{"eks", "get-token", "--cluster-name", "demo"}}
+	plan := cluster.CloudExecPlan{Provider: "eks", Context: "selected", Server: "https://cluster.example", ResolvedCommand: `C:\\Program Files\\Amazon\\aws.exe`, Args: []string{"eks", "get-token", "--cluster-name", "demo"}}
 	calls := 0
 	server.collectWithCloudExec = func(_ context.Context, kubeconfig, contextName, namespace string, confirmation *cluster.CloudExecPlan) (*cluster.Result, *cluster.Error) {
 		calls++
-		if kubeconfig != "virtual" || contextName != "selected" || namespace != "default" || confirmation == nil || confirmation.Provider != plan.Provider || confirmation.Context != plan.Context || confirmation.ResolvedCommand != plan.ResolvedCommand || len(confirmation.Args) != len(plan.Args) {
+		if kubeconfig != "virtual" || contextName != "selected" || namespace != "default" || confirmation == nil || confirmation.Provider != plan.Provider || confirmation.Context != plan.Context || confirmation.Server != plan.Server || confirmation.ResolvedCommand != plan.ResolvedCommand || len(confirmation.Args) != len(plan.Args) {
 			return nil, &cluster.Error{Code: "CLOUD_EXEC_REQUIRED", Message: "confirmation mismatch"}
 		}
 		return &cluster.Result{Resources: []cluster.ObservedResource{}, Warnings: []cluster.Warning{}, Provenance: cluster.Provenance{Context: "selected", ResourceVersions: map[string]string{}}}, nil
@@ -79,9 +79,9 @@ func TestCloudExecSnapshotConfirmationIsPassedExactly(t *testing.T) {
 	}
 
 	for _, route := range []string{"/v1/cluster/snapshot", "/v1/cluster/watch"} {
-		invalid := []byte(`{"version":1,"jobId":"cloud-invalid","operation":"cluster.snapshot","kubeconfig":"virtual","context":"selected","cloudExecConfirmation":{"provider":"eks","context":"selected","resolvedCommand":"x","args":[],"unknown":true}}`)
+		invalid := []byte(`{"version":1,"jobId":"cloud-invalid","operation":"cluster.snapshot","kubeconfig":"virtual","context":"selected","cloudExecConfirmation":{"provider":"eks","context":"selected","server":"https://cluster.example","resolvedCommand":"x","args":[],"unknown":true}}`)
 		if route == "/v1/cluster/watch" {
-			invalid = []byte(`{"version":1,"jobId":"cloud-invalid","operation":"cluster.watch","kubeconfig":"virtual","context":"selected","resourceVersions":{},"cloudExecConfirmation":{"provider":"eks","context":"selected","resolvedCommand":"x","args":[],"unknown":true}}`)
+			invalid = []byte(`{"version":1,"jobId":"cloud-invalid","operation":"cluster.watch","kubeconfig":"virtual","context":"selected","resourceVersions":{},"cloudExecConfirmation":{"provider":"eks","context":"selected","server":"https://cluster.example","resolvedCommand":"x","args":[],"unknown":true}}`)
 		}
 		response, _ := requestJSON(t, client, testServer.URL+route, http.MethodPost, invalid, nil)
 		if response.StatusCode != http.StatusBadRequest {
@@ -92,11 +92,11 @@ func TestCloudExecSnapshotConfirmationIsPassedExactly(t *testing.T) {
 
 func TestCloudExecWatchConfirmationIsPassedExactly(t *testing.T) {
 	server, testServer, client := newTestServer(t, ServerConfig{})
-	plan := cluster.CloudExecPlan{Provider: "gke", Context: "selected", ResolvedCommand: `C:\\Program Files\\Google\\plugin.exe`, Args: []string{}}
+	plan := cluster.CloudExecPlan{Provider: "gke", Context: "selected", Server: "https://cluster.example", ResolvedCommand: `C:\\Program Files\\Google\\plugin.exe`, Args: []string{}}
 	calls := 0
 	server.watch = func(_ context.Context, request cluster.WatchRequest, _ func(cluster.WatchEvent) bool) *cluster.Error {
 		calls++
-		if request.CloudExecConfirmation == nil || request.CloudExecConfirmation.Provider != plan.Provider || request.CloudExecConfirmation.Context != plan.Context {
+		if request.CloudExecConfirmation == nil || request.CloudExecConfirmation.Provider != plan.Provider || request.CloudExecConfirmation.Context != plan.Context || request.CloudExecConfirmation.Server != plan.Server {
 			return &cluster.Error{Code: "CLOUD_EXEC_REQUIRED", Message: "confirmation mismatch"}
 		}
 		return &cluster.Error{Code: "CLOUD_EXEC_REQUIRED", Message: "stopped after confirmation check"}

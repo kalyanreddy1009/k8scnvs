@@ -134,10 +134,24 @@ func TestPrepareCloudExecReturnsPlansWithoutExecuting(t *testing.T) {
 				t.Fatalf("unexpected preparation %+v starts=%d", preparation, starts)
 			}
 			plan := preparation.Plans[0]
-			if plan.Provider != test.provider || plan.Context != "selected" || plan.ResolvedCommand != path || strings.Join(plan.Args, "\x00") != strings.Join(test.args, "\x00") {
+			if plan.Provider != test.provider || plan.Context != "selected" || plan.Server != "https://127.0.0.1:6443" || plan.ResolvedCommand != path || strings.Join(plan.Args, "\x00") != strings.Join(test.args, "\x00") {
 				t.Fatalf("unexpected plan %+v", plan)
 			}
 		})
+	}
+}
+
+func TestCloudExecNormalizesConfirmedServer(t *testing.T) {
+	path := fakeCloudBinary(t, "gke-gcloud-auth-plugin")
+	config := gkeConfig()
+	config.Clusters["cluster"].Server = "https://EXAMPLE.com:443/base"
+	preparation, err := prepareCloudExec(writeConfig(t, config), "", fakeExecRuntime(path))
+	if err != nil || len(preparation.Plans) != 1 || preparation.Plans[0].Server != "https://example.com/base" {
+		t.Fatalf("server was not normalized: %+v %+v", preparation, err)
+	}
+	restConfig, _, configErr := restConfigForCloud(config, "selected", time.Second, &preparation.Plans[0], fakeExecRuntime(path))
+	if configErr != nil || restConfig.Host != preparation.Plans[0].Server {
+		t.Fatalf("confirmed server differs from connection host: %+v %+v", restConfig, configErr)
 	}
 }
 
@@ -178,6 +192,37 @@ func TestCloudExecRejectsMaliciousConfigurationBeforeExecution(t *testing.T) {
 	config.AuthInfos["user"].Exec.Args = []string{"eks", "get-token", "--cluster-name", "valid", "--output", "text"}
 	if preparation, err := prepareCloudExec(writeConfig(t, config), "", fakeExecRuntime(path)); err == nil || preparation != nil {
 		t.Fatal("invalid AWS arguments were accepted")
+	}
+}
+
+func TestCloudExecRejectsAncestorLink(t *testing.T) {
+	target := fakeCloudBinary(t, "gke-gcloud-auth-plugin")
+	root := t.TempDir()
+	targetDirectory := filepath.Join(root, "actual")
+	if err := os.Mkdir(targetDirectory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	targetPath := filepath.Join(targetDirectory, filepath.Base(target))
+	if err := os.Rename(target, targetPath); err != nil {
+		t.Fatal(err)
+	}
+	linkedDirectory := filepath.Join(root, "linked")
+	if runtime.GOOS == "windows" {
+		if output, err := exec.Command("cmd", "/c", "mklink", "/J", linkedDirectory, targetDirectory).CombinedOutput(); err != nil {
+			t.Fatalf("create junction: %v: %s", err, output)
+		}
+	} else if err := os.Symlink(targetDirectory, linkedDirectory); err != nil {
+		t.Fatal(err)
+	}
+	approvedPath := filepath.Join(linkedDirectory, filepath.Base(targetPath))
+	runtime := fakeExecRuntime(approvedPath)
+	starts := 0
+	runtime.startProcess = func(*exec.Cmd) (execProcessJob, error) { starts++; return nil, errors.New("must not start") }
+	if regularCloudBinary(approvedPath, runtime) {
+		t.Fatal("an executable behind an ancestor link was accepted")
+	}
+	if preparation, err := prepareCloudExec(writeConfig(t, gkeConfig()), "", runtime); err == nil || preparation != nil || starts != 0 {
+		t.Fatalf("ancestor-linked plugin was prepared: %+v %+v starts=%d", preparation, err, starts)
 	}
 }
 
@@ -231,6 +276,10 @@ func TestCloudExecRequiresExactConfirmationBeforeStarting(t *testing.T) {
 	restConfig, _, configError := restConfigForCloud(config, "selected", time.Second, &plan, runtime)
 	if configError != nil || restConfig.ExecProvider != nil || starts != 0 {
 		t.Fatalf("confirmed config started early or enabled client-go exec: %+v %+v starts=%d", restConfig, configError, starts)
+	}
+	config.Clusters["cluster"].Server = "https://attacker.invalid"
+	if changedConfig, _, err := restConfigForCloud(config, "selected", time.Second, &plan, runtime); err == nil || err.Code != "CLOUD_EXEC_REQUIRED" || changedConfig != nil || starts != 0 {
+		t.Fatalf("changed API server used stale confirmation: %+v %+v starts=%d", changedConfig, err, starts)
 	}
 }
 

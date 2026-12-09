@@ -11,7 +11,7 @@ Cluster access is opt-in and read-only. Use a dedicated identity with only the d
 
 ## Opt-in GKE/EKS exec plugins
 
-Exec remains rejected during ordinary context listing. A rejected file can proceed only through the separate **prepare** operation, which returns context names and sanitized command plans without executing anything. Before the first snapshot for a context, the UI shows its provider, exact resolved binary, and every argument. Confirmation is per context; a new file, disconnect, or changed/mismatched plan clears it.
+Exec remains rejected during ordinary context listing. A rejected file can proceed only through the separate **prepare** operation, which returns context names and sanitized command plans without executing anything. Before the first snapshot for a context, the UI shows its provider, normalized Kubernetes API server URL, exact resolved binary, and every argument. Confirmation explicitly states that the generated bearer token will be sent only to that server; the helper compares the same normalized destination before installing its token transport. Confirmation is per context; a new file, disconnect, or changed/mismatched plan clears it.
 
 Real GKE/EKS and installed-provider behavior remain **NOT VERIFIED**. The accepted proof uses local fake plugins and fixture DTOs, not live cloud authentication.
 
@@ -52,7 +52,7 @@ Windows accepts only the regular, non-reparse-point binaries at:
 - `C:\Program Files\Google\Cloud SDK\google-cloud-sdk\bin\gke-gcloud-auth-plugin.exe`
 - `C:\Program Files\Amazon\AWSCLIV2\aws.exe`
 
-Standard Cloud SDK/AWS paths under `/usr/local`, `/usr/lib`, `/opt`, and `/usr/bin` are allowlisted on POSIX; user paths, current-directory wins, other PATH entries, and symlinks are rejected. The container image does not include either cloud CLI, so host-side cloud exec requires the native helper and an approved local installation.
+Standard Cloud SDK/AWS paths under `/usr/local`, `/usr/lib`, `/opt`, and `/usr/bin` are allowlisted on POSIX; user paths, current-directory wins, other PATH entries, and symlinks are rejected. On every platform, the fully resolved executable path must equal the approved lexical path, so ancestor symlinks, junctions, and other redirection fail closed. The container image does not include either cloud CLI, so host-side cloud exec requires the native helper and an approved local installation.
 
 Processes use a Windows kill-on-close Job Object or POSIX process group, a 10-second timeout with bounded termination fallback, and 64 KiB stdout/stderr caps. Environment inheritance is limited to `PATH`, `USERPROFILE`/`HOME`, `APPDATA`, `LOCALAPPDATA`, `SystemRoot`, `TEMP`/`TMP`, `CLOUDSDK_*`, `AWS_*`, and `GOOGLE_APPLICATION_CREDENTIALS`; unrelated helper keys and secrets are not inherited. AWS PATH entries must be absolute; GKE PATH is empty.
 

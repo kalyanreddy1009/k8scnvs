@@ -44,6 +44,7 @@ export interface ClusterSnapshot {
 export interface CloudExecPlan {
   provider: 'gke' | 'eks'
   context: string
+  server: string
   resolvedCommand: string
   args: string[]
 }

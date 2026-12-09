@@ -203,8 +203,8 @@ describe('ClusterExplorer watch lifecycle serialization', () => {
 describe('ClusterExplorer cloud exec confirmation', () => {
   it('requires the exact command per context and reuses it only for that connection watch', async () => {
     const plans: CloudExecPlan[] = [
-      { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\gke.exe', args: ['--use_application_default_credentials'] },
-      { provider: 'eks', context: 'constructor', resolvedCommand: 'C:\\approved\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] },
+      { provider: 'gke', context: '__proto__', server: 'https://gke.example', resolvedCommand: 'C:\\approved\\gke.exe', args: ['--use_application_default_credentials'] },
+      { provider: 'eks', context: 'constructor', server: 'https://eks.example', resolvedCommand: 'C:\\approved\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] },
     ]
     vi.mocked(listClusterContexts).mockRejectedValue(new ClusterError('INVALID_KUBECONFIG', 'exec rejected', false))
     vi.mocked(prepareCloudExec).mockResolvedValue({
@@ -222,6 +222,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Read cluster snapshot' }))
     const firstDialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
     expect(within(firstDialog).getByText('C:\\approved\\gke.exe')).toBeInTheDocument()
+    expect(within(firstDialog).getByText('https://gke.example')).toBeInTheDocument()
     expect(within(firstDialog).getByText('--use_application_default_credentials')).toBeInTheDocument()
     expect(snapshotCluster).not.toHaveBeenCalled()
 
@@ -240,6 +241,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Read cluster snapshot' }))
     const secondDialog = await screen.findByRole('dialog', { name: 'Confirm cloud credential plugin' })
     expect(within(secondDialog).getByText('C:\\approved\\aws.exe')).toBeInTheDocument()
+    expect(within(secondDialog).getByText('https://eks.example')).toBeInTheDocument()
     expect(snapshotCluster).toHaveBeenCalledTimes(1)
     fireEvent.click(within(secondDialog).getByRole('button', { name: 'Confirm and read snapshot' }))
     await waitFor(() => expect(snapshotCluster).toHaveBeenCalledTimes(2))
@@ -283,7 +285,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
   }
 
   it('prepares a fresh command after a snapshot-origin confirmation mismatch', async () => {
-    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', server: 'https://gke.example', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
     const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
     await renderConfirmedCloud(stale)
     vi.mocked(prepareCloudExec).mockResolvedValueOnce({
@@ -304,7 +306,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
   })
 
   it('prepares a fresh command after a watch-origin confirmation mismatch', async () => {
-    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', server: 'https://eks.example', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
     const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
     await renderConfirmedCloud(stale)
     vi.mocked(prepareCloudExec).mockResolvedValueOnce({
@@ -325,7 +327,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
   })
 
   it('does not commit a deferred watch-origin plan after Stop watch', async () => {
-    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const stale: CloudExecPlan = { provider: 'gke', context: '__proto__', server: 'https://gke.example', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
     const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
     const refreshed = deferred<Awaited<ReturnType<typeof prepareCloudExec>>>()
     await renderConfirmedCloud(stale)
@@ -349,7 +351,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
   })
 
   it('does not commit a deferred watch-origin plan after disconnect', async () => {
-    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
+    const stale: CloudExecPlan = { provider: 'gke', context: 'constructor', server: 'https://eks.example', resolvedCommand: 'C:\\approved\\old.exe', args: ['--use_application_default_credentials'] }
     const fresh: CloudExecPlan = { ...stale, resolvedCommand: 'C:\\approved\\fresh.exe' }
     const refreshed = deferred<Awaited<ReturnType<typeof prepareCloudExec>>>()
     await renderConfirmedCloud(stale)

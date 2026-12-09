@@ -281,10 +281,10 @@ describe('cluster request envelopes', () => {
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).headers).not.toHaveProperty('Origin')
   })
 
-  it('prepares sanitized per-context cloud plans without adding operation or destination fields', async () => {
+  it('prepares sanitized per-context cloud plans with their exact API server destination', async () => {
     const preparation = {
       contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
-      plans: [{ provider: 'gke', context, resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'] }],
+      plans: [{ provider: 'gke', context, server: 'https://cluster.example', resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'] }],
     }
     const fetchMock = stubFetch(response(pairingResponse()), response(preparation))
 
@@ -298,7 +298,7 @@ describe('cluster request envelopes', () => {
   it('rejects unknown or credential-like fields in cloud preparation responses', async () => {
     const fetchMock = stubFetch(response(pairingResponse()), response({
       contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
-      plans: [{ provider: 'gke', context, resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'], token: 'provider-token-canary' }],
+      plans: [{ provider: 'gke', context, server: 'https://cluster.example', resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'], token: 'provider-token-canary' }],
     }))
 
     const error = await prepareCloudExec(kubeconfig).catch((reason: unknown) => reason)
@@ -306,6 +306,25 @@ describe('cluster request envelopes', () => {
     expect(error).toBeInstanceOf(ClusterError)
     expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
     expect(exposedError(error)).not.toContain('provider-token-canary')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    'http://cluster.example',
+    'https://user@cluster.example',
+    'https://CLUSTER.example',
+    'https://cluster.example:443',
+    'https://cluster.example/path?credential=canary',
+  ])('rejects a noncanonical or unsafe cloud API server: %s', async (server) => {
+    const fetchMock = stubFetch(response(pairingResponse()), response({
+      contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
+      plans: [{ provider: 'gke', context, server, resolvedCommand: 'C:\\\\approved\\\\plugin.exe', args: ['--use_application_default_credentials'] }],
+    }))
+
+    const error = await prepareCloudExec(kubeconfig).catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(ClusterError)
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -320,7 +339,7 @@ describe('cluster request envelopes', () => {
   ])('rejects malformed EKS plan arguments: %s', async (_name, args) => {
     const fetchMock = stubFetch(response(pairingResponse()), response({
       contexts: [{ name: context, cluster: 'cluster', namespace: 'default' }],
-      plans: [{ provider: 'eks', context, resolvedCommand: 'C:\\\\approved\\\\aws.exe', args }],
+      plans: [{ provider: 'eks', context, server: 'https://cluster.example', resolvedCommand: 'C:\\\\approved\\\\aws.exe', args }],
     }))
 
     const error = await prepareCloudExec(kubeconfig).catch((reason: unknown) => reason)
@@ -331,7 +350,7 @@ describe('cluster request envelopes', () => {
   })
 
   it('sends identical cloud confirmation objects on snapshot and watch', async () => {
-    const cloudExecConfirmation = { provider: 'eks' as const, context, resolvedCommand: 'C:\\\\approved\\\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] }
+    const cloudExecConfirmation = { provider: 'eks' as const, context, server: 'https://cluster.example', resolvedCommand: 'C:\\\\approved\\\\aws.exe', args: ['eks', 'get-token', '--cluster-name', 'demo'] }
     const fetchMock = stubFetch(
       response(pairingResponse()),
       response(snapshotResponse()),

@@ -668,6 +668,8 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
           <>
             <h2>Confirm cloud credential plugin</h2>
             <p>Context <strong>{pendingCloudExec.context}</strong> requests the {pendingCloudExec.provider.toUpperCase()} credential plugin. No command has run yet. Real GKE/EKS are <strong>NOT VERIFIED</strong>.</p>
+            <p>The generated bearer token will be sent only to this Kubernetes API server:</p>
+            <code className="cloud-exec-command">{pendingCloudExec.server}</code>
             <p>Resolved command:</p>
             <code className="cloud-exec-command">{pendingCloudExec.resolvedCommand}</code>
             {pendingCloudExec.args.length > 0 ? (

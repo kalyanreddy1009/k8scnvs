@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -80,10 +81,22 @@ func loadKubeconfig(kubeconfig string, allowCloudExec bool) (*clientcmdapi.Confi
 	return config, nil
 }
 
-func validServerURL(server string) bool {
+func normalizedServerURL(server string) (string, *url.URL, bool) {
 	parsed, err := url.Parse(server)
-	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil && parsed.Opaque == "" &&
-		parsed.RawQuery == "" && !parsed.ForceQuery && parsed.Fragment == "" && parsed.RawFragment == ""
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Opaque != "" ||
+		parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.RawFragment != "" {
+		return "", nil, false
+	}
+	parsed.Host = strings.ToLower(parsed.Host)
+	if parsed.Port() == "443" {
+		parsed.Host = strings.TrimSuffix(parsed.Host, ":443")
+	}
+	return parsed.String(), parsed, true
+}
+
+func validServerURL(server string) bool {
+	_, _, valid := normalizedServerURL(server)
+	return valid
 }
 
 func restConfigFor(config *clientcmdapi.Config, contextName string, timeout time.Duration) (*rest.Config, *url.URL, *Error) {
@@ -97,12 +110,12 @@ func restConfigForCloud(config *clientcmdapi.Config, contextName string, timeout
 	}
 	cluster := config.Clusters[context.Cluster]
 	auth := config.AuthInfos[context.AuthInfo]
-	serverURL, parseErr := url.Parse(cluster.Server)
-	if parseErr != nil {
+	normalizedServer, serverURL, validServer := normalizedServerURL(cluster.Server)
+	if !validServer {
 		return nil, nil, failure("INVALID_KUBECONFIG", "kubeconfig contains an unsafe cluster transport")
 	}
 	restConfig := &rest.Config{
-		Host:               cluster.Server,
+		Host:               normalizedServer,
 		Timeout:            timeout,
 		UserAgent:          "kubecanvas-cluster-helper/1",
 		QPS:                20,
@@ -124,7 +137,7 @@ func restConfigForCloud(config *clientcmdapi.Config, contextName string, timeout
 		if confirmation == nil {
 			return nil, nil, failure("CLOUD_EXEC_REQUIRED", "exact cloud exec command confirmation is required")
 		}
-		plan, planErr := resolveCloudExecPlan(auth.Exec, contextName, runtimeOptions)
+		plan, planErr := resolveCloudExecPlan(auth.Exec, contextName, cluster.Server, runtimeOptions)
 		if planErr != nil {
 			return nil, nil, planErr
 		}

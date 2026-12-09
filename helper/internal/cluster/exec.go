@@ -35,6 +35,7 @@ var (
 type CloudExecPlan struct {
 	Provider        string   `json:"provider"`
 	Context         string   `json:"context"`
+	Server          string   `json:"server"`
 	ResolvedCommand string   `json:"resolvedCommand"`
 	Args            []string `json:"args"`
 }
@@ -247,19 +248,24 @@ func regularCloudBinary(path string, runtimeOptions *cloudExecRuntime) bool {
 		return false
 	}
 	info, err := runtimeOptions.lstat(path)
-	return err == nil && info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	return err == nil && canonicalCloudPath(resolved) == canonicalCloudPath(path)
 }
 
-func resolveCloudExecPlan(config *clientcmdapi.ExecConfig, contextName string, runtimeOptions *cloudExecRuntime) (CloudExecPlan, *Error) {
+func resolveCloudExecPlan(config *clientcmdapi.ExecConfig, contextName, server string, runtimeOptions *cloudExecRuntime) (CloudExecPlan, *Error) {
 	provider, args, valid := cloudExecShape(config)
-	if !valid {
+	normalizedServer, _, validServer := normalizedServerURL(server)
+	if !valid || !validServer {
 		return CloudExecPlan{}, cloudExecInvalid()
 	}
 	resolved, err := runtimeOptions.lookPath(config.Command)
 	if err != nil || resolved != filepath.Clean(resolved) || !regularCloudBinary(resolved, runtimeOptions) {
 		return CloudExecPlan{}, failure("CLOUD_EXEC_INVALID", "an approved cloud plugin could not be resolved safely")
 	}
-	return CloudExecPlan{Provider: provider, Context: contextName, ResolvedCommand: resolved, Args: args}, nil
+	return CloudExecPlan{Provider: provider, Context: contextName, Server: normalizedServer, ResolvedCommand: resolved, Args: args}, nil
 }
 
 func PrepareCloudExec(kubeconfig, contextName string) (*CloudExecPreparation, *Error) {
@@ -284,7 +290,8 @@ func prepareCloudExec(kubeconfig, contextName string, runtimeOptions *cloudExecR
 		if auth.Exec == nil {
 			continue
 		}
-		plan, planErr := resolveCloudExecPlan(auth.Exec, context.Name, runtimeOptions)
+		cluster := config.Clusters[config.Contexts[context.Name].Cluster]
+		plan, planErr := resolveCloudExecPlan(auth.Exec, context.Name, cluster.Server, runtimeOptions)
 		if planErr != nil {
 			return nil, planErr
 		}
@@ -294,7 +301,7 @@ func prepareCloudExec(kubeconfig, contextName string, runtimeOptions *cloudExecR
 }
 
 func cloudExecPlansEqual(left, right CloudExecPlan) bool {
-	if left.Provider != right.Provider || left.Context != right.Context || left.ResolvedCommand != right.ResolvedCommand || len(left.Args) != len(right.Args) {
+	if left.Provider != right.Provider || left.Context != right.Context || left.Server != right.Server || left.ResolvedCommand != right.ResolvedCommand || len(left.Args) != len(right.Args) {
 		return false
 	}
 	for index := range left.Args {
@@ -419,7 +426,8 @@ func executeCloudPlugin(ctx context.Context, plan CloudExecPlan, runtimeOptions 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if plan.Context == "" || !regularCloudBinary(plan.ResolvedCommand, runtimeOptions) {
+	normalizedServer, _, validServer := normalizedServerURL(plan.Server)
+	if plan.Context == "" || !validServer || normalizedServer != plan.Server || !regularCloudBinary(plan.ResolvedCommand, runtimeOptions) {
 		return nil, errCloudExec
 	}
 	execContext, cancel := context.WithTimeout(ctx, runtimeOptions.timeout)
