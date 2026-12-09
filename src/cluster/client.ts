@@ -526,7 +526,7 @@ function validateSnapshot(value: unknown, jobId: string, context: string): Clust
     !nonEmptyString(value.provenance.collectionCompletedAt) ||
     value.warnings.length > MAX_WARNINGS) throw invalidResponse()
 
-  const { resources } = validateObservedResources(value.resources, context)
+  const { resources } = validateObservedResources(value.resources, context, undefined, { identities: new Set<string>() })
   const resourceVersions = validateResourceVersions(value.provenance.resourceVersions)
   const warnings: ClusterWarning[] = value.warnings.map((warning) => {
     if (!isRecord(warning) || typeof warning.code !== 'string' || !SAFE_CODE.test(warning.code) ||

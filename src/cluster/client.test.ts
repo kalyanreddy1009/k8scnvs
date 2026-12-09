@@ -368,6 +368,20 @@ describe('cluster request envelopes', () => {
     })
   })
 
+  it('rejects duplicate canonical observed identities before graph construction', async () => {
+    const duplicate = { ...observedResource(), uid: '00000000-0000-4000-8000-000000000001' }
+    const fetchMock = stubFetch(response(pairingResponse()), response({
+      ...snapshotResponse(),
+      resources: [observedResource(), duplicate],
+    }))
+
+    const error = await snapshotCluster({ kubeconfig, context }).catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(ClusterError)
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE', retryable: false })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('supports an explicit job ID and omits an absent namespace', async () => {
     const explicitJobId = '22222222-2222-4222-8222-222222222222'
     const fetchMock = stubFetch(
