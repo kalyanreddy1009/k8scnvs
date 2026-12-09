@@ -88,6 +88,14 @@ jobs:
         shell: pwsh
         run: node scripts/check-workflow.mjs
 
+      - name: Documentation, licensing and SVG art checks
+        shell: pwsh
+        run: |
+          npm run check:docs
+          npm run check:art
+          node scripts/third-party-notices.mjs --check
+          node scripts/release/render-release-docs.mjs --check
+
       - name: Go formatting
         shell: pwsh
         run: npm run fmt:go
