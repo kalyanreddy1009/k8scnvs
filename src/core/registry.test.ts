@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
 import { getKindModule, kindRegistry } from './registry'
 import { validateManifestSchemas } from '../schema/schema'

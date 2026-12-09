@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { displayName, isRecord } from './model'
 import { toSimulationGraph } from './workloadSimulation'
 import type { AnalysisResult, NormalizedResource } from './model'

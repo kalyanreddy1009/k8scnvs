@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ClusterError, requestAI } from '../cluster/client'
 import { isRecord } from '../core/model'
 import { assertSafeAIContent, validateAIContext } from './context'

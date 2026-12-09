@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { clusterResourceGvr, ClusterError, MAX_RESOURCES } from './client'
 import type { ClusterSnapshot, ClusterWatchEvent, ObservedResource } from './types'
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { isRecord } from '../core/model'
 import { HelperError } from './types'
 import type { RenderInput, RenderResult } from './types'

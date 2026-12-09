@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Precompiles the bundled Kubernetes JSON schemas into standalone Ajv validators so
 // the production app needs no runtime code generation (no 'unsafe-eval' in the CSP).
 // Usage: node scripts/compile-schemas.mjs [--check]

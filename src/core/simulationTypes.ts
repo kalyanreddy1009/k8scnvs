@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { ResourceGraph } from './model'
 
 export type SimulationScenario = 'scaling' | 'pod-failure' | 'scheduling' | 'networking' | 'storage' | 'configuration-errors'

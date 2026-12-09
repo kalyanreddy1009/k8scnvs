@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package cluster
 
 import "encoding/json"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { analyzeAccessibility, openApp, replaceOccurrenceInEditor } from '../e2e/helpers'

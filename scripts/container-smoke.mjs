@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { spawnSync } from 'node:child_process'
 import { request } from 'node:http'
 import { dirname, resolve } from 'node:path'

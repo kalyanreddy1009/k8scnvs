@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { podKind } from './kinds/pod'
 import { deploymentKind } from './kinds/deployment'
 import { replicasetKind } from './kinds/replicaset'

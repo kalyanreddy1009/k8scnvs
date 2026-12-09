@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { stringify } from 'yaml'
 
 export interface TokenKubeconfigInput {

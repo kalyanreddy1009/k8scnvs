@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { defineKind } from './shared'
 
 export const serviceKind = defineKind({

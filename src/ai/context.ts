@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { parseAllDocuments } from 'yaml'
 import { ClusterError } from '../cluster/types'
 import { isRecord, resourceScope } from '../core/model'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import Editor from '@monaco-editor/react'

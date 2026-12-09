@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
 
 test('graph initializes while the Monaco editor chunk is still loading', async ({ page }) => {

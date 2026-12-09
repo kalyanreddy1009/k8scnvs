@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { buildResourceGraph } from './graph'
 import { displayName } from './model'
 import { redactResource } from './redaction'

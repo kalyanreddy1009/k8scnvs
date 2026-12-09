@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, PanelLeftOpen } from 'lucide-react'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'

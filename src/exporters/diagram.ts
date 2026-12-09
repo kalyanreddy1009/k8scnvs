@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { ResourceGraph, ResourceNode, ResourceRelationship } from '../core'
 import { NODE_WIDTH, nodeHeight } from '../components/layoutModel'
 import { relationshipTypes } from '../components/graphUtils'

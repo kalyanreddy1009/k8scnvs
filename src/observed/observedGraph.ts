@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { categoryForKind, isRecord, resourceScope, stringRecord, summarizeContainers } from '../core/model'
 import { redactResource } from '../core/redaction'
 import type { Diagnostic, ResourceGraph, ResourceNode, ResourceRelationship } from '../core'

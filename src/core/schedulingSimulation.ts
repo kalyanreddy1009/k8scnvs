@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { eligibleNodes, nodeMatchesWorkload } from './kinds/scheduling'
 import { displayName, isRecord } from './model'
 import { toSimulationGraph } from './workloadSimulation'

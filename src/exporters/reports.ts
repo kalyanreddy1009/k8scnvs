@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { sourceMayContainSecret } from '../persistence/secrets'
 import type { StoredProject } from '../persistence/projectRepository'
 import { selectDisplayedGraph } from '../store/workspace'

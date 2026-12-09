@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import '@testing-library/jest-dom/vitest'
 import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'

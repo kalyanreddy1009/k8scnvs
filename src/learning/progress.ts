@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { LESSON_PARTS } from './types'
 import type { LessonDefinition, LessonProgress, LearningProgressRecord } from './types'
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { AnalysisResult } from '../core'
 import type { GraphViewMode } from '../core/viewModes'
 

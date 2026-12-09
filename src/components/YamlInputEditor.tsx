@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import Editor from '@monaco-editor/react'
 import type * as monaco from 'monaco-editor'
 import './monacoSetup'

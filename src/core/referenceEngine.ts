@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { getKindModule } from './registry'
 import { apiGroup, displayName, resourceId } from './model'
 import { formatLabels, matchesLabelSelector, relationship } from './relationships'

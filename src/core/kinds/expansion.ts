@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { deploymentTemplate, displayName, isRecord } from '../model'
 import { relationship } from '../relationships'
 import { redactResource } from '../redaction'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listTelemetryProviders, queryTelemetry } from './client'
 import type { TelemetryProvider, TelemetryProviderId, TelemetryQueryResult } from './types'

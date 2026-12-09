@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { Page } from '@playwright/test'
 
 export async function browserExcludesValues(page: Page, values: string[]): Promise<boolean> {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { ValidateFunction } from 'ajv'
 import { isNode, LineCounter, parseAllDocuments } from 'yaml'
 import type { Document } from 'yaml'

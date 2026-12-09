@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useWorkspaceStore } from '../store/workspace'
 import type { ConfigurationChangeSummary } from '../core'
 

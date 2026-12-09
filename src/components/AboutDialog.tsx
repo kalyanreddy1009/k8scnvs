@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { version } from '../../package.json'

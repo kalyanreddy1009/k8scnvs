@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { openDatabase, sanitizeProject, type StoredProject } from './projectRepository'
 
 // One-time migration from the pre-rename product name (kubecanvas) to k8scnvs.

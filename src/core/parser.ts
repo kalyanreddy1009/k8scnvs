@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { isNode, isScalar, isSeq, LineCounter, parseAllDocuments } from 'yaml'
 
 import type { Document } from 'yaml'

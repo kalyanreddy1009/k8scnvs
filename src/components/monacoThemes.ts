@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { Monaco } from '@monaco-editor/react'
 
 export function defineThemes(instance: Monaco) {

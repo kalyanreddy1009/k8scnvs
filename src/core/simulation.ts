@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { AnalysisResult } from './model'
 import type { SimulationInput, SimulationResult } from './simulationTypes'
 

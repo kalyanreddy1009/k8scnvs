@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import envtestSetup from '../e2e-cluster/globalSetup'
 import envtestTeardown from '../e2e-cluster/globalTeardown'
 import { startAIApp } from './app'

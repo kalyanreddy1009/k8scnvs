@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { ResourceGraph } from '../core'
 import type { TelemetryProviderId, TelemetryQueryResult, TelemetrySeries } from './types'
 

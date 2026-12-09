@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Test-only local ExecCredential plugin. The token is emitted to the fixture helper, never logged.
 const token = process.env.FAKE_PROVIDER_TOKEN
 if (!token) throw new Error('FAKE_PROVIDER_TOKEN is required')

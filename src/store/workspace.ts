@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { create } from 'zustand'
 import { analyzeManifestSet, summarizeConfigurationChange } from '../core'
 import type { AnalysisResult, ConfigurationChangeSummary, Diagnostic, ManifestSource, ResourceGraph } from '../core'

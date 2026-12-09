@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { LabelSelector, RelationshipType, ResourceRelationship } from './model'
 
 export function matchesLabelSelector(

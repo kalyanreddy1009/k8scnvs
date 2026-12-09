@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { isRecord } from '../core/model'
 import { ClusterError } from './types'
 import type {

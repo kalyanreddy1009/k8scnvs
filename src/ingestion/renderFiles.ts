@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { AsyncUnzipInflate, Gunzip, Unzip } from 'fflate'
 import type { UnzipFile } from 'fflate'
 import { parse } from 'yaml'

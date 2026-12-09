@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { downloadBlob, downloadJson } from '../exporters/download'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Plug, RefreshCw, Unplug, Upload } from 'lucide-react'
 import { checkClusterHealth, disconnectCluster, listClusterContexts, prepareCloudExec, snapshotCluster, watchCluster } from '../cluster/client'

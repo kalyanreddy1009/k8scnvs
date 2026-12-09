@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 export function downloadBlob(blob: Blob, fileName: string): void {
   const objectUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')

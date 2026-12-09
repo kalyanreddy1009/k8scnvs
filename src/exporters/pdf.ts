@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const encoder = new TextEncoder()
 
 export function createJpegPdf(jpeg: Uint8Array, imageWidth: number, imageHeight: number): Uint8Array {

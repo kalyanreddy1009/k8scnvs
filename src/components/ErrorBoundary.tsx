@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Component } from 'react'
 import type { ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { buildTokenKubeconfig } from './kubeconfig'

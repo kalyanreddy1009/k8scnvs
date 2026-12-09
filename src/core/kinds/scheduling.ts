@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { isRecord, stringRecord } from '../model'
 import { matchesLabelSelector } from '../relationships'
 import type { LabelSelectorRequirement, NormalizedResource } from '../model'

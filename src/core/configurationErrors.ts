@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { getKindModule } from './registry'
 import { displayName, isRecord, resourceId } from './model'
 import { toSimulationGraph } from './workloadSimulation'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 const KIND_KEY = /["']?kind["']?\s*:/i
 const SECRET_WORD = /\bSecret\b/
 const LAST_APPLIED = /kubectl\.kubernetes\.io\/last-applied-configuration/i

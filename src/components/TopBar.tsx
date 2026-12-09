@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { startTransition, useRef, useState } from 'react'
 import type { ChangeEvent, RefObject } from 'react'
 import {

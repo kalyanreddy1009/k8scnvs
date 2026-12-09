@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { analyzeManifestSet } from '../core'
 import { validateManifestSchemas } from '../schema/schema'
 import { sourceMayContainSecret } from '../persistence/secrets'

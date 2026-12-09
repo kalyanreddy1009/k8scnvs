@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { parseAllDocuments, stringify } from 'yaml'
 import { redactResource } from '../core'
 import { isRecord } from '../core/model'

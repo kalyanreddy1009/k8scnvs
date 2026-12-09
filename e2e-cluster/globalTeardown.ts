@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { rm } from 'node:fs/promises'
 import type { ChildProcess } from 'node:child_process'
 import { stopProcessTree } from './process'
