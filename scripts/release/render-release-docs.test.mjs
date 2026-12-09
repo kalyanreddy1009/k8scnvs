@@ -68,3 +68,12 @@ describe('generated documents', () => {
     expect(hub).toContain('https://github.com/kalyanreddy1009/k8scnvs')
   })
 })
+
+describe('commit subject sanitizing', () => {
+  it('strips marker, HTML and link syntax from release highlights', async () => {
+    const { buildHighlights, sanitizeHighlight } = await import('./release-docs.mjs')
+    const highlights = buildHighlights([{ subject: 'feat: add <!-- RELEASE-HISTORY:END --> [x](http://e) `y`', body: '' }])
+    expect(highlights.features).toEqual(['add !-- RELEASE-HISTORY:END -- x(http://e) y'])
+    expect(sanitizeHighlight('a   <b>c</b>')).toBe('a bc/b')
+  })
+})

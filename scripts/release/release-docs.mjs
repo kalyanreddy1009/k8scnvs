@@ -19,12 +19,18 @@ export function emptyReleases() {
   return { schemaVersion: 1, image: IMAGE, releases: [] }
 }
 
+// Commit subjects are contributor-controlled: drop HTML and markdown-link syntax so they can
+// neither inject README markers nor render markup on GitHub or Docker Hub.
+export function sanitizeHighlight(text) {
+  return text.replace(/[<>[\]`]/g, '').replace(/\s+/g, ' ').trim()
+}
+
 export function buildHighlights(commits) {
   const highlights = { breaking: [], features: [], fixes: [], performance: [] }
   for (const commit of commits) {
     if (isReleaseCommit(commit.subject)) continue
     const parsed = parseCommit(commit.subject, commit.body)
-    const text = parsed.scope ? `${parsed.scope}: ${parsed.description}` : parsed.description
+    const text = sanitizeHighlight(parsed.scope ? `${parsed.scope}: ${parsed.description}` : parsed.description)
     if (parsed.breaking) highlights.breaking.push(text)
     if (parsed.type === 'feat') highlights.features.push(text)
     else if (parsed.type === 'fix') highlights.fixes.push(text)
