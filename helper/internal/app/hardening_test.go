@@ -39,6 +39,37 @@ func TestLegacyGeneratorEnvCannotReadHostFiles(t *testing.T) {
 	}
 }
 
+func TestCaseVariantKustomizationCannotReadHostFiles(t *testing.T) {
+	for _, generator := range []string{"configMapGenerator", "secretGenerator"} {
+		for _, basename := range []string{"KUSTOMIZATION.YAML", "KUSTOMIZATION.YML", "KUSTOMIZATION"} {
+			t.Run(generator+"/"+basename, func(t *testing.T) {
+				const canary = "CASEFOLD-ENV-HOST-CANARY"
+				outside, err := os.CreateTemp(os.TempDir(), "m5-casefold-env-*.txt")
+				if err != nil {
+					t.Fatal(err)
+				}
+				outsideName := outside.Name()
+				defer os.Remove(outsideName)
+				if _, err := outside.WriteString("password=" + canary + "\n"); err != nil {
+					_ = outside.Close()
+					t.Fatal(err)
+				}
+				if err := outside.Close(); err != nil {
+					t.Fatal(err)
+				}
+				req := Envelope{Version: 1, JobID: "casefold-env", Operation: kustomizeRenderOperation,
+					Files:     []VirtualFile{{Path: "overlays/staging/" + basename, Source: fmt.Sprintf("%s:\n  - name: app\n    env: %s\n", generator, filepath.ToSlash(outsideName))}},
+					Kustomize: &KustomizeOptions{Root: "overlays/staging"}}
+				got, renderErr := renderRequest(context.Background(), req)
+				if got != nil {
+					t.Fatal("case-variant kustomization read a host file")
+				}
+				assertErrorCode(t, renderErr, "INVALID_PATH")
+			})
+		}
+	}
+}
+
 func TestRemoteShorthandVariantsFailBeforeSDK(t *testing.T) {
 	for _, reference := range []string{
 		"GitHub.Com/example/repo",

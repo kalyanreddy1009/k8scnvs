@@ -25,8 +25,8 @@ func preflightKustomize(files []VirtualFile) *Error {
 		present[file.Path] = struct{}{}
 	}
 	for _, file := range files {
-		base := path.Base(file.Path)
-		if base != "kustomization.yaml" && base != "kustomization.yml" && base != "Kustomization" {
+		base := strings.ToLower(path.Base(file.Path))
+		if base != "kustomization.yaml" && base != "kustomization.yml" && base != "kustomization" {
 			continue
 		}
 		var kustomization types.Kustomization
