@@ -51,6 +51,28 @@ data:
     expect(sourceMayContainSecret(source)).toBe(true)
   })
 
+  it('blocks persistence for a Secret kind split by a YAML line continuation', () => {
+    const source = String.raw`apiVersion: v1
+kind: "Sec\
+ ret"
+metadata:
+  name: dummy
+`
+    expect(parse(source).kind).toBe('Secret')
+    expect(sourceMayContainSecret(source)).toBe(true)
+  })
+
+  it('blocks persistence for a Secret with an explicit commented YAML key', () => {
+    const source = `apiVersion: v1
+? kind # comment
+: Secret
+metadata:
+  name: dummy
+`
+    expect(parse(source).kind).toBe('Secret')
+    expect(sourceMayContainSecret(source)).toBe(true)
+  })
+
   it('does not block ordinary invalid YAML or unrelated custom resources', () => {
     expect(sourceMayContainSecret('apiVersion: v1\nkind: Pod\nmetadata: [broken\n')).toBe(false)
     expect(sourceMayContainSecret('apiVersion: example.com/v1\nkind: Credential\nmetadata:\n  name: example\n')).toBe(false)
