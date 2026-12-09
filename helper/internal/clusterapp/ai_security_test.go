@@ -136,9 +136,9 @@ func TestAIPreflightAndOllamaStatus(t *testing.T) {
 			t.Fatalf("AI preflight for %s returned %d", route, response.StatusCode)
 		}
 	}
-	t.Setenv("KUBECANVAS_AI_PROVIDER", "ollama")
-	t.Setenv("KUBECANVAS_AI_MODEL", "llama-test")
-	t.Setenv("KUBECANVAS_AI_API_KEY", "")
+	t.Setenv("K8SCNVS_AI_PROVIDER", "ollama")
+	t.Setenv("K8SCNVS_AI_MODEL", "llama-test")
+	t.Setenv("K8SCNVS_AI_API_KEY", "")
 	_, testServer, client = newTestServer(t, ServerConfig{})
 	response, body := requestJSON(t, client, testServer.URL+"/v1/ai/status", http.MethodPost, []byte(`{"version":1,"operation":"ai.status"}`), nil)
 	if response.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"destination":"http://127.0.0.1:11434"`)) || !bytes.Contains(body, []byte(`"processing":"local"`)) || !bytes.Contains(body, []byte(`"verification":"not-verified"`)) {

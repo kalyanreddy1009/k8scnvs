@@ -94,7 +94,7 @@ This final sample is the acceptance result; earlier task snapshots remain useful
 
 ## Production carry-over measurement before M3
 
-The benchmark now supports `--production`, which serves `dist` with `vite preview` and calls the same `globalThis.KubeCanvas` diagnostics API used by the application. No development modules or mocked analysis paths are used. Results below use the same commit and environment for both modes.
+The benchmark now supports `--production`, which serves `dist` with `vite preview` and calls the same `globalThis.k8scnvs` diagnostics API used by the application. No development modules or mocked analysis paths are used. Results below use the same commit and environment for both modes.
 
 | Measurement | Development (`m2-development-before-m3.json`) | Production (`m2-production-before-m3.json`) |
 | --- | ---: | ---: |

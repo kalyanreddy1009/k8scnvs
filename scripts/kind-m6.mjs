@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 
-const clusterName = 'kubecanvas-m6'
+const clusterName = 'k8scnvs-m6'
 const nodeImage = 'kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5'
 const signalNumbers = { SIGINT: 2, SIGTERM: 15 }
 let activeChild

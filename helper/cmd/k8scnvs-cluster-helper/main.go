@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"kubecanvas.local/helper/internal/clusterapp"
+	"k8scnvs.local/helper/internal/clusterapp"
 )
 
 func main() {

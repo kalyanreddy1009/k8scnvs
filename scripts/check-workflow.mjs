@@ -120,11 +120,11 @@ assert(!linux.steps.some((step) => step.run?.includes('install-m6-tools')), 'Ubu
 const kindSource = await readFile(new URL('kind-m6.mjs', import.meta.url), 'utf8')
 assert(kindSource.includes('kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5'), 'kind node image must remain digest-pinned')
 
-for (const command of ['docker build -t kubecanvas:m7 .', 'node scripts/container-smoke.mjs']) {
+for (const command of ['docker build -t k8scnvs:m7 .', 'node scripts/container-smoke.mjs']) {
   assert.equal(commandStep(linux, command).if, "hashFiles('Dockerfile') != ''", 'Container steps activate only when the M7.5 Dockerfile exists')
 }
 
-const linuxCleanup = linux.steps.find((step) => step.if === 'always()' && step.run?.includes('kind delete cluster --name kubecanvas-m6'))
+const linuxCleanup = linux.steps.find((step) => step.if === 'always()' && step.run?.includes('kind delete cluster --name k8scnvs-m6'))
 assert(linuxCleanup, 'Linux kind cleanup must always run')
 assert(linuxCleanup.run.includes('docker rm --force'), 'Linux cleanup must remove leftover containers')
 assert(linuxCleanup.run.includes('test -z "$(kind get clusters)"'), 'Linux cleanup must assert that no kind clusters remain')

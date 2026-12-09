@@ -1,6 +1,6 @@
-# KubeCanvas
+# k8scnvs
 
-KubeCanvas is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
+k8scnvs is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
 
 M6 is **accepted at `1c76ca9`**. M7 is the approved final planned milestone and is currently **in progress, not accepted**. No live AI provider or real GKE/EKS authentication has been verified. Kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 
@@ -20,7 +20,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173
 ```
 
-Open the local URL printed by Vite. No KubeCanvas backend, account, API key, or Kubernetes cluster is required for ordinary browser workflows.
+Open the local URL printed by Vite. No k8scnvs backend, account, API key, or Kubernetes cluster is required for ordinary browser workflows.
 
 Optional Helm/Kustomize rendering requires the pinned Go toolchain in `docs/DEPENDENCIES.md` and the explicit helper launcher:
 
@@ -42,17 +42,17 @@ Telemetry and AI are configured only when the cluster helper starts. Safe, non-s
 
 | Environment name | Example or constraint |
 | --- | --- |
-| `KUBECANVAS_PROMETHEUS_URL` | `http://127.0.0.1:9090` |
-| `KUBECANVAS_OTEL_URL` | `http://127.0.0.1:19090` (an OpenTelemetry Collector Prometheus exporter) |
-| `KUBECANVAS_AI_PROVIDER` | `ollama` or `openai`; omit to disable AI |
-| `KUBECANVAS_AI_MODEL` | `llama3.2` is a non-secret Ollama example |
-| `KUBECANVAS_AI_API_KEY` | OpenAI only; read directly from the process environment, never persisted or displayed. Ollama requires it to be absent. |
+| `K8SCNVS_PROMETHEUS_URL` | `http://127.0.0.1:9090` |
+| `K8SCNVS_OTEL_URL` | `http://127.0.0.1:19090` (an OpenTelemetry Collector Prometheus exporter) |
+| `K8SCNVS_AI_PROVIDER` | `ollama` or `openai`; omit to disable AI |
+| `K8SCNVS_AI_MODEL` | `llama3.2` is a non-secret Ollama example |
+| `K8SCNVS_AI_API_KEY` | OpenAI only; read directly from the process environment, never persisted or displayed. Ollama requires it to be absent. |
 
 ```sh
-KUBECANVAS_PROMETHEUS_URL=http://127.0.0.1:9090 \
-KUBECANVAS_OTEL_URL=http://127.0.0.1:19090 \
-KUBECANVAS_AI_PROVIDER=ollama \
-KUBECANVAS_AI_MODEL=llama3.2 \
+K8SCNVS_PROMETHEUS_URL=http://127.0.0.1:9090 \
+K8SCNVS_OTEL_URL=http://127.0.0.1:19090 \
+K8SCNVS_AI_PROVIDER=ollama \
+K8SCNVS_AI_MODEL=llama3.2 \
 npm run cluster:dev -- --host 127.0.0.1 --port 5173
 ```
 
@@ -83,7 +83,7 @@ Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, 
 
 ## Provenance and safety
 
-KubeCanvas distinguishes **declared** configuration, **expected** Kubernetes behavior, and **observed** state returned by the explicitly selected API server. Expected controllers and Pods are dashed and labelled; static YAML `status` and simulations are never promoted to observations. Telemetry overlays come only from actual returned series. No traffic, health, readiness, endpoints, or runtime status is fabricated when a provider or cluster is absent.
+k8scnvs distinguishes **declared** configuration, **expected** Kubernetes behavior, and **observed** state returned by the explicitly selected API server. Expected controllers and Pods are dashed and labelled; static YAML `status` and simulations are never promoted to observations. Telemetry overlays come only from actual returned series. No traffic, health, readiness, endpoints, or runtime status is fabricated when a provider or cluster is absent.
 
 Secret `data` and `stringData` values are redacted at the graph boundary and fail closed for mapping and non-mapping values. Prototype-free cloning also prevents the tested `__proto__` inherited-property disclosure bypass. Diagrams and inventory/relationship reports use allowlisted DTOs without raw Secret configuration. Original YAML and full project exports require explicit per-action confirmation when any exported source may contain Secrets, independently of storage consent. Source YAML remains in memory for editing and those confirmed exports, so the editor and downloaded source can intentionally contain user-supplied Secret values. Do not treat the application as encrypted credential storage.
 
@@ -161,5 +161,5 @@ M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learni
 
 Production previews:
 
-- [Dark theme](docs/kubecanvas-dark.png)
-- [Light theme](docs/kubecanvas-light.png)
+- [Dark theme](docs/k8scnvs-dark.png)
+- [Light theme](docs/k8scnvs-light.png)

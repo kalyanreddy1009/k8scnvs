@@ -60,7 +60,7 @@ func TestStartHelperPairsWithoutLoggingSecrets(t *testing.T) {
 	}
 	request, _ := http.NewRequest(http.MethodPost, session.URL+"/v1/health", strings.NewReader(`{"version":1}`))
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", session.SessionToken)
+	request.Header.Set("X-K8scnvs-Session", session.SessionToken)
 	request.Header.Set("Content-Type", "application/json")
 	client := &http.Client{Transport: &http.Transport{}}
 	response, err := client.Do(request)

@@ -1,6 +1,6 @@
 # Cluster credentials
 
-Cluster access is opt-in and read-only. Use a dedicated identity with only the discovery and resource permissions you need. Never grant Secret read/write access for KubeCanvas.
+Cluster access is opt-in and read-only. Use a dedicated identity with only the discovery and resource permissions you need. Never grant Secret read/write access for k8scnvs.
 
 ## Shared safety rules
 
@@ -30,7 +30,7 @@ exec:
 
 Use the cluster/server/CA and context fields from the deliberately selected cluster. Omit `installHint`, `env`, `provideClusterInfo`, and `config`; `interactiveMode: Always` is rejected. Many gcloud-generated files contain those fields or use bare/no-argument mode, so they require a deliberate sanitized copy rather than transparent acceptance.
 
-The bare/no-argument provider is intentionally rejected: current upstream behavior can invoke a second-stage `gcloud` and persist a token cache under the user's kube directory. The allowed ADC provider does not use that cache or second-stage command. KubeCanvas also gives the GKE process an empty PATH as defense in depth. Tokens are parsed into helper memory only and refreshed before expiry.
+The bare/no-argument provider is intentionally rejected: current upstream behavior can invoke a second-stage `gcloud` and persist a token cache under the user's kube directory. The allowed ADC provider does not use that cache or second-stage command. k8scnvs also gives the GKE process an empty PATH as defense in depth. Tokens are parsed into helper memory only and refreshed before expiry.
 
 For Workload Identity Federation, set `GOOGLE_APPLICATION_CREDENTIALS` and required `CLOUDSDK_*` values directly in the trusted helper process environment. Do not put environment entries in the kubeconfig. Prefer an external-account/WIF credential configuration over a long-lived service-account key.
 
@@ -60,19 +60,19 @@ The response must be token-only `ExecCredential` v1/v1beta1 with required RFC333
 
 ## 1. Create a short-lived ServiceAccount identity
 
-The following example grants a minimal namespaced read set plus discovery. Add other explicit resource rules only when required; do not use `*`, Secret resources, writes, impersonation, or escalation. Save it outside the repository as `kubecanvas-reader-rbac.yaml`:
+The following example grants a minimal namespaced read set plus discovery. Add other explicit resource rules only when required; do not use `*`, Secret resources, writes, impersonation, or escalation. Save it outside the repository as `k8scnvs-reader-rbac.yaml`:
 
 ```yaml
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: kubecanvas-reader
+  name: k8scnvs-reader
   namespace: default
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: kubecanvas-reader
+  name: k8scnvs-reader
   namespace: default
 rules:
   - apiGroups: [""]
@@ -88,21 +88,21 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: kubecanvas-reader
+  name: k8scnvs-reader
   namespace: default
 subjects:
   - kind: ServiceAccount
-    name: kubecanvas-reader
+    name: k8scnvs-reader
     namespace: default
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: kubecanvas-reader
+  name: k8scnvs-reader
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: kubecanvas-reader-discovery
+  name: k8scnvs-reader-discovery
 rules:
   - nonResourceURLs: ["/api", "/api/*", "/apis", "/apis/*", "/version"]
     verbs: ["get"]
@@ -110,22 +110,22 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: kubecanvas-reader-discovery
+  name: k8scnvs-reader-discovery
 subjects:
   - kind: ServiceAccount
-    name: kubecanvas-reader
+    name: k8scnvs-reader
     namespace: default
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: kubecanvas-reader-discovery
+  name: k8scnvs-reader-discovery
 ```
 
 Apply it with an appropriately authorized administrator identity:
 
 ```sh
-kubectl apply -f kubecanvas-reader-rbac.yaml
-kubectl create token kubecanvas-reader --namespace default --duration=15m
+kubectl apply -f k8scnvs-reader-rbac.yaml
+kubectl create token k8scnvs-reader --namespace default --duration=15m
 ```
 
 `kubectl create token` uses TokenRequest and prints a bearer credential. Run it only in a trusted terminal, avoid terminal recording, and do not paste the output into source control, tickets, chat, logs, or screenshots. Prefer the shortest usable duration; a cluster may cap the requested lifetime. Do not create or reuse a long-lived legacy ServiceAccount-token Secret for normal use.
@@ -148,7 +148,7 @@ kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'
 kubectl config view --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}'
 ```
 
-The second value is base64-encoded CA data. Decode it locally to PEM for the manual form. If the config uses a host `certificate-authority` path instead, read only that CA certificate deliberately; do not paste client certificates or keys. KubeCanvas requires inline CA data in the resulting virtual kubeconfig.
+The second value is base64-encoded CA data. Decode it locally to PEM for the manual form. If the config uses a host `certificate-authority` path instead, read only that CA certificate deliberately; do not paste client certificates or keys. k8scnvs requires inline CA data in the resulting virtual kubeconfig.
 
 Disconnect when finished. Manual tokens are not refreshed: after expiry, create a new TokenRequest token and reconnect.
 
@@ -179,7 +179,7 @@ users:
 
 Use the same server, CA, and TokenRequest values as the manual path. `certificate-authority-data` is the base64 encoding of the CA PEM, not a host path. The file must contain no proxy, impersonation, Exec, AuthProvider, client-key path, or token-file path.
 
-Choose **Kubeconfig file** in Cluster Explorer and select this temporary file. KubeCanvas reads it into memory but does not save it. Securely delete the file and clear terminal/editor credential history after disconnecting; deleting the file alone does not revoke the token.
+Choose **Kubeconfig file** in Cluster Explorer and select this temporary file. k8scnvs reads it into memory but does not save it. Securely delete the file and clear terminal/editor credential history after disconnecting; deleting the file alone does not revoke the token.
 
 ## Expiry, denial, and cleanup
 
@@ -189,11 +189,11 @@ Choose **Kubeconfig file** in Cluster Explorer and select this temporary file. K
 - Remove the example identity when no longer needed:
 
 ```sh
-kubectl delete clusterrolebinding kubecanvas-reader-discovery --ignore-not-found
-kubectl delete clusterrole kubecanvas-reader-discovery --ignore-not-found
-kubectl delete rolebinding kubecanvas-reader --namespace default --ignore-not-found
-kubectl delete role kubecanvas-reader --namespace default --ignore-not-found
-kubectl delete serviceaccount kubecanvas-reader --namespace default --ignore-not-found
+kubectl delete clusterrolebinding k8scnvs-reader-discovery --ignore-not-found
+kubectl delete clusterrole k8scnvs-reader-discovery --ignore-not-found
+kubectl delete rolebinding k8scnvs-reader --namespace default --ignore-not-found
+kubectl delete role k8scnvs-reader --namespace default --ignore-not-found
+kubectl delete serviceaccount k8scnvs-reader --namespace default --ignore-not-found
 ```
 
 TokenRequest credentials cannot be revoked individually by deleting a local file. Delete the identity or its bindings when access must end, and let short-lived tokens expire.

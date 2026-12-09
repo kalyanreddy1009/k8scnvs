@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import globalTeardown from './globalTeardown'
 
 export default async function globalSetup() {
-  const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-m6-e2e-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-e2e-'))
   const readyFile = join(directory, 'ready.json')
   const child = spawn('go', ['run', './cmd/envtest-fixture', '--ready-file', readyFile], {
     cwd: resolve('helper'),
@@ -18,9 +18,9 @@ export default async function globalSetup() {
     while (Date.now() < deadline) {
       try {
         const ready = JSON.parse(await readFile(readyFile, 'utf8')) as { kubeconfigPath: string; adminKubeconfigPath: string; context: string }
-        process.env.KUBECANVAS_ENVTEST_KUBECONFIG = ready.kubeconfigPath
-        process.env.KUBECANVAS_ENVTEST_ADMIN_KUBECONFIG = ready.adminKubeconfigPath
-        process.env.KUBECANVAS_ENVTEST_CONTEXT = ready.context
+        process.env.K8SCNVS_ENVTEST_KUBECONFIG = ready.kubeconfigPath
+        process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG = ready.adminKubeconfigPath
+        process.env.K8SCNVS_ENVTEST_CONTEXT = ready.context
         return
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error

@@ -18,7 +18,7 @@ import (
 	"unicode"
 
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 const (

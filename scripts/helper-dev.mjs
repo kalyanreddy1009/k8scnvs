@@ -17,9 +17,9 @@ if (host !== '127.0.0.1' || !/^\d+$/.test(port)) {
 }
 
 const origin = `http://${host}:${port}`
-const temporary = mkdtempSync(join(tmpdir(), 'kubecanvas-m5-'))
+const temporary = mkdtempSync(join(tmpdir(), 'k8scnvs-m5-'))
 const sessionFile = join(temporary, 'session.json')
-const helperBinary = join(temporary, process.platform === 'win32' ? 'kubecanvas-helper.exe' : 'kubecanvas-helper')
+const helperBinary = join(temporary, process.platform === 'win32' ? 'k8scnvs-helper.exe' : 'k8scnvs-helper')
 let helper
 let vite
 let stopping = false
@@ -41,7 +41,7 @@ process.on('exit', () => {
   if (!stopping) cleanup()
 })
 
-const built = spawnSync('go', ['build', '-o', helperBinary, './cmd/kubecanvas-helper'], {
+const built = spawnSync('go', ['build', '-o', helperBinary, './cmd/k8scnvs-helper'], {
   cwd: resolve('helper'),
   stdio: 'inherit',
 })
@@ -61,8 +61,8 @@ if (!existsSync(sessionFile)) stop(1)
 vite = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), ...args], {
   env: {
     ...process.env,
-    KUBECANVAS_HELPER_SESSION_FILE: sessionFile,
-    KUBECANVAS_HELPER_ORIGIN: origin,
+    K8SCNVS_HELPER_SESSION_FILE: sessionFile,
+    K8SCNVS_HELPER_ORIGIN: origin,
   },
   stdio: 'inherit',
 })

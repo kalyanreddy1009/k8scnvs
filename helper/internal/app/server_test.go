@@ -64,7 +64,7 @@ func TestLoopbackHealthAndAuthenticationBoundary(t *testing.T) {
 					request.Host = ""
 				}
 				request.Header.Set("Origin", test.origin)
-				request.Header.Set("X-KubeCanvas-Session", test.token)
+				request.Header.Set("X-K8scnvs-Session", test.token)
 				request.Header.Set("Content-Type", test.contentType)
 			})
 			if response.StatusCode < 400 {
@@ -84,13 +84,13 @@ func TestExactCORSPreflightOnAllRoutes(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			response, body := requestPreflight(t, client, testServer.URL+route, http.MethodOptions, func(request *http.Request) {
 				if index%2 == 0 {
-					request.Header.Set("Access-Control-Request-Headers", "X-KUBECANVAS-SESSION, CONTENT-TYPE")
+					request.Header.Set("Access-Control-Request-Headers", "X-K8SCNVS-SESSION, CONTENT-TYPE")
 				} else {
 					request.Header.Set("Access-Control-Request-Headers", "content-type")
-					request.Header.Add("Access-Control-Request-Headers", "x-kubecanvas-session")
+					request.Header.Add("Access-Control-Request-Headers", "x-k8scnvs-session")
 				}
 				if route == "/v1/health" {
-					request.Header.Set("X-KubeCanvas-Session", "not-authenticated-for-preflight")
+					request.Header.Set("X-K8scnvs-Session", "not-authenticated-for-preflight")
 					request.Header.Set("Content-Type", "text/plain")
 				}
 			})
@@ -103,7 +103,7 @@ func TestExactCORSPreflightOnAllRoutes(t *testing.T) {
 			if got := response.Header.Get("Access-Control-Allow-Methods"); got != "POST" {
 				t.Errorf("Allow-Methods = %q", got)
 			}
-			if got := response.Header.Get("Access-Control-Allow-Headers"); got != "Content-Type, X-KubeCanvas-Session" {
+			if got := response.Header.Get("Access-Control-Allow-Headers"); got != "Content-Type, X-K8scnvs-Session" {
 				t.Errorf("Allow-Headers = %q", got)
 			}
 			if got := response.Header.Get("Vary"); got != "Origin" {
@@ -135,9 +135,9 @@ func TestCORSPreflightRejectsHostileRequests(t *testing.T) {
 		{name: "lowercase requested method", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Method", "post") }},
 		{name: "missing requested headers", mutate: func(r *http.Request) { r.Header.Del("Access-Control-Request-Headers") }},
 		{name: "missing session header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "content-type") }},
-		{name: "missing content type header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "x-kubecanvas-session") }},
+		{name: "missing content type header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "x-k8scnvs-session") }},
 		{name: "extra authorization header", mutate: func(r *http.Request) {
-			r.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session, authorization")
+			r.Header.Set("Access-Control-Request-Headers", "content-type, x-k8scnvs-session, authorization")
 		}},
 		{name: "unknown requested header", mutate: func(r *http.Request) { r.Header.Set("Access-Control-Request-Headers", "x-csrf") }},
 		{name: "unknown route", path: "/v1/exec"},
@@ -170,7 +170,7 @@ func TestCORSPreflightRejectsMissingHost(t *testing.T) {
 	request.Host = ""
 	request.Header.Set("Origin", testOrigin)
 	request.Header.Set("Access-Control-Request-Method", "POST")
-	request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-k8scnvs-session")
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
 	if response.Code < 400 || response.Header().Get("Access-Control-Allow-Origin") != "" {
@@ -185,7 +185,7 @@ func TestPreflightDoesNotAuthenticateActualRequest(t *testing.T) {
 		t.Fatalf("preflight failed with %d", response.StatusCode)
 	}
 	response, _ = requestJSON(t, client, testServer.URL+"/v1/health", http.MethodPost, []byte(`{"version":1}`), func(request *http.Request) {
-		request.Header.Del("X-KubeCanvas-Session")
+		request.Header.Del("X-K8scnvs-Session")
 	})
 	if response.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("preflight substituted for session authentication: %d", response.StatusCode)
@@ -540,7 +540,7 @@ func requestPreflight(t *testing.T, client *http.Client, url, method string, mut
 	}
 	request.Header.Set("Origin", testOrigin)
 	request.Header.Set("Access-Control-Request-Method", "POST")
-	request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-k8scnvs-session")
 	if mutate != nil {
 		mutate(request)
 	}
@@ -558,7 +558,7 @@ func requestPreflight(t *testing.T, client *http.Client, url, method string, mut
 
 func setAuthorizedHeaders(request *http.Request) {
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", testToken)
+	request.Header.Set("X-K8scnvs-Session", testToken)
 	request.Header.Set("Content-Type", "application/json")
 }
 

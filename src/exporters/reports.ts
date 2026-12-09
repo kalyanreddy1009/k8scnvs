@@ -21,7 +21,7 @@ function metadata(state: WorkspaceSnapshot, exportedAt: string) {
 
 export function createInventoryReport(state: WorkspaceSnapshot, exportedAt = new Date().toISOString()) {
   return {
-    format: 'kubecanvas-inventory-v1' as const,
+    format: 'k8scnvs-inventory-v1' as const,
     metadata: metadata(state, exportedAt),
     resources: (state.lastValidAnalysis?.resources ?? []).map((resource) => ({
       id: resource.id,
@@ -45,7 +45,7 @@ export function createRelationshipReport(state: WorkspaceSnapshot, exportedAt = 
     throw new Error('Simulated graphs cannot be exported as project architecture.')
   }
   return {
-    format: 'kubecanvas-relationships-v1' as const,
+    format: 'k8scnvs-relationships-v1' as const,
     metadata: metadata(state, exportedAt),
     nodes: graph.nodes.map((node) => ({
       id: node.id,
@@ -67,7 +67,7 @@ export function createLearningProgressReport(
   exportedAt = new Date().toISOString(),
 ) {
   return {
-    format: 'kubecanvas-learning-v1' as const,
+    format: 'k8scnvs-learning-v1' as const,
     metadata: metadata(state, exportedAt),
     progress,
   }

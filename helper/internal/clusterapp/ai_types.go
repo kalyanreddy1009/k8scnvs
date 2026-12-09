@@ -14,7 +14,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 	"k8s.io/apimachinery/pkg/util/validation"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
-	"kubecanvas.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/cluster"
 )
 
 const (

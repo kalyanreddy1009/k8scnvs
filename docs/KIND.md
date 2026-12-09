@@ -40,10 +40,10 @@ node scripts/kind-m6.mjs
 The launcher performs these steps:
 
 1. Checks `docker info` without printing daemon details, then refuses to proceed if any kind cluster already exists. This prevents the managed lifecycle from deleting an unrelated cluster with the same name.
-2. Creates `kubecanvas-m6` with the pinned image and waits for readiness:
+2. Creates `k8scnvs-m6` with the pinned image and waits for readiness:
 
    ```sh
-   kind create cluster --name kubecanvas-m6 --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5 --wait 3m
+   kind create cluster --name k8scnvs-m6 --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5 --wait 3m
    ```
 
 3. Runs the real checker:
@@ -55,7 +55,7 @@ The launcher performs these steps:
 4. Once creation has been attempted, a `finally` path on success, failure, or interrupt deletes that cluster and verifies that no kind clusters remain. A preflight failure before creation does not delete anything:
 
    ```sh
-   kind delete cluster --name kubecanvas-m6
+   kind delete cluster --name k8scnvs-m6
    kind get clusters
    ```
 
@@ -75,4 +75,4 @@ This remains exactly:
 cd helper && go run ./cmd/kind-check
 ```
 
-It is the only npm path that does not invoke the automatic lifecycle launcher and does not auto-create a cluster. The current checker itself still removes its test resources and requests deletion of `kubecanvas-m6`, so this is **not** a keep-cluster mode. If it exits before cleanup, use the manual delete and `kind get clusters` commands above. Never point either path at an unrelated cluster that must be preserved.
+It is the only npm path that does not invoke the automatic lifecycle launcher and does not auto-create a cluster. The current checker itself still removes its test resources and requests deletion of `k8scnvs-m6`, so this is **not** a keep-cluster mode. If it exits before cleanup, use the manual delete and `kind get clusters` commands above. Never point either path at an unrelated cluster that must be preserved.

@@ -19,7 +19,7 @@ const DESIRED_CANARY = 'M6-AI-E2E-SECRET-CANARY-9c31'
 const UNVERIFIED_WARNING = 'UNVERIFIED AI OUTPUT — not observed evidence, drift proof, traffic proof, or export verification'
 
 function kubeconfigPath(): string {
-  const path = process.env.KUBECANVAS_ENVTEST_KUBECONFIG
+  const path = process.env.K8SCNVS_ENVTEST_KUBECONFIG
   if (!path) throw new Error('The envtest reader kubeconfig is unavailable.')
   return path
 }

@@ -11,7 +11,7 @@ import type { AICompletionInput, AIContext } from './types'
 const jobId = '11111111-1111-4111-8111-111111111111'
 const sessionToken = '0123456789abcdef0123456789abcdef'
 const clusterUrl = 'http://127.0.0.1:43124'
-const storageKey = 'kubecanvas-cluster-session-v1'
+const storageKey = 'k8scnvs-cluster-session-v1'
 const canary = 'raw-provider-error-url-and-key-canary'
 const context: AIContext = {
   resources: [{
@@ -130,14 +130,14 @@ describe('AI status transport and DTOs', () => {
     await expect(getAIStatus()).resolves.toEqual({ configured: false, verification: 'unavailable' })
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`${clusterUrl}/v1/ai/status`)
     expect(requestBody(fetchMock, 1)).toEqual({ version: 1, operation: 'ai.status' })
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(window.localStorage.length).toBe(0)
@@ -193,7 +193,7 @@ describe('AI completion input and exact transport', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(JSON.stringify(fetchMock.mock.calls[0]?.[1]?.body)).not.toContain('apiKey')
@@ -207,7 +207,7 @@ describe('AI completion input and exact transport', () => {
     const fetchMock = vi.fn((request: RequestInfo | URL, _init?: RequestInit) => {
       void _init
       const url = String(request)
-      if (url === '/__kubecanvas/cluster-session') {
+      if (url === '/__k8scnvs/cluster-session') {
         return new Promise<Response>((resolve) => { finishPairing = resolve })
       }
       if (url.endsWith('/v1/ai/complete')) return Promise.resolve(response(completionResponse()))
@@ -490,7 +490,7 @@ describe('AI failures, limits, cancellation, and re-pairing', () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/cluster-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/cluster-session') return response(pairingResponse())
       if (url.endsWith('/v1/ai/complete')) {
         controller.abort()
         throw new DOMException(`Aborted ${canary} ${sessionToken}`, 'AbortError')
@@ -623,9 +623,9 @@ describe('AI failures, limits, cancellation, and re-pairing', () => {
     await getAIStatus()
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
-      headers: { 'X-KubeCanvas-Session': replacementToken },
+      headers: { 'X-K8scnvs-Session': replacementToken },
     })
   })
 })

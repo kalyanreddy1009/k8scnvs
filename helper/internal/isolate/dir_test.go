@@ -7,7 +7,7 @@ import (
 )
 
 func TestDirWriteReadContainmentAndCleanup(t *testing.T) {
-	dir, err := NewDir("kubecanvas-test-")
+	dir, err := NewDir("k8scnvs-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestWritePrivateFileAtomic(t *testing.T) {
 }
 
 func TestDirRejectsHardLinkedInput(t *testing.T) {
-	dir, err := NewDir("kubecanvas-test-")
+	dir, err := NewDir("k8scnvs-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestDirRejectsHardLinkedInput(t *testing.T) {
 }
 
 func TestDirRejectsFinalSymlink(t *testing.T) {
-	dir, err := NewDir("kubecanvas-test-")
+	dir, err := NewDir("k8scnvs-test-")
 	if err != nil {
 		t.Fatal(err)
 	}

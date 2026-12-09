@@ -6,7 +6,7 @@ async function freshProject(page: Page) {
   await openApp(page)
   await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase('kubecanvas-projects')
+    const request = indexedDB.deleteDatabase('k8scnvs-projects')
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
   }))

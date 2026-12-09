@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 // Ollama is credential-free; never inherit a credential into this test-only lifecycle.
-delete process.env.KUBECANVAS_AI_API_KEY
+delete process.env.K8SCNVS_AI_API_KEY
 
 export default defineConfig({
   testDir: './e2e-ai',

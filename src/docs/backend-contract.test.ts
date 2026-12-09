@@ -10,7 +10,7 @@ describe('Local helper boundary', () => {
       '::1',
       'Host',
       'Origin',
-      'X-KubeCanvas-Session',
+      'X-K8scnvs-Session',
       '256-bit',
       'argument allowlist',
       'no shell',
@@ -20,7 +20,7 @@ describe('Local helper boundary', () => {
       '0700',
       'symlink',
       'no arbitrary filesystem',
-      'M6 read-only cluster work is implemented in a **separate `kubecanvas-cluster-helper`**',
+      'M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**',
       'final M7 acceptance is pending',
       'no cluster capability',
     ]) {

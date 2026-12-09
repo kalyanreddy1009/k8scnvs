@@ -244,8 +244,8 @@ async function waitRealSeries(
 export async function startTelemetryLifecycle(): Promise<() => Promise<void>> {
   prepareGoPath()
   const processes: ManagedProcess[] = []
-  const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-m6-telemetry-'))
-  const environmentNames = ['KUBECANVAS_PROMETHEUS_URL', 'KUBECANVAS_OTEL_URL', 'KUBECANVAS_M6_PROMETHEUS_ORIGIN'] as const
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-telemetry-'))
+  const environmentNames = ['K8SCNVS_PROMETHEUS_URL', 'K8SCNVS_OTEL_URL', 'K8SCNVS_M6_PROMETHEUS_ORIGIN'] as const
   const previousEnvironment = new Map<string, string | undefined>(environmentNames.map((name) => [name, process.env[name]]))
   let cleaning: Promise<void> | null = null
 
@@ -357,9 +357,9 @@ scrape_configs:
       console.log(`REAL RANGE RATE metric=${metric} series=${evidence.series} points=${evidence.points} latest=${evidence.latest}`)
     }
 
-    process.env.KUBECANVAS_PROMETHEUS_URL = prometheusOrigin
-    process.env.KUBECANVAS_OTEL_URL = prometheusOrigin
-    process.env.KUBECANVAS_M6_PROMETHEUS_ORIGIN = prometheusOrigin
+    process.env.K8SCNVS_PROMETHEUS_URL = prometheusOrigin
+    process.env.K8SCNVS_OTEL_URL = prometheusOrigin
+    process.env.K8SCNVS_M6_PROMETHEUS_ORIGIN = prometheusOrigin
     const app = startProcess('cluster dev server', process.execPath, [
       resolve('scripts/cluster-dev.mjs'),
       '--host', '127.0.0.1', '--port', '5176', '--strictPort', '--bypass-lock',
@@ -367,8 +367,8 @@ scrape_configs:
       cwd: resolve('.'),
       env: {
         ...process.env,
-        KUBECANVAS_PROMETHEUS_URL: prometheusOrigin,
-        KUBECANVAS_OTEL_URL: prometheusOrigin,
+        K8SCNVS_PROMETHEUS_URL: prometheusOrigin,
+        K8SCNVS_OTEL_URL: prometheusOrigin,
       },
     })
     processes.push(app)

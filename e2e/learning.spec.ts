@@ -97,7 +97,7 @@ for (const theme of ['dark', 'light'] as const) {
         await page.getByRole('button', { name: 'Learning progress (JSON)', exact: true }).click()
         const download = await downloadPromise
         const report = JSON.parse(await readFile((await download.path())!, 'utf8'))
-        expect(report.format).toBe('kubecanvas-learning-v1')
+        expect(report.format).toBe('k8scnvs-learning-v1')
         expect(report.progress.lessons[id].completedParts).toHaveLength(8)
         expect(JSON.stringify(report)).not.toContain('lesson-config-secret-never-export')
       }

@@ -22,9 +22,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	mode := os.Getenv("AWS_KUBECANVAS_FAKE_MODE")
+	mode := os.Getenv("AWS_K8SCNVS_FAKE_MODE")
 	if mode == "" {
-		mode = os.Getenv("CLOUDSDK_KUBECANVAS_FAKE_MODE")
+		mode = os.Getenv("CLOUDSDK_K8SCNVS_FAKE_MODE")
 	}
 	if mode != "" {
 		fakeCloudPlugin(mode)
@@ -44,7 +44,7 @@ func fakeCloudPlugin(mode string) {
 		_, _ = io.WriteString(os.Stdout, `{not-json`)
 		return
 	case "refresh":
-		path := os.Getenv("AWS_KUBECANVAS_FAKE_COUNT_FILE")
+		path := os.Getenv("AWS_K8SCNVS_FAKE_COUNT_FILE")
 		raw, _ := os.ReadFile(path)
 		count, _ := strconv.Atoi(string(raw))
 		count++
@@ -52,9 +52,9 @@ func fakeCloudPlugin(mode string) {
 		writeFakeCredential(fmt.Sprintf("refresh-token-canary-%d", count))
 		return
 	case "environment":
-		_ = os.WriteFile(os.Getenv("AWS_KUBECANVAS_FAKE_ENV_FILE"), []byte(os.Getenv("SECRET_CANARY")), 0o600)
+		_ = os.WriteFile(os.Getenv("AWS_K8SCNVS_FAKE_ENV_FILE"), []byte(os.Getenv("SECRET_CANARY")), 0o600)
 	case "path":
-		_ = os.WriteFile(os.Getenv("CLOUDSDK_KUBECANVAS_FAKE_ENV_FILE"), []byte(os.Getenv("PATH")), 0o600)
+		_ = os.WriteFile(os.Getenv("CLOUDSDK_K8SCNVS_FAKE_ENV_FILE"), []byte(os.Getenv("PATH")), 0o600)
 	}
 	writeFakeCredential("fake-token-canary-7d21")
 }
@@ -295,9 +295,9 @@ func TestCloudExecProcessSuccessRefreshAndEnvironmentAllowlist(t *testing.T) {
 	plan := preparation.Plans[0]
 
 	t.Run("success and expiry refresh", func(t *testing.T) {
-		t.Setenv("AWS_KUBECANVAS_FAKE_MODE", "refresh")
+		t.Setenv("AWS_K8SCNVS_FAKE_MODE", "refresh")
 		countFile := filepath.Join(t.TempDir(), "count")
-		t.Setenv("AWS_KUBECANVAS_FAKE_COUNT_FILE", countFile)
+		t.Setenv("AWS_K8SCNVS_FAKE_COUNT_FILE", countFile)
 		runtime := fakeExecRuntime(path)
 		source := newCloudExecTokenSource(plan, runtime)
 		first, err := source.Token(context.Background())
@@ -316,10 +316,10 @@ func TestCloudExecProcessSuccessRefreshAndEnvironmentAllowlist(t *testing.T) {
 	})
 
 	t.Run("environment canary is not inherited", func(t *testing.T) {
-		t.Setenv("AWS_KUBECANVAS_FAKE_MODE", "environment")
+		t.Setenv("AWS_K8SCNVS_FAKE_MODE", "environment")
 		t.Setenv("SECRET_CANARY", "must-not-reach-plugin-91c2")
 		envFile := filepath.Join(t.TempDir(), "environment")
-		t.Setenv("AWS_KUBECANVAS_FAKE_ENV_FILE", envFile)
+		t.Setenv("AWS_K8SCNVS_FAKE_ENV_FILE", envFile)
 		source := newCloudExecTokenSource(plan, fakeExecRuntime(path))
 		if _, err := source.Token(context.Background()); err != nil {
 			t.Fatal(err)
@@ -338,10 +338,10 @@ func TestGKEApplicationDefaultCredentialsCannotUseSecondStagePATH(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CLOUDSDK_KUBECANVAS_FAKE_MODE", "path")
+	t.Setenv("CLOUDSDK_K8SCNVS_FAKE_MODE", "path")
 	t.Setenv("PATH", filepath.Join(t.TempDir(), "planted-gcloud-directory"))
 	envFile := filepath.Join(t.TempDir(), "path")
-	t.Setenv("CLOUDSDK_KUBECANVAS_FAKE_ENV_FILE", envFile)
+	t.Setenv("CLOUDSDK_K8SCNVS_FAKE_ENV_FILE", envFile)
 	source := newCloudExecTokenSource(preparation.Plans[0], fakeExecRuntime(path))
 	if _, err := source.Token(context.Background()); err != nil {
 		t.Fatal(err)
@@ -376,7 +376,7 @@ func TestCloudExecProcessBoundsAndMalformedOutput(t *testing.T) {
 		{mode: "malformed"},
 	} {
 		t.Run(test.mode, func(t *testing.T) {
-			t.Setenv("AWS_KUBECANVAS_FAKE_MODE", test.mode)
+			t.Setenv("AWS_K8SCNVS_FAKE_MODE", test.mode)
 			runtime := fakeExecRuntime(path)
 			if test.timeout {
 				runtime.timeout = 50 * time.Millisecond
@@ -429,7 +429,7 @@ func TestCloudExecRefreshWaiterCancellationDoesNotStartAnotherProcess(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AWS_KUBECANVAS_FAKE_MODE", "success")
+	t.Setenv("AWS_K8SCNVS_FAKE_MODE", "success")
 	runtime := fakeExecRuntime(path)
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -510,7 +510,7 @@ func TestCloudExecTransportAddsTokenOnlyToValidatedRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AWS_KUBECANVAS_FAKE_MODE", "success")
+	t.Setenv("AWS_K8SCNVS_FAKE_MODE", "success")
 	source := newCloudExecTokenSource(preparation.Plans[0], fakeExecRuntime(path))
 	var authorization string
 	base := execRoundTripperFunc(func(request *http.Request) (*http.Response, error) {

@@ -114,25 +114,25 @@ function startHelper(kind, binary, sessionFile, extraArgs = [], env = {}) {
   helpers.set(kind, { sessionFile })
 }
 
-if (process.env.KUBECANVAS_ENABLE_M5_HELPER === '1' || process.env.KUBECANVAS_ENABLE_CLUSTER_HELPER === '1') {
-  temporary = await mkdtemp(resolve(tmpdir(), 'kubecanvas-'))
+if (process.env.K8SCNVS_ENABLE_M5_HELPER === '1' || process.env.K8SCNVS_ENABLE_CLUSTER_HELPER === '1') {
+  temporary = await mkdtemp(resolve(tmpdir(), 'k8scnvs-'))
 }
-if (process.env.KUBECANVAS_ENABLE_M5_HELPER === '1') {
-  startHelper('m5', 'kubecanvas-helper', resolve(temporary, 'm5-session.json'))
+if (process.env.K8SCNVS_ENABLE_M5_HELPER === '1') {
+  startHelper('m5', 'k8scnvs-helper', resolve(temporary, 'm5-session.json'))
 }
-if (process.env.KUBECANVAS_ENABLE_CLUSTER_HELPER === '1') {
+if (process.env.K8SCNVS_ENABLE_CLUSTER_HELPER === '1') {
   const telemetry = []
   for (const [name, flag] of [
-    ['KUBECANVAS_PROMETHEUS_URL', '--telemetry-prometheus-url'],
-    ['KUBECANVAS_OTEL_URL', '--telemetry-opentelemetry-url'],
+    ['K8SCNVS_PROMETHEUS_URL', '--telemetry-prometheus-url'],
+    ['K8SCNVS_OTEL_URL', '--telemetry-opentelemetry-url'],
   ]) {
     if (process.env[name]) telemetry.push(flag, process.env[name])
   }
   const env = {}
-  for (const name of ['KUBECANVAS_AI_PROVIDER', 'KUBECANVAS_AI_MODEL', 'KUBECANVAS_AI_API_KEY']) {
+  for (const name of ['K8SCNVS_AI_PROVIDER', 'K8SCNVS_AI_MODEL', 'K8SCNVS_AI_API_KEY']) {
     if (process.env[name]) env[name] = process.env[name]
   }
-  startHelper('cluster', 'kubecanvas-cluster-helper', resolve(temporary, 'cluster-session.json'), telemetry, env)
+  startHelper('cluster', 'k8scnvs-cluster-helper', resolve(temporary, 'cluster-session.json'), telemetry, env)
 }
 
 async function privatePairing(helper) {
@@ -195,7 +195,7 @@ async function proxyRoute(path, token) {
 async function proxy(request, response, path) {
   let route
   try {
-    route = await proxyRoute(path, request.headers['x-kubecanvas-session'])
+    route = await proxyRoute(path, request.headers['x-k8scnvs-session'])
   } catch {
     json(response, 503, { error: { code: 'HELPER_UNAVAILABLE', message: 'Helper is unavailable.', retryable: true } })
     return
@@ -307,11 +307,11 @@ const server = createServer((request, response) => {
       }
       return
     }
-    if (url.pathname === '/__kubecanvas/helper-session') {
+    if (url.pathname === '/__k8scnvs/helper-session') {
       await pairing(request, response, helpers.get('m5'), 'HELPER_UNAVAILABLE')
       return
     }
-    if (url.pathname === '/__kubecanvas/cluster-session') {
+    if (url.pathname === '/__k8scnvs/cluster-session') {
       await pairing(request, response, helpers.get('cluster'), 'CLUSTER_UNAVAILABLE')
       return
     }
@@ -334,9 +334,9 @@ const server = createServer((request, response) => {
   })
 })
 server.on('error', () => {
-  console.error('KubeCanvas server failed to start.')
+  console.error('k8scnvs server failed to start.')
   void stop(1)
 })
 process.on('SIGINT', () => void stop(0))
 process.on('SIGTERM', () => void stop(0))
-server.listen(PORT, HOST, () => console.log(`KubeCanvas listening on ${ORIGIN}`))
+server.listen(PORT, HOST, () => console.log(`k8scnvs listening on ${ORIGIN}`))

@@ -12,8 +12,8 @@ import type {
   ObservedResource,
 } from './types'
 
-const PAIRING_PATH = '/__kubecanvas/cluster-session'
-const SESSION_STORAGE_KEY = 'kubecanvas-cluster-session-v1'
+const PAIRING_PATH = '/__k8scnvs/cluster-session'
+const SESSION_STORAGE_KEY = 'k8scnvs-cluster-session-v1'
 const MAX_PAIRING_OR_ERROR_JSON_BYTES = 64 * 1024
 const MAX_SNAPSHOT_JSON_BYTES = 9 * 1024 * 1024
 const MAX_RAW_SOURCE_BYTES = 8 * 1024 * 1024
@@ -94,7 +94,7 @@ let cachedPairing: ClusterPairing | undefined
 function unavailable(): ClusterError {
   return new ClusterError(
     'CLUSTER_UNAVAILABLE',
-    'Local cluster helper is unavailable. Start KubeCanvas with the cluster helper enabled.',
+    'Local cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.',
     true,
   )
 }
@@ -326,7 +326,7 @@ function postJson(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-KubeCanvas-Session': pairing.sessionToken,
+      'X-K8scnvs-Session': pairing.sessionToken,
     },
     body: JSON.stringify(body),
     signal,

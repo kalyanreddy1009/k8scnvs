@@ -537,7 +537,7 @@ func TestCancelledRenderRemovesFreshJobDirectory(t *testing.T) {
 
 func renderDirectorySnapshot(t *testing.T) map[string]bool {
 	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(os.TempDir(), "kubecanvas-render-*"))
+	matches, err := filepath.Glob(filepath.Join(os.TempDir(), "k8scnvs-render-*"))
 	if err != nil {
 		t.Fatal(err)
 	}

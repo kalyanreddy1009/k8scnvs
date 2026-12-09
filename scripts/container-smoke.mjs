@@ -3,7 +3,7 @@ import { request } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const IMAGE = 'kubecanvas:m7'
+const IMAGE = 'k8scnvs:m7'
 const ORIGIN = 'http://127.0.0.1:8080'
 const CREDENTIAL_CANARY = 'container-smoke-not-a-real-credential-7f3c9d'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -74,7 +74,7 @@ function assert(condition, message) {
 }
 
 function startContainer(environment = []) {
-  const name = `kubecanvas-m7-smoke-${process.pid}-${containers.size + 1}`
+  const name = `k8scnvs-m7-smoke-${process.pid}-${containers.size + 1}`
   const args = ['run', '--rm', '-d', '--name', name]
   for (const value of environment) args.push('--env', value)
   args.push('-p', '127.0.0.1:8080:8080', IMAGE)
@@ -107,7 +107,7 @@ async function checkHelperHealth(pairing) {
   const response = await http(`${pairing.url}/v1/health`, {
     Origin: ORIGIN,
     'Content-Type': 'application/json',
-    'X-KubeCanvas-Session': pairing.sessionToken,
+    'X-K8scnvs-Session': pairing.sessionToken,
   }, { method: 'POST', body: JSON.stringify({ version: 1 }) })
   assert(response.status === 200, `Proxied helper health returned HTTP ${response.status}.`)
   assert(response.headers['cache-control'] === 'no-store', 'Proxied helper health lost no-store.')
@@ -119,7 +119,7 @@ async function checkRejectedCloudPrepare(pairing) {
   const response = await http(`${pairing.url}/v1/cluster/exec/prepare`, {
     Origin: ORIGIN,
     'Content-Type': 'application/json',
-    'X-KubeCanvas-Session': pairing.sessionToken,
+    'X-K8scnvs-Session': pairing.sessionToken,
   }, { method: 'POST', body: JSON.stringify({ version: 1, kubeconfig: '' }) })
   assert(response.status === 400, `Proxied cloud prepare returned HTTP ${response.status} instead of rejecting an empty kubeconfig.`)
   assert(response.body.includes('INVALID_KUBECONFIG'), 'Proxied cloud prepare did not preserve the safe validation error.')
@@ -144,7 +144,7 @@ async function run() {
     const health = await http('/healthz')
     assert(health.status === 200 && health.headers['cache-control'] === 'no-store', 'Healthz did not return no-store JSON.')
     assert(JSON.parse(health.body).status === 'ok', 'Healthz did not report ok.')
-    for (const path of ['/__kubecanvas/helper-session', '/__kubecanvas/cluster-session']) {
+    for (const path of ['/__k8scnvs/helper-session', '/__k8scnvs/cluster-session']) {
       const disabled = await http(path, { 'Sec-Fetch-Site': 'same-origin' })
       assert(disabled.status === 404, `${path} was enabled by default.`)
     }
@@ -157,10 +157,10 @@ async function run() {
     await removeContainer(ordinary)
   }
 
-  const m5 = startContainer(['KUBECANVAS_ENABLE_M5_HELPER=1'])
+  const m5 = startContainer(['K8SCNVS_ENABLE_M5_HELPER=1'])
   try {
     await ready()
-    const pairing = await checkPairing('/__kubecanvas/helper-session', ORIGIN)
+    const pairing = await checkPairing('/__k8scnvs/helper-session', ORIGIN)
     await checkHelperHealth(pairing)
     const wrongMethod = await http('/v1/health')
     assert(wrongMethod.status === 405, 'The proxy accepted a non-POST helper route.')
@@ -172,14 +172,14 @@ async function run() {
   }
 
   const cluster = startContainer([
-    'KUBECANVAS_ENABLE_CLUSTER_HELPER=1',
-    'KUBECANVAS_AI_PROVIDER=openai',
-    'KUBECANVAS_AI_MODEL=container-smoke',
-    `KUBECANVAS_AI_API_KEY=${CREDENTIAL_CANARY}`,
+    'K8SCNVS_ENABLE_CLUSTER_HELPER=1',
+    'K8SCNVS_AI_PROVIDER=openai',
+    'K8SCNVS_AI_MODEL=container-smoke',
+    `K8SCNVS_AI_API_KEY=${CREDENTIAL_CANARY}`,
   ])
   try {
     await ready()
-    const pairing = await checkPairing('/__kubecanvas/cluster-session', ORIGIN)
+    const pairing = await checkPairing('/__k8scnvs/cluster-session', ORIGIN)
     await checkHelperHealth(pairing)
     await checkRejectedCloudPrepare(pairing)
     console.log('Cluster-only same-origin pairing, real proxied health, and rejected cloud prepare passed.')
@@ -188,20 +188,20 @@ async function run() {
   }
 
   const enabled = startContainer([
-    'KUBECANVAS_ENABLE_M5_HELPER=1',
-    'KUBECANVAS_ENABLE_CLUSTER_HELPER=1',
-    'KUBECANVAS_AI_PROVIDER=openai',
-    'KUBECANVAS_AI_MODEL=container-smoke',
-    `KUBECANVAS_AI_API_KEY=${CREDENTIAL_CANARY}`,
+    'K8SCNVS_ENABLE_M5_HELPER=1',
+    'K8SCNVS_ENABLE_CLUSTER_HELPER=1',
+    'K8SCNVS_AI_PROVIDER=openai',
+    'K8SCNVS_AI_MODEL=container-smoke',
+    `K8SCNVS_AI_API_KEY=${CREDENTIAL_CANARY}`,
   ])
   try {
     await ready()
     const pairings = [
-      await checkPairing('/__kubecanvas/helper-session', ORIGIN),
-      await checkPairing('/__kubecanvas/cluster-session', ORIGIN),
+      await checkPairing('/__k8scnvs/helper-session', ORIGIN),
+      await checkPairing('/__k8scnvs/cluster-session', ORIGIN),
     ]
     for (const pairing of pairings) await checkHelperHealth(pairing)
-    const forbidden = await http('/__kubecanvas/helper-session', {
+    const forbidden = await http('/__k8scnvs/helper-session', {
       Host: 'localhost:8080',
       'Sec-Fetch-Site': 'same-origin',
     })

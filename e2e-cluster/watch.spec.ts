@@ -8,7 +8,7 @@ function adminKubectl(args: string[]): void {
   const assets = process.env.KUBEBUILDER_ASSETS ?? (process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, 'kubebuilder-envtest', 'k8s', '1.37.0-windows-amd64')
     : undefined)
-  const adminKubeconfig = process.env.KUBECANVAS_ENVTEST_ADMIN_KUBECONFIG
+  const adminKubeconfig = process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG
   if (!assets || !adminKubeconfig) throw new Error('The envtest admin kubectl environment is not available.')
   const executable = join(assets, process.platform === 'win32' ? 'kubectl.exe' : 'kubectl')
   const result = spawnSync(executable, args, {
@@ -38,7 +38,7 @@ for (const theme of ['dark', 'light'] as const) {
       await openApp(page, theme)
       await importDesiredConfigMap(page, name)
       await page.getByRole('button', { name: 'Cluster Explorer', exact: true }).click()
-      await page.getByLabel('Choose kubeconfig file').setInputFiles(process.env.KUBECANVAS_ENVTEST_KUBECONFIG!)
+      await page.getByLabel('Choose kubeconfig file').setInputFiles(process.env.K8SCNVS_ENVTEST_KUBECONFIG!)
       await expect(page.getByText('Loaded 1 context without storing the kubeconfig.')).toBeVisible()
       await page.getByRole('button', { name: 'Read cluster snapshot', exact: true }).click()
       await expect(page.getByText('Observed 12 resources from the selected API server.')).toBeVisible()

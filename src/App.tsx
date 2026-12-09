@@ -23,7 +23,7 @@ const HelmExplorer = lazy(() => import('./components/HelmExplorer').then((module
 const ClusterExplorer = lazy(() => import('./components/ClusterExplorer').then((module) => ({ default: module.ClusterExplorer })))
 
 type Theme = 'dark' | 'light'
-const THEME_STORAGE_KEY = 'kubecanvas-theme'
+const THEME_STORAGE_KEY = 'k8scnvs-theme'
 
 function initialTheme(): Theme {
   try {
@@ -201,7 +201,7 @@ export default function App() {
       <div className="app-body">
         <NavigationRail destination={destination} onNavigate={navigate} />
         {destination === 'architecture' ? (
-        <main className="workbench" aria-label="KubeCanvas architecture workbench">
+        <main className="workbench" aria-label="k8scnvs architecture workbench">
           <ErrorBoundary>
             {showingLastValid && (
               <div className="stale-banner" role="alert">

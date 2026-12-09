@@ -163,7 +163,7 @@ test(`${theme}: all seven views share IDs, filters, boundaries, highlighting, an
   await view.selectOption('network')
   await expect.poll(() => page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects')
+      const request = indexedDB.open('k8scnvs-projects')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })

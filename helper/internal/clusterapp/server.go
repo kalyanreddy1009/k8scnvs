@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/validation"
-	"kubecanvas.local/helper/internal/cluster"
-	"kubecanvas.local/helper/internal/telemetry"
+	"k8scnvs.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/telemetry"
 )
 
 const (
@@ -315,7 +315,7 @@ func (server *Server) handlePreflight(writer http.ResponseWriter, request *http.
 	}
 	writer.Header().Set("Access-Control-Allow-Origin", server.origin)
 	writer.Header().Set("Access-Control-Allow-Methods", http.MethodPost)
-	writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-KubeCanvas-Session")
+	writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-K8scnvs-Session")
 	writer.Header().Set("Access-Control-Max-Age", "300")
 	writer.Header().Set("Vary", "Origin")
 	writer.WriteHeader(http.StatusNoContent)
@@ -326,7 +326,7 @@ func validPreflightHeaders(values []string) bool {
 	for _, value := range values {
 		for _, item := range strings.Split(value, ",") {
 			name := strings.ToLower(strings.TrimSpace(item))
-			if (name != "content-type" && name != "x-kubecanvas-session") || seen[name] {
+			if (name != "content-type" && name != "x-k8scnvs-session") || seen[name] {
 				return false
 			}
 			seen[name] = true
@@ -348,7 +348,7 @@ func (server *Server) authorize(writer http.ResponseWriter, request *http.Reques
 	}
 	writer.Header().Set("Access-Control-Allow-Origin", server.origin)
 	writer.Header().Set("Vary", "Origin")
-	tokens := request.Header.Values("X-KubeCanvas-Session")
+	tokens := request.Header.Values("X-K8scnvs-Session")
 	if len(tokens) != 1 {
 		return http.StatusUnauthorized, failure("UNAUTHORIZED", "session authentication failed")
 	}

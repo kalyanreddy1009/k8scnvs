@@ -6,7 +6,7 @@ async function openExplorer(page: Page, theme: 'dark' | 'light') {
   await openApp(page, theme)
   await page.getByRole('button', { name: 'Helm Explorer', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Helm and Kustomize', exact: true })).toBeVisible()
-  await expect(page.getByText('Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Local rendering helper is unavailable. Start k8scnvs with the helper enabled.', { exact: true })).toHaveCount(0)
 }
 
 async function compareAndCheck(page: Page, from: string, to: string) {

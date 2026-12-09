@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"kubecanvas.local/helper/internal/cluster"
-	"kubecanvas.local/helper/internal/telemetry"
+	"k8scnvs.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/telemetry"
 )
 
 const (

@@ -510,7 +510,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       {helperState === 'unavailable' && (
         <div className="stale-banner" role="status">
           <AlertTriangle size={17} aria-hidden="true" />
-          <span>Cluster helper is unavailable. Start KubeCanvas with the cluster helper enabled.</span>
+          <span>Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.</span>
         </div>
       )}
       <section className="cluster-connection" aria-label="Cluster connection">

@@ -1,7 +1,7 @@
 import type { Monaco } from '@monaco-editor/react'
 
 export function defineThemes(instance: Monaco) {
-  instance.editor.defineTheme('kubecanvas-dark', {
+  instance.editor.defineTheme('k8scnvs-dark', {
     base: 'vs-dark',
     inherit: true,
     rules: [
@@ -27,7 +27,7 @@ export function defineThemes(instance: Monaco) {
       'editorWidget.border': '#30353E',
     },
   })
-  instance.editor.defineTheme('kubecanvas-light', {
+  instance.editor.defineTheme('k8scnvs-light', {
     base: 'vs',
     inherit: true,
     rules: [

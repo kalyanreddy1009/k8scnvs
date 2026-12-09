@@ -14,9 +14,9 @@ export default async function globalTeardown() {
     if (child.exitCode === null) child.kill('SIGKILL')
   }
   if (directory) await rm(directory, { recursive: true, force: true })
-  delete process.env.KUBECANVAS_ENVTEST_KUBECONFIG
-  delete process.env.KUBECANVAS_ENVTEST_ADMIN_KUBECONFIG
-  delete process.env.KUBECANVAS_ENVTEST_CONTEXT
+  delete process.env.K8SCNVS_ENVTEST_KUBECONFIG
+  delete process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG
+  delete process.env.K8SCNVS_ENVTEST_CONTEXT
   delete (globalThis as Record<string, unknown>).__m6EnvtestProcess
   delete (globalThis as Record<string, unknown>).__m6EnvtestDirectory
 }

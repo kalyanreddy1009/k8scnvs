@@ -9,7 +9,7 @@ import {
 const jobId = '11111111-1111-4111-8111-111111111111'
 const sessionToken = '0123456789abcdef0123456789abcdef'
 const helperUrl = 'http://127.0.0.1:43123'
-const storageKey = 'kubecanvas-helper-session-v1'
+const storageKey = 'k8scnvs-helper-session-v1'
 const files = [{ path: 'chart/Chart.yaml', source: 'name: chart-source-canary\n' }]
 const helm = {
   root: 'chart',
@@ -79,11 +79,11 @@ describe('helper pairing', () => {
     expect(error).toBeInstanceOf(HelperError)
     expect(error).toMatchObject({
       code: 'HELPER_UNAVAILABLE',
-      message: 'Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.',
+      message: 'Local rendering helper is unavailable. Start k8scnvs with the helper enabled.',
       retryable: true,
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith('/__kubecanvas/helper-session', {
+    expect(fetchMock).toHaveBeenCalledWith('/__k8scnvs/helper-session', {
       method: 'GET',
       credentials: 'same-origin',
       signal: expect.any(AbortSignal),
@@ -280,7 +280,7 @@ describe('helper requests', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).headers).not.toHaveProperty('Origin')
@@ -316,7 +316,7 @@ describe('helper requests', () => {
     await checkHelperHealth()
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__kubecanvas/helper-session')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__k8scnvs/helper-session')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`${helperUrl}/v1/health`)
     expect(fetchMock.mock.calls[2]?.[0]).toBe(`${helperUrl}/v1/health`)
     expect(requestBody(fetchMock, 1)).toEqual({ version: 1 })
@@ -345,9 +345,9 @@ describe('helper requests', () => {
     await renderWithHelper({ files, helm })
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/helper-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/helper-session')
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
-      headers: { 'X-KubeCanvas-Session': replacementToken },
+      headers: { 'X-K8scnvs-Session': replacementToken },
     })
   })
 
@@ -368,7 +368,7 @@ describe('helper requests', () => {
     await renderWithHelper({ files, helm })
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/helper-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/helper-session')
   })
 
   it.each([401, 403])('reports health auth status %s as unavailable and clears stale pairing', async (status) => {
@@ -383,7 +383,7 @@ describe('helper requests', () => {
 
     expect(error).toMatchObject({
       code: 'HELPER_UNAVAILABLE',
-      message: 'Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.',
+      message: 'Local rendering helper is unavailable. Start k8scnvs with the helper enabled.',
       retryable: true,
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -524,7 +524,7 @@ describe('helper requests', () => {
     const secret = 'abort-source-secret-canary'
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/helper-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/helper-session') return response(pairingResponse())
       if (url.endsWith('/v1/render/helm')) {
         controller.abort()
         throw new DOMException(`Aborted ${secret} ${sessionToken}`, 'AbortError')
@@ -567,7 +567,7 @@ describe('helper requests', () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/helper-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/helper-session') return response(pairingResponse())
       if (url.endsWith('/v1/render/helm')) {
         controller.abort()
         throw new DOMException('Aborted', 'AbortError')

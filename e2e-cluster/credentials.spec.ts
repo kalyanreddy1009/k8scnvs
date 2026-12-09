@@ -15,9 +15,9 @@ interface TokenFixture {
 
 function names(theme: string) {
   return {
-    serviceAccount: `kubecanvas-token-${theme}`,
-    roleBinding: `kubecanvas-token-${theme}`,
-    clusterRoleBinding: `kubecanvas-token-${theme}`,
+    serviceAccount: `k8scnvs-token-${theme}`,
+    roleBinding: `k8scnvs-token-${theme}`,
+    clusterRoleBinding: `k8scnvs-token-${theme}`,
   }
 }
 
@@ -25,7 +25,7 @@ function adminKubectl(args: string[], input?: string): string {
   const assets = process.env.KUBEBUILDER_ASSETS ?? (process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, 'kubebuilder-envtest', 'k8s', '1.37.0-windows-amd64')
     : undefined)
-  const adminKubeconfig = process.env.KUBECANVAS_ENVTEST_ADMIN_KUBECONFIG
+  const adminKubeconfig = process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG
   if (!assets || !adminKubeconfig) throw new Error('The envtest admin kubectl environment is not available.')
   const executable = join(assets, process.platform === 'win32' ? 'kubectl.exe' : 'kubectl')
   const result = spawnSync(executable, args, {
@@ -54,14 +54,14 @@ async function createTokenFixture(theme: string): Promise<TokenFixture> {
         kind: 'RoleBinding',
         metadata: { name: fixtureNames.roleBinding, namespace: 'default' },
         subjects: [subject],
-        roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'Role', name: 'kubecanvas-reader' },
+        roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'Role', name: 'k8scnvs-reader' },
       },
       {
         apiVersion: 'rbac.authorization.k8s.io/v1',
         kind: 'ClusterRoleBinding',
         metadata: { name: fixtureNames.clusterRoleBinding },
         subjects: [subject],
-        roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'kubecanvas-envtest-discovery' },
+        roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'k8scnvs-envtest-discovery' },
       },
     ],
   }))
@@ -70,7 +70,7 @@ async function createTokenFixture(theme: string): Promise<TokenFixture> {
   ]).trim()
   if (!token) throw new Error('The envtest TokenRequest returned no token.')
 
-  const adminKubeconfig = process.env.KUBECANVAS_ENVTEST_ADMIN_KUBECONFIG!
+  const adminKubeconfig = process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG!
   const config = parse(await readFile(adminKubeconfig, 'utf8')) as {
     clusters?: Array<{ cluster?: { server?: string; 'certificate-authority-data'?: string } }>
   }

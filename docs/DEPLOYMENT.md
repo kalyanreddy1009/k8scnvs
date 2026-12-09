@@ -1,6 +1,6 @@
 # Install, run, and troubleshoot
 
-KubeCanvas is local-first. Ordinary editing, learning, simulation, and exports do not require a cluster, helper, account, or AI key. Use only the optional components you need.
+k8scnvs is local-first. Ordinary editing, learning, simulation, and exports do not require a cluster, helper, account, or AI key. Use only the optional components you need.
 
 ## Local application
 
@@ -50,22 +50,22 @@ Set these only when starting the cluster helper:
 
 | Variable | Purpose | Example |
 | --- | --- | --- |
-| `KUBECANVAS_PROMETHEUS_URL` | Prometheus HTTP API | `http://127.0.0.1:9090` |
-| `KUBECANVAS_OTEL_URL` | OpenTelemetry Collector Prometheus exporter | `http://127.0.0.1:19090` |
+| `K8SCNVS_PROMETHEUS_URL` | Prometheus HTTP API | `http://127.0.0.1:9090` |
+| `K8SCNVS_OTEL_URL` | OpenTelemetry Collector Prometheus exporter | `http://127.0.0.1:19090` |
 
 Each must be an exact HTTP(S) literal-loopback origin with an explicit port. Requests cannot choose another destination. Bash example:
 
 ```sh
-KUBECANVAS_PROMETHEUS_URL=http://127.0.0.1:9090 \
-KUBECANVAS_OTEL_URL=http://127.0.0.1:19090 \
+K8SCNVS_PROMETHEUS_URL=http://127.0.0.1:9090 \
+K8SCNVS_OTEL_URL=http://127.0.0.1:19090 \
 npm run cluster:dev -- --host 127.0.0.1 --port 5173
 ```
 
 PowerShell example:
 
 ```powershell
-$env:KUBECANVAS_PROMETHEUS_URL = 'http://127.0.0.1:9090'
-$env:KUBECANVAS_OTEL_URL = 'http://127.0.0.1:19090'
+$env:K8SCNVS_PROMETHEUS_URL = 'http://127.0.0.1:9090'
+$env:K8SCNVS_OTEL_URL = 'http://127.0.0.1:19090'
 npm run cluster:dev -- --host 127.0.0.1 --port 5173
 ```
 
@@ -73,10 +73,10 @@ No series, empty points, and provider failure are not presented as healthy zero 
 
 ### Environment-only AI
 
-AI is disabled unless the helper starts with both `KUBECANVAS_AI_PROVIDER` and `KUBECANVAS_AI_MODEL`. Provider values are `ollama` or `openai`.
+AI is disabled unless the helper starts with both `K8SCNVS_AI_PROVIDER` and `K8SCNVS_AI_MODEL`. Provider values are `ollama` or `openai`.
 
-- Ollama uses fixed `http://127.0.0.1:11434`; `KUBECANVAS_AI_API_KEY` must be absent.
-- OpenAI uses fixed HTTPS `https://api.openai.com:443`; set `KUBECANVAS_AI_API_KEY` directly in the trusted helper process environment.
+- Ollama uses fixed `http://127.0.0.1:11434`; `K8SCNVS_AI_API_KEY` must be absent.
+- OpenAI uses fixed HTTPS `https://api.openai.com:443`; set `K8SCNVS_AI_API_KEY` directly in the trusted helper process environment.
 - There is no configurable production AI destination override.
 
 Set a key without writing it into the repository, Docker build arguments, documentation, screenshots, or command output. For example, after setting it through your operating system's approved secret mechanism, pass only the variable name in container commands. Environment values may still be visible to local administrators and process/container inspection.
@@ -103,8 +103,8 @@ GitHub-hosted execution, real GKE/EKS, live AI, exhaustive accessibility, and cr
 | Helm/Kustomize helper unavailable | Start with `npm run helper:dev`; remote-only content remains intentionally unsupported. |
 | Kubeconfig rejected | Use an inline CA and inline/token credentials, an HTTPS server without userinfo/query/fragment, and no proxy, impersonation, host credential paths, Exec, or AuthProvider unless the specific M7 cloud path explicitly allows it. |
 | Token expired or unauthorized | Create a fresh short-lived TokenRequest token and reconnect. Check namespace, RBAC verbs, and API server/CA selection; do not switch to a long-lived legacy Secret token. |
-| Some observed kinds are missing | Check restrictive RBAC and snapshot warnings. KubeCanvas does not invent inaccessible resources. Secret resources are always excluded. |
+| Some observed kinds are missing | Check restrictive RBAC and snapshot warnings. k8scnvs does not invent inaccessible resources. Secret resources are always excluded. |
 | Telemetry unavailable | Verify the exact loopback origin and explicit port at helper startup. In a container, loopback is inside that container. |
 | AI unavailable | Verify provider/model environment, fixed destination, and key rules. Port 11434 must be available for the private AI fixture during its E2E suite; reviewer/user manages any real Ollama listener. |
 | Performance check fails | Preserve the raw result and CPU profile. Do not loosen the assertion; rerun without unrelated load and report every measurement. |
-| Secrets are not saved | This is the default-deny boundary. Opt-in persistence and exports are separate decisions; KubeCanvas is not encrypted credential storage. |
+| Secrets are not saved | This is the default-deny boundary. Opt-in persistence and exports are separate decisions; k8scnvs is not encrypted credential storage. |

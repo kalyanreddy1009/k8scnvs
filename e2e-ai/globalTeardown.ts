@@ -12,7 +12,7 @@ export default async function globalTeardown() {
       await fixtureCleanup?.()
     } finally {
       delete globals.__m6AIFixtureCleanup
-      delete process.env.KUBECANVAS_AI_E2E_CAPTURE
+      delete process.env.K8SCNVS_AI_E2E_CAPTURE
       await envtestTeardown()
     }
   }

@@ -21,7 +21,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	otelmetric "go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 type ready struct {
@@ -86,7 +86,7 @@ func run() error {
 			sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: []float64{0.01, 0.1, 1}}},
 		)),
 	)
-	meter := meterProvider.Meter("kubecanvas/m6-playwright")
+	meter := meterProvider.Meter("k8scnvs/m6-playwright")
 	otelCounter, err := meter.Int64Counter("m6_otel_requests", otelmetric.WithDescription("M6 Playwright OTLP request observations."))
 	if err != nil {
 		return fmt.Errorf("OTel counter: %w", err)

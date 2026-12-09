@@ -7,7 +7,7 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - **Installed:** `fflate@0.8.3`.
 - **Licence:** MIT, verified in `node_modules/fflate/LICENSE` (copyright 2026 Arjun Barrett).
 - **Purpose:** streaming ZIP decompression with actual output, ratio, path, and entry limits. Archive-declared sizes are not used for enforcement.
-- **Measured production cost:** `dist/assets/archives-N0GOlbXV.js`, **9,936 raw bytes / 4,471 gzip bytes**, using zlib gzip level 9. The chunk also contains KubeCanvas ingestion validation, so this is the complete lazy ingestion cost rather than a claim about fflate alone.
+- **Measured production cost:** `dist/assets/archives-N0GOlbXV.js`, **9,936 raw bytes / 4,471 gzip bytes**, using zlib gzip level 9. The chunk also contains k8scnvs ingestion validation, so this is the complete lazy ingestion cost rather than a claim about fflate alone.
 - **Initial-entry impact:** the archive chunk has `initial: false`; it is loaded only for folder/ZIP import. Initial entry JavaScript at this measurement was 6,306,795 raw bytes / 1,708,745 gzip bytes, compared with the pre-M2 baseline of 6,280,893 / 1,702,160. This entry difference includes earlier M2 features and is not attributed to fflate.
 - **Evidence:** `docs/m2-task5.json`, generated after `npm run build -- --logLevel error` with `node scripts/measure-m2.mjs --output docs/m2-task5.json`.
 
@@ -16,7 +16,7 @@ Only dependencies explicitly approved for M2 may be added. Any further runtime d
 - **Installed:** `ajv@8.20.0`.
 - **Licence:** MIT, from the approved package metadata and bundled package licence.
 - **Purpose:** actual JSON-schema validation for bundled Kubernetes resources; no runtime schema downloads.
-- **Measured production cost:** `dist/assets/schema-N6t3V0kl.js`, **123,125 raw bytes / 36,945 gzip bytes**, containing Ajv and KubeCanvas schema integration. It is `initial: false` and loads only for schema validation/completion.
+- **Measured production cost:** `dist/assets/schema-N6t3V0kl.js`, **123,125 raw bytes / 36,945 gzip bytes**, containing Ajv and k8scnvs schema integration. It is `initial: false` and loads only for schema validation/completion.
 - **Bundled schema chunks:** Deployment **332,631 raw / 50,283 gzip bytes**; Pod **367,247 / 54,185**; Service **33,873 / 9,157**. Each is `initial: false` and loads only for its resource kind. Total task 6 lazy cost is **856,876 raw / 150,570 gzip bytes**.
 - **Schema provenance:** Kubernetes v1.34.12 standalone-strict schemas from `yannh/kubernetes-json-schema`, pinned to commit `e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1`; Apache-2.0 licence included at `src/schema/schemas/UPSTREAM-LICENSE.txt`.
 - **Evidence:** `docs/m2-task6.json` and `src/schema/README.md`.
@@ -100,4 +100,4 @@ Envtest assets are at `%LOCALAPPDATA%\kubebuilder-envtest\k8s\1.37.0-windows-amd
 
 - **Installed through the existing Monaco dependency:** `dompurify@3.5.1`, Apache-2.0, using the root npm `overrides` field. Monaco remains `monaco-editor@0.58.0`; no direct dependency was added and the suggested breaking Monaco downgrade was not used.
 - **Reason:** Monaco pins 3.4.17, which the final audit reported with one moderate and one high SAFE_FOR_TEMPLATES advisory. Version 3.5.1 is the patched compatible transitive release.
-- **Verification:** `npm ls dompurify monaco-editor` shows 3.5.1 `overridden`; `npm audit --omit=dev` reports **0 vulnerabilities**. All 409 unit tests, typecheck/lint/build, and both real-Monaco schema workflows pass. Initial entry remains **244,716 gzip bytes**. KubeCanvas does not render Secret or manifest content as HTML.
+- **Verification:** `npm ls dompurify monaco-editor` shows 3.5.1 `overridden`; `npm audit --omit=dev` reports **0 vulnerabilities**. All 409 unit tests, typecheck/lint/build, and both real-Monaco schema workflows pass. Initial entry remains **244,716 gzip bytes**. k8scnvs does not render Secret or manifest content as HTML.

@@ -17,9 +17,9 @@ if (host !== '127.0.0.1' || !/^\d+$/.test(port)) {
 }
 
 const origin = `http://${host}:${port}`
-const temporary = mkdtempSync(join(tmpdir(), 'kubecanvas-cluster-'))
+const temporary = mkdtempSync(join(tmpdir(), 'k8scnvs-cluster-'))
 const sessionFile = join(temporary, 'session.json')
-const helperBinary = join(temporary, process.platform === 'win32' ? 'kubecanvas-cluster-helper.exe' : 'kubecanvas-cluster-helper')
+const helperBinary = join(temporary, process.platform === 'win32' ? 'k8scnvs-cluster-helper.exe' : 'k8scnvs-cluster-helper')
 let helper
 let vite
 let stopping = false
@@ -41,7 +41,7 @@ process.on('exit', () => {
   if (!stopping) cleanup()
 })
 
-const built = spawnSync('go', ['build', '-o', helperBinary, './cmd/kubecanvas-cluster-helper'], {
+const built = spawnSync('go', ['build', '-o', helperBinary, './cmd/k8scnvs-cluster-helper'], {
   cwd: resolve('helper'),
   stdio: 'inherit',
 })
@@ -49,8 +49,8 @@ if (built.status !== 0) stop(built.status ?? 1)
 
 const helperArgs = ['--origin', origin, '--session-file', sessionFile]
 for (const [environmentName, flag] of [
-  ['KUBECANVAS_PROMETHEUS_URL', '--telemetry-prometheus-url'],
-  ['KUBECANVAS_OTEL_URL', '--telemetry-opentelemetry-url'],
+  ['K8SCNVS_PROMETHEUS_URL', '--telemetry-prometheus-url'],
+  ['K8SCNVS_OTEL_URL', '--telemetry-opentelemetry-url'],
 ]) {
   const destination = process.env[environmentName]
   if (destination) helperArgs.push(flag, destination)
@@ -70,8 +70,8 @@ if (!existsSync(sessionFile)) stop(1)
 vite = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), ...args], {
   env: {
     ...process.env,
-    KUBECANVAS_CLUSTER_SESSION_FILE: sessionFile,
-    KUBECANVAS_CLUSTER_ORIGIN: origin,
+    K8SCNVS_CLUSTER_SESSION_FILE: sessionFile,
+    K8SCNVS_CLUSTER_ORIGIN: origin,
   },
   stdio: 'inherit',
 })

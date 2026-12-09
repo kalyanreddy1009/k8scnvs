@@ -16,7 +16,7 @@ COPY helper/cmd ./cmd
 COPY helper/internal ./internal
 RUN mkdir -p /out && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ \
-      ./cmd/kubecanvas-helper ./cmd/kubecanvas-cluster-helper
+      ./cmd/k8scnvs-helper ./cmd/k8scnvs-cluster-helper
 
 FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS runtime
 ENV NODE_ENV=production

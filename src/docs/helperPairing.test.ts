@@ -13,7 +13,7 @@ afterEach(async () => {
 })
 
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-pairing-test-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-pairing-test-'))
   directories.push(directory)
   const sessionFile = join(directory, 'session.json')
   await writeFile(sessionFile, JSON.stringify({ origin, url: 'http://127.0.0.1:43123', sessionToken: token }))
@@ -62,7 +62,7 @@ describe('development helper pairing', () => {
   })
 
   it('fails closed without exposing a session-file read error', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-pairing-test-'))
+    const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-pairing-test-'))
     directories.push(directory)
     const missing = join(directory, 'missing.json')
     const response = request(createHelperPairingMiddleware(missing, origin))

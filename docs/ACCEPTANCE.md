@@ -2,7 +2,7 @@
 
 ## Decision
 
-**M1 is complete.** All 20 required items have implementation and test evidence. This is not a claim that the full KubeCanvas product or later milestones are complete.
+**M1 is complete.** All 20 required items have implementation and test evidence. This is not a claim that the full k8scnvs product or later milestones are complete.
 
 | Run metadata | Value |
 | --- | --- |
@@ -12,7 +12,7 @@
 | OS / browser | Windows x64; Playwright Chromium at 375, 768, and 1280 px in dark/light themes |
 | Unit/integration result | 13 files, 97 tests passed |
 | Browser result | 18 Playwright tests passed |
-| Visual evidence | `docs/kubecanvas-dark.png`, `docs/kubecanvas-light.png` |
+| Visual evidence | `docs/k8scnvs-dark.png`, `docs/k8scnvs-light.png` |
 
 ## Item evidence
 
@@ -274,7 +274,7 @@ M3 carry-over is also complete: independent tasks 3/4 review drove failing-first
 | Scaling, failure, and configuration errors | Real-engine scaling/container/selector diffs, controller-backed replacement, selector/port/namespace/reference/key/resource/image scenarios. Standalone or observed Pods cannot invent replacement; invalid/stale input is blocked. |
 | Scheduling, networking, and storage | Actual candidate/blocker fields, request paths, ports/backends, claims/classes/mounts, and declared binding intent. Live capacity, scoring, traffic, attachment, and topology remain unknown. |
 | Complete curriculum | All 8 beginner, 10 intermediate, and 9 advanced modules have real YAML and all eight parts. Every experiment/challenge is validated by actual analysis. Gateway/mesh uses weighted intent, GitOps compares desired snapshots, and east/west contexts stay isolated. |
-| Progress and learning export | Sanitized lesson/part/answer IDs and completion persist by project with per-lesson/global reset and reload/resume. `kubecanvas-learning-v1` contains no source, simulation, or Secret values. |
+| Progress and learning export | Sanitized lesson/part/answer IDs and completion persist by project with per-lesson/global reset and reload/resume. `k8scnvs-learning-v1` contains no source, simulation, or Secret values. |
 | Labs and real change summaries | Dedicated lesson variants preserve Architecture source. What changed compares actual nodes, edges, replicas, containers, validation, and recursive field paths while omitting scalar values. Both labs reuse real Monaco/GraphCanvas/Inspector. |
 | Independent review | Initial M4 review found no critical/high and four medium findings. `125382c` and `88422c4` closed all findings plus threshold selector accounting. Final verdict: **no critical, high, or medium findings remain**. |
 
@@ -384,9 +384,9 @@ forbiddenLanguages: []
 forbiddenWorkers: []
 
 npm run test:go
-? kubecanvas.local/helper/cmd/kubecanvas-helper [no test files]
-ok kubecanvas.local/helper/internal/app
-ok kubecanvas.local/helper/internal/isolate
+? k8scnvs.local/helper/cmd/k8scnvs-helper [no test files]
+ok k8scnvs.local/helper/internal/app
+ok k8scnvs.local/helper/internal/isolate
 
 npm run vet:go
 (no output, exit 0)

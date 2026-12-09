@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<
             type="button"
             onClick={() => window.location.reload()}
           >
-            Reload KubeCanvas
+            Reload k8scnvs
           </button>
         </div>
       )

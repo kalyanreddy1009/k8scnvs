@@ -58,7 +58,7 @@ func TestStartHelperWritesPrivatePairingWithoutSecretLogs(t *testing.T) {
 
 	request, _ := http.NewRequest(http.MethodPost, session.URL+"/v1/health", strings.NewReader(`{"version":1}`))
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", session.SessionToken)
+	request.Header.Set("X-K8scnvs-Session", session.SessionToken)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := (&http.Client{Transport: &http.Transport{}}).Do(request)
 	if err != nil {

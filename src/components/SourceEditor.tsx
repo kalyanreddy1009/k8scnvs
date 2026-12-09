@@ -154,14 +154,14 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
           startColumn: Math.min(startColumn, maxColumn),
           endLineNumber: startLineNumber,
           endColumn: Math.min(Math.max(startColumn + 1, 2), maxColumn),
-          source: 'KubeCanvas structural analysis',
+          source: 'k8scnvs structural analysis',
         }
       },
     )
-    monaco.editor.setModelMarkers(model, 'kubecanvas', markers)
+    monaco.editor.setModelMarkers(model, 'k8scnvs', markers)
     return () => {
       if (!model.isDisposed()) {
-        monaco.editor.setModelMarkers(model, 'kubecanvas', [])
+        monaco.editor.setModelMarkers(model, 'k8scnvs', [])
       }
     }
   }, [diagnostics, schemaDiagnostics, editorInstance, fileName])
@@ -227,10 +227,10 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         aria-labelledby={`file-tab-${activeFileId}`}
       >
         <Editor
-          path={`inmemory://kubecanvas-workspace/${activeFileId}/${fileName}`}
+          path={`inmemory://k8scnvs-workspace/${activeFileId}/${fileName}`}
           language="yaml"
           value={source}
-          theme={theme === 'dark' ? 'kubecanvas-dark' : 'kubecanvas-light'}
+          theme={theme === 'dark' ? 'k8scnvs-dark' : 'k8scnvs-light'}
           options={editorOptions}
           beforeMount={beforeMount}
           onMount={onMount}

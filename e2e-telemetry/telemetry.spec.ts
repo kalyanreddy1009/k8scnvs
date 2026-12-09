@@ -21,7 +21,7 @@ const providerCases = [
 async function openObservedSnapshot(page: Page, theme: 'dark' | 'light') {
   await openApp(page, theme)
   await page.getByRole('button', { name: 'Cluster Explorer', exact: true }).click()
-  await page.getByLabel('Choose kubeconfig file').setInputFiles(process.env.KUBECANVAS_ENVTEST_KUBECONFIG!)
+  await page.getByLabel('Choose kubeconfig file').setInputFiles(process.env.K8SCNVS_ENVTEST_KUBECONFIG!)
   await expect(page.getByText('Loaded 1 context without storing the kubeconfig.')).toBeVisible()
   await page.getByRole('button', { name: 'Read cluster snapshot', exact: true }).click()
   await expect(page.getByText('Observed 12 resources from the selected API server.')).toBeVisible()
@@ -38,7 +38,7 @@ async function selectProvider(page: Page, provider: TelemetryProviderId) {
   await expect(selector.locator('option')).toHaveCount(2)
   await selector.selectOption(provider)
   await expect(selector).toHaveValue(provider)
-  await expect(page.locator('.telemetry-destination code')).toHaveText(process.env.KUBECANVAS_M6_PROMETHEUS_ORIGIN!)
+  await expect(page.locator('.telemetry-destination code')).toHaveText(process.env.K8SCNVS_M6_PROMETHEUS_ORIGIN!)
 }
 
 async function runRangeQuery(page: Page, query: string) {

@@ -28,10 +28,10 @@ export function YamlInputEditor({ modelKey, fileName, source, theme, onChange }:
   return (
     <section className="render-source-editor" aria-label="Render input editor">
       <Editor
-        path={`inmemory://kubecanvas-render/${modelKey}/${fileName}`}
+        path={`inmemory://k8scnvs-render/${modelKey}/${fileName}`}
         language="yaml"
         value={source}
-        theme={`kubecanvas-${theme}`}
+        theme={`k8scnvs-${theme}`}
         beforeMount={defineThemes}
         options={{ ...options, ariaLabel: 'Values and render input YAML editor' }}
         onChange={(value) => onChange(value ?? '')}

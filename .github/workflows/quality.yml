@@ -187,7 +187,7 @@ jobs:
       - name: Build container image
         if: hashFiles('Dockerfile') != ''
         shell: bash
-        run: docker build -t kubecanvas:m7 .
+        run: docker build -t k8scnvs:m7 .
 
       - name: Smoke test container image
         if: hashFiles('Dockerfile') != ''
@@ -199,7 +199,7 @@ jobs:
         shell: bash
         run: |
           status=0
-          kind delete cluster --name kubecanvas-m6 || status=1
+          kind delete cluster --name k8scnvs-m6 || status=1
           container_ids="$(docker ps --all --quiet)"
           if [ -n "$container_ids" ]; then
             docker rm --force $container_ids || status=1

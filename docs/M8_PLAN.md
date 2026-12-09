@@ -75,7 +75,7 @@ The product is **k8scnvs**. The repo, the image and the product brand are all `k
 
 - `LICENSE` contains the exact AGPL-3.0 text. The SPDX identifier is `AGPL-3.0-only`.
 - `COMMERCIAL-LICENSE.md` explains in plain language who needs a commercial licence and how to request one: companies that change k8scnvs, ship it inside their own product, or offer it as a hosted service, and do not want to publish their source code under the AGPL. Commercial contact goes through GitHub (an issue template or the owner's GitHub profile). Never use the owner's private email unless the owner provides one for this.
-- `NOTICE` names k8scnvs (KubeCanvas), says "Copyright 2026 kalyanreddy1009", and says it is dual-licensed under AGPL-3.0-only or a commercial licence.
+- `NOTICE` names k8scnvs (k8scnvs), says "Copyright 2026 kalyanreddy1009", and says it is dual-licensed under AGPL-3.0-only or a commercial licence.
 - `"license": "AGPL-3.0-only"` in package.json.
 - Each source file carries an SPDX header: `SPDX-License-Identifier: AGPL-3.0-only` (TS, MJS and Go). Generated and vendored files are exempt.
 - `CONTRIBUTING.md` requires agreeing to a contributor licence agreement (`CLA.md`, which grants the owner the right to relicense contributions commercially). The pull request template includes a CLA checkbox. Contributors must also sign off (DCO) with `Signed-off-by`.
@@ -84,13 +84,13 @@ The product is **k8scnvs**. The repo, the image and the product brand are all `k
 - README: a licence badge, a "License and commercial use" section, and a link to COMMERCIAL-LICENSE.md.
 - `check-docs` fails if any of LICENSE, NOTICE, COMMERCIAL-LICENSE.md, CLA.md or the package.json licence field is missing or inconsistent, or if a source file has no SPDX header.
 
-## Rename: KubeCanvas → k8scnvs (decided 2026-12-09)
+## Rename: k8scnvs → k8scnvs (decided 2026-12-09)
 
 The product's display name everywhere is **k8scnvs**, all lower case, even at the start of a sentence. A display name with a capital letter is not used.
 
 - Rename every user-facing string: UI text such as the title bar, header, About, onboarding and the learning lab; page `<title>`; manifest and package names; helper CLI names and help output; log prefixes users can see; container labels; and all docs, diagrams, SVG art and the README.
-- Rename the code identifiers that carry the name (for example `kubecanvas` in package names, the localStorage or IndexedDB keys, file names, env vars, Go module paths) only where it is safe to do so. Persisted keys (IndexedDB, localStorage, project file format) need a migration that reads the old `kubecanvas*` keys once, so existing users keep their projects. Add tests for the migration.
-- Env vars: accept the new `K8SCNVS_*` name, and keep reading the old `KUBECANVAS_*` name as a deprecated fallback with a warning for one release.
+- Rename the code identifiers that carry the name (for example `k8scnvs` in package names, the localStorage or IndexedDB keys, file names, env vars, Go module paths) only where it is safe to do so. Persisted keys (IndexedDB, localStorage, project file format) need a migration that reads the old `k8scnvs*` keys once, so existing users keep their projects. Add tests for the migration.
+- Env vars: rename to `K8SCNVS_*` without a fallback. The product has never been released, so there are no external users to break.
 - Keep the old name only in CHANGELOG history and in migration code and tests.
-- `check-docs` fails if "KubeCanvas" appears outside an allow-list (CHANGELOG and migration code and tests).
+- `check-docs` fails if "k8scnvs" appears outside an allow-list (CHANGELOG and migration code and tests).
 - Commit the rename on its own as `refactor: rename product to k8scnvs`, before the docs and art commits, so later work uses the new name.

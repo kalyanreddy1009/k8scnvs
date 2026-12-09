@@ -17,7 +17,7 @@ import (
 
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"kubecanvas.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/cluster"
 )
 
 const (
@@ -59,7 +59,7 @@ func TestHealthAuthenticationAndRouteBoundary(t *testing.T) {
 					request.Host = test.host
 				}
 				request.Header.Set("Origin", test.origin)
-				request.Header.Set("X-KubeCanvas-Session", test.token)
+				request.Header.Set("X-K8scnvs-Session", test.token)
 				request.Header.Set("Content-Type", test.contentType)
 			})
 			if response.StatusCode < 400 {
@@ -76,7 +76,7 @@ func TestExactSafePreflight(t *testing.T) {
 	_, testServer, client := newTestServer(t, ServerConfig{})
 	for _, route := range []string{"/v1/health", "/v1/cluster/contexts", "/v1/cluster/exec/prepare", "/v1/cluster/snapshot", "/v1/cluster/watch", "/v1/cluster/disconnect", "/v1/telemetry/providers", "/v1/telemetry/query"} {
 		response, body := preflight(t, client, testServer.URL+route, nil)
-		if response.StatusCode != http.StatusNoContent || len(body) != 0 || response.Header.Get("Access-Control-Allow-Origin") != testOrigin || response.Header.Get("Access-Control-Allow-Methods") != "POST" || response.Header.Get("Access-Control-Allow-Headers") != "Content-Type, X-KubeCanvas-Session" {
+		if response.StatusCode != http.StatusNoContent || len(body) != 0 || response.Header.Get("Access-Control-Allow-Origin") != testOrigin || response.Header.Get("Access-Control-Allow-Methods") != "POST" || response.Header.Get("Access-Control-Allow-Headers") != "Content-Type, X-K8scnvs-Session" {
 			t.Fatalf("unsafe preflight for %s: status=%d headers=%v", route, response.StatusCode, response.Header)
 		}
 	}
@@ -84,7 +84,7 @@ func TestExactSafePreflight(t *testing.T) {
 		func(request *http.Request) { request.Header.Set("Access-Control-Request-Method", "GET") },
 		func(request *http.Request) { request.Header.Set("Access-Control-Request-Headers", "content-type") },
 		func(request *http.Request) {
-			request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session, authorization")
+			request.Header.Set("Access-Control-Request-Headers", "content-type, x-k8scnvs-session, authorization")
 		},
 		func(request *http.Request) { request.Host = "localhost" },
 		func(request *http.Request) { request.Header.Set("Origin", "https://evil.example") },
@@ -338,7 +338,7 @@ func requestJSON(t *testing.T, client *http.Client, url, method string, body []b
 		t.Fatal(err)
 	}
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", testToken)
+	request.Header.Set("X-K8scnvs-Session", testToken)
 	request.Header.Set("Content-Type", "application/json")
 	if mutate != nil {
 		mutate(request)
@@ -366,7 +366,7 @@ func preflight(t *testing.T, client *http.Client, target string, mutate func(*ht
 	}
 	request.Header.Set("Origin", testOrigin)
 	request.Header.Set("Access-Control-Request-Method", "POST")
-	request.Header.Set("Access-Control-Request-Headers", "content-type, x-kubecanvas-session")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-k8scnvs-session")
 	if mutate != nil {
 		mutate(request)
 	}

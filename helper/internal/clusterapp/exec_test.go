@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kubecanvas.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/cluster"
 )
 
 func TestCloudExecPrepareRouteReturnsOnlySanitizedPlans(t *testing.T) {

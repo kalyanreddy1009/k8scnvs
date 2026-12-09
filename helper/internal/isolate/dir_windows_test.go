@@ -18,7 +18,7 @@ import (
 )
 
 func TestWindowsJunctionCannotEscapeJobDirectory(t *testing.T) {
-	dir, err := NewDir("kubecanvas-junction-")
+	dir, err := NewDir("k8scnvs-junction-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,13 +38,13 @@ func TestWindowsJunctionCannotEscapeJobDirectory(t *testing.T) {
 }
 
 func TestWindowsJobObjectKillsChildTree(t *testing.T) {
-	switch os.Getenv("KUBECANVAS_TEST_JOB_TREE") {
+	switch os.Getenv("K8SCNVS_TEST_JOB_TREE") {
 	case "grandchild":
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	case "child":
 		command := exec.Command(os.Args[0], "-test.run=^TestWindowsJobObjectKillsChildTree$")
-		command.Env = append(os.Environ(), "KUBECANVAS_TEST_JOB_TREE=grandchild")
+		command.Env = append(os.Environ(), "K8SCNVS_TEST_JOB_TREE=grandchild")
 		if err := command.Start(); err != nil {
 			os.Exit(2)
 		}
@@ -56,7 +56,7 @@ func TestWindowsJobObjectKillsChildTree(t *testing.T) {
 	}
 
 	command := exec.Command(os.Args[0], "-test.run=^TestWindowsJobObjectKillsChildTree$")
-	command.Env = append(os.Environ(), "KUBECANVAS_TEST_JOB_TREE=child")
+	command.Env = append(os.Environ(), "K8SCNVS_TEST_JOB_TREE=child")
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

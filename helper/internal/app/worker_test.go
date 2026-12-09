@@ -13,24 +13,24 @@ import (
 	"testing"
 	"time"
 
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("KUBECANVAS_RENDER_WORKER_TEST") == "1" {
-		mode := os.Getenv("KUBECANVAS_TEST_WORKER_MODE")
+	if os.Getenv("K8SCNVS_RENDER_WORKER_TEST") == "1" {
+		mode := os.Getenv("K8SCNVS_TEST_WORKER_MODE")
 		if mode != "" {
 			os.Exit(runTestWorkerMode(mode))
 		}
 		code := RunRenderWorker(os.Stdin, os.Stdout)
-		if name := os.Getenv("KUBECANVAS_TEST_WORKER_OUTPUT"); name != "" {
+		if name := os.Getenv("K8SCNVS_TEST_WORKER_OUTPUT"); name != "" {
 			_ = os.WriteFile(name, []byte("worker ran"), 0o600)
 		}
 		os.Exit(code)
 	}
 	renderWorkerCommand = func() (*exec.Cmd, error) {
 		command := exec.Command(os.Args[0], "-test.run=^$")
-		command.Env = append(os.Environ(), "KUBECANVAS_RENDER_WORKER_TEST=1", "KUBECANVAS_TEST_WORKER_MODE=")
+		command.Env = append(os.Environ(), "K8SCNVS_RENDER_WORKER_TEST=1", "K8SCNVS_TEST_WORKER_MODE=")
 		return command, nil
 	}
 	os.Exit(m.Run())
@@ -52,17 +52,17 @@ func runTestWorkerMode(mode string) int {
 		allocation := make([]byte, isolate.RenderWorkerMemoryBytes+(128<<20))
 		allocation[0] = 1
 		allocation[len(allocation)-1] = 1
-		if name := os.Getenv("KUBECANVAS_TEST_WORKER_OUTPUT"); name != "" {
+		if name := os.Getenv("K8SCNVS_TEST_WORKER_OUTPUT"); name != "" {
 			_ = os.WriteFile(name, []byte("allocation completed"), 0o600)
 		}
 		return 0
 	case "tree":
 		command := exec.Command(os.Args[0], "-test.run=^$")
-		command.Env = append(os.Environ(), "KUBECANVAS_RENDER_WORKER_TEST=1", "KUBECANVAS_TEST_WORKER_MODE=grandchild", "KUBECANVAS_TEST_WORKER_OUTPUT=")
+		command.Env = append(os.Environ(), "K8SCNVS_RENDER_WORKER_TEST=1", "K8SCNVS_TEST_WORKER_MODE=grandchild", "K8SCNVS_TEST_WORKER_OUTPUT=")
 		if err := command.Start(); err != nil {
 			return 2
 		}
-		if name := os.Getenv("KUBECANVAS_TEST_WORKER_OUTPUT"); name != "" {
+		if name := os.Getenv("K8SCNVS_TEST_WORKER_OUTPUT"); name != "" {
 			_ = os.WriteFile(name, []byte(strconv.Itoa(command.Process.Pid)), 0o600)
 		}
 		for {
@@ -78,8 +78,8 @@ func useTestWorkerMode(t *testing.T, mode, outputName string) {
 	previous := renderWorkerCommand
 	renderWorkerCommand = func() (*exec.Cmd, error) {
 		command := exec.Command(os.Args[0], "-test.run=^$")
-		command.Env = append(os.Environ(), "KUBECANVAS_RENDER_WORKER_TEST=1",
-			"KUBECANVAS_TEST_WORKER_MODE="+mode, "KUBECANVAS_TEST_WORKER_OUTPUT="+outputName)
+		command.Env = append(os.Environ(), "K8SCNVS_RENDER_WORKER_TEST=1",
+			"K8SCNVS_TEST_WORKER_MODE="+mode, "K8SCNVS_TEST_WORKER_OUTPUT="+outputName)
 		return command, nil
 	}
 	t.Cleanup(func() { renderWorkerCommand = previous })

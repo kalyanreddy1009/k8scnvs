@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 type Session struct {
@@ -84,7 +84,7 @@ func startHelper(origin, sessionPath string, port int, output io.Writer) (*runni
 		}
 		running.serveErr <- err
 	}()
-	_, _ = fmt.Fprintf(output, "KubeCanvas helper listening on %s\n", session.URL)
+	_, _ = fmt.Fprintf(output, "k8scnvs helper listening on %s\n", session.URL)
 	ok = true
 	return running, nil
 }
@@ -99,7 +99,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && args[0] == renderWorkerMode {
 		return RunRenderWorker(os.Stdin, stdout)
 	}
-	flags := flag.NewFlagSet("kubecanvas-helper", flag.ContinueOnError)
+	flags := flag.NewFlagSet("k8scnvs-helper", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	origin := flags.String("origin", "", "exact browser origin")
 	sessionPath := flags.String("session-file", "", "private session pairing file")

@@ -7,7 +7,7 @@ import (
 
 func WritePrivateFileAtomic(name string, data []byte) error {
 	directory := filepath.Dir(name)
-	file, err := os.CreateTemp(directory, ".kubecanvas-session-")
+	file, err := os.CreateTemp(directory, ".k8scnvs-session-")
 	if err != nil {
 		return err
 	}

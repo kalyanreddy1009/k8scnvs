@@ -2,7 +2,7 @@
 
 ## Status and boundary
 
-KubeCanvas is a **local-first browser application** with an optional loopback-only M5 rendering helper and a separate opt-in M6 cluster helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the M5 helper when explicitly enabled; ordinary browser workflows need no backend. Only `npm run cluster:dev` starts the distinct M6 executable/session for read-only cluster state, telemetry, and optional AI.
+k8scnvs is a **local-first browser application** with an optional loopback-only M5 rendering helper and a separate opt-in M6 cluster helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the M5 helper when explicitly enabled; ordinary browser workflows need no backend. Only `npm run cluster:dev` starts the distinct M6 executable/session for read-only cluster state, telemetry, and optional AI.
 
 The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance is in progress.
 
@@ -59,9 +59,9 @@ Explicit M6 opt-in
 
 ## YAML 1.1 versus 1.2 behavior
 
-KubeCanvas parses with YAML 1.2 semantics and explicitly enables merge keys. YAML 1.1 commonly enables `<<` merge keys by default; YAML 1.2 implementations may require an opt-in. Aliases are document-local, and the existing `maxAliasCount: 100` guard remains in place to limit expansion attacks.
+k8scnvs parses with YAML 1.2 semantics and explicitly enables merge keys. YAML 1.1 commonly enables `<<` merge keys by default; YAML 1.2 implementations may require an opt-in. Aliases are document-local, and the existing `maxAliasCount: 100` guard remains in place to limit expansion attacks.
 
-YAML 1.1 treats unquoted `yes`, `no`, `on`, and `off` as booleans, while the YAML 1.2 core schema treats them as strings. This matters for labels and selectors: Kubernetes expects string values. KubeCanvas accepts those strings under YAML 1.2 but emits a located interoperability warning whenever the source scalar is unquoted, recommending explicit quotes so YAML 1.1 tools do not produce a non-string value. Quoted equivalents do not warn.
+YAML 1.1 treats unquoted `yes`, `no`, `on`, and `off` as booleans, while the YAML 1.2 core schema treats them as strings. This matters for labels and selectors: Kubernetes expects string values. k8scnvs accepts those strings under YAML 1.2 but emits a located interoperability warning whenever the source scalar is unquoted, recommending explicit quotes so YAML 1.1 tools do not produce a non-string value. Quoted equivalents do not warn.
 
 ## Current repository structure
 
@@ -181,13 +181,13 @@ The helper must assume that charts, YAML, archive paths, browser origins, and ca
 ### Transport and caller authentication
 
 - Bind only to literal `127.0.0.1`, never `0.0.0.0`, a LAN address, or a shared socket. IPv6 `::1` is not enabled in this Windows-focused helper. Use an OS-assigned port and HTTP/1.1 JSON with a 10 MiB transport cap (8 MiB source plus bounded JSON overhead).
-- Validate `Host` as an allowed loopback literal plus the actual port; ignore forwarding headers. Validate `Origin` against an exact allowlist of the running KubeCanvas origin. Reject `*`, `null`, missing browser origins, and unexpected preflights; do not reflect origins.
-- Generate a cryptographically random **256-bit** session secret at startup. Require it in the `X-KubeCanvas-Session` header on every request, including health checks. Deliver it through an explicit local pairing step, not a URL, log, screenshot, or persistent project. Keep it in `sessionStorage`, rotate it on restart, and compare in constant time.
+- Validate `Host` as an allowed loopback literal plus the actual port; ignore forwarding headers. Validate `Origin` against an exact allowlist of the running k8scnvs origin. Reject `*`, `null`, missing browser origins, and unexpected preflights; do not reflect origins.
+- Generate a cryptographically random **256-bit** session secret at startup. Require it in the `X-K8scnvs-Session` header on every request, including health checks. Deliver it through an explicit local pairing step, not a URL, log, screenshot, or persistent project. Keep it in `sessionStorage`, rotate it on restart, and compare in constant time.
 - A request needs all three checks: loopback `Host`, exact `Origin`, and valid session header. CORS permission is never authentication by itself. Health, render, and future cluster endpoints use the same checks.
 
 ### API and argument allowlist
 
-M5 routes are limited to `POST /v1/health`, `POST /v1/render/helm`, `POST /v1/render/kustomize`, `POST /v1/jobs/status`, and `POST /v1/jobs/cancel`. Exact `OPTIONS` preflight permits only POST with `Content-Type` and `X-KubeCanvas-Session`; it never authenticates an actual request. No generic exec, filesystem, environment, proxy, log-download, or credential endpoint is permitted.
+M5 routes are limited to `POST /v1/health`, `POST /v1/render/helm`, `POST /v1/render/kustomize`, `POST /v1/jobs/status`, and `POST /v1/jobs/cancel`. Exact `OPTIONS` preflight permits only POST with `Content-Type` and `X-K8scnvs-Session`; it never authenticates an actual request. No generic exec, filesystem, environment, proxy, log-download, or credential endpoint is permitted.
 
 Requests use a versioned envelope with `jobId`, `operation`, and virtual `files: [{ path, source }]`. Reject unknown fields and operations. Paths must be normalized relative POSIX paths: reject absolute paths, drive letters, `..`, nulls, duplicate outputs, excessive depth, and symlink escape. Helm/Kustomize options use a per-operation **argument allowlist**; unknown flags and arbitrary values are errors. Network fetches, plugins, repository updates, and arbitrary kubeconfig flags are disabled by default.
 
@@ -206,7 +206,7 @@ Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, messa
 
 Create a fresh directory for each job: POSIX uses mode `0700`; Windows applies a protected current-user-only DACL. Reject **symlink**, junction/reparse-point and hard-link tricks, and recursively remove the directory only after the worker tree exits. Windows child workers start suspended, join a kill-on-close Job Object with a verified 512 MiB memory limit, then resume; POSIX uses process groups and 512 MiB/CPU rlimits. Project-internal `../` Kustomize bases are allowed only when every file-bearing reference resolves to actual virtual content inside the job root, so remote shorthand cannot reach the SDK. Remote content is never downloaded. Do not persist charts, rendered source, or credentials.
 
-M6 read-only cluster work is implemented in a **separate `kubecanvas-cluster-helper`**, not this M5 helper: explicit kubeconfig/context or in-memory ServiceAccount-token selection, least-privilege read-only RBAC, no Secret-resource reads, and observed-at/source provenance. M7 adds a separately confirmed allowlisted cloud-exec path and a non-root same-origin container proxy; real GKE/EKS remain unverified and final M7 acceptance is pending.
+M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**, not this M5 helper: explicit kubeconfig/context or in-memory ServiceAccount-token selection, least-privilege read-only RBAC, no Secret-resource reads, and observed-at/source provenance. M7 adds a separately confirmed allowlisted cloud-exec path and a non-root same-origin container proxy; real GKE/EKS remain unverified and final M7 acceptance is pending.
 
 ### Required future security verification
 

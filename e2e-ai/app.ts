@@ -18,16 +18,16 @@ function delay(milliseconds: number): Promise<void> {
 }
 
 export async function startAIApp(): Promise<AppLifecycle> {
-  const directory = await mkdtemp(join(tmpdir(), 'kubecanvas-m6-ai-app-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-ai-app-'))
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
-    KUBECANVAS_AI_PROVIDER: 'ollama',
-    KUBECANVAS_AI_MODEL: AI_MODEL,
+    K8SCNVS_AI_PROVIDER: 'ollama',
+    K8SCNVS_AI_MODEL: AI_MODEL,
     TEMP: directory,
     TMP: directory,
     TMPDIR: directory,
   }
-  delete environment.KUBECANVAS_AI_API_KEY
+  delete environment.K8SCNVS_AI_API_KEY
   const child: ChildProcess = spawn(process.execPath, [
     resolve('scripts/cluster-dev.mjs'),
     '--host', '127.0.0.1', '--port', '5177', '--strictPort', '--bypass-lock',

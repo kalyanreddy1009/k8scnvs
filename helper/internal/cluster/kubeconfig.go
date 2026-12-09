@@ -117,7 +117,7 @@ func restConfigForCloud(config *clientcmdapi.Config, contextName string, timeout
 	restConfig := &rest.Config{
 		Host:               normalizedServer,
 		Timeout:            timeout,
-		UserAgent:          "kubecanvas-cluster-helper/1",
+		UserAgent:          "k8scnvs-cluster-helper/1",
 		QPS:                20,
 		Burst:              40,
 		WarningHandler:     rest.NoWarnings{},

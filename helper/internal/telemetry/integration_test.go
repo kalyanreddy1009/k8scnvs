@@ -25,8 +25,8 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	otelmetric "go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	"kubecanvas.local/helper/internal/clusterapp"
-	"kubecanvas.local/helper/internal/telemetry"
+	"k8scnvs.local/helper/internal/clusterapp"
+	"k8scnvs.local/helper/internal/telemetry"
 )
 
 const (
@@ -92,7 +92,7 @@ service:
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(otelExporter, sdkmetric.WithInterval(200*time.Millisecond))),
 		sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{Name: "m6_otel_request_duration"}, sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: []float64{0.01, 0.1, 1}}})),
 	)
-	meter := meterProvider.Meter("kubecanvas/m6-integration")
+	meter := meterProvider.Meter("k8scnvs/m6-integration")
 	counter, err := meter.Int64Counter("m6_otel_requests", otelmetric.WithDescription("M6 actual OTLP test observations."))
 	if err != nil {
 		t.Fatal(err)
@@ -293,7 +293,7 @@ func queryPublicTelemetry(t *testing.T, client *http.Client, helperURL, provider
 		t.Fatal(err)
 	}
 	request.Header.Set("Origin", integrationOrigin)
-	request.Header.Set("X-KubeCanvas-Session", integrationToken)
+	request.Header.Set("X-K8scnvs-Session", integrationToken)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(request)
 	if err != nil {
@@ -320,7 +320,7 @@ func queryProviderList(t *testing.T, client *http.Client, helperURL string) []te
 		t.Fatal(err)
 	}
 	request.Header.Set("Origin", integrationOrigin)
-	request.Header.Set("X-KubeCanvas-Session", integrationToken)
+	request.Header.Set("X-K8scnvs-Session", integrationToken)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(request)
 	if err != nil {
@@ -354,7 +354,7 @@ func newPublicTelemetryHelper(t *testing.T, destination string) (*httptest.Serve
 
 func m6ToolDirectory(t *testing.T) string {
 	t.Helper()
-	if override := os.Getenv("KUBECANVAS_M6_TOOLS"); override != "" {
+	if override := os.Getenv("K8SCNVS_M6_TOOLS"); override != "" {
 		absolute, err := filepath.Abs(override)
 		if err != nil {
 			t.Fatal(err)

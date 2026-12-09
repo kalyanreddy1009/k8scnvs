@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"time"
 
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 const (

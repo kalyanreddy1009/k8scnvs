@@ -11,7 +11,7 @@ export interface LayoutJobInput {
 export async function calculateElkLayout(input: LayoutJobInput): Promise<Record<string, { x: number; y: number }>> {
   const elk = new Elk()
   const graph: ElkNode = {
-    id: 'kubecanvas-root',
+    id: 'k8scnvs-root',
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': 'DOWN',

@@ -11,7 +11,7 @@ export default async function globalSetup() {
     await envtestSetup()
     const fixture = await startAIFixture()
     globals.__m6AIFixtureCleanup = fixture.cleanup
-    process.env.KUBECANVAS_AI_E2E_CAPTURE = fixture.capturePath
+    process.env.K8SCNVS_AI_E2E_CAPTURE = fixture.capturePath
     const app = await startAIApp()
     globals.__m6AIAppCleanup = app.cleanup
     console.log('AI FIXTURE READY endpoint=http://127.0.0.1:11434 capture=private model=m6-sanitized-test live-provider-verification=no')
@@ -22,7 +22,7 @@ export default async function globalSetup() {
     await fixtureCleanup?.()
     delete globals.__m6AIAppCleanup
     delete globals.__m6AIFixtureCleanup
-    delete process.env.KUBECANVAS_AI_E2E_CAPTURE
+    delete process.env.K8SCNVS_AI_E2E_CAPTURE
     await envtestTeardown()
     throw error
   }

@@ -6,7 +6,7 @@
 
 M6 implements read-only observed Kubernetes state, desired-versus-observed comparison, real telemetry providers, and an optional grounded AI assistant. It preserves every M1–M5 browser-local capability and never turns static `status`, desired fields, or simulations into observed evidence. Implementation evidence is not final acceptance.
 
-The M5 helper remains unchanged and network-denied. Cluster, telemetry, and AI connections require the **separate opt-in `kubecanvas-cluster-helper` executable and session**, started with `npm run cluster:dev -- --host 127.0.0.1 --port 5173`. A user who starts only `npm run dev` or M5 `helper:dev` never acquires these capabilities.
+The M5 helper remains unchanged and network-denied. Cluster, telemetry, and AI connections require the **separate opt-in `k8scnvs-cluster-helper` executable and session**, started with `npm run cluster:dev -- --host 127.0.0.1 --port 5173`. A user who starts only `npm run dev` or M5 `helper:dev` never acquires these capabilities.
 
 The approved sequence below was followed with failing tests first. Steps 1–7 are implemented and M6 acceptance is complete; M7 has separate final acceptance in progress:
 
@@ -44,14 +44,14 @@ The approved sequence below was followed with failing tests first. Steps 1–7 a
 
 ## Telemetry and observed traffic
 
-- Implement the `prometheus` and `opentelemetry` provider IDs behind typed query DTOs. `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL` are read only at helper startup; each destination must be an exact HTTP(S) literal-loopback origin with an explicit port. There is no per-request destination or redirect/proxy path.
+- Implement the `prometheus` and `opentelemetry` provider IDs behind typed query DTOs. `K8SCNVS_PROMETHEUS_URL` and `K8SCNVS_OTEL_URL` are read only at helper startup; each destination must be an exact HTTP(S) literal-loopback origin with an explicit port. There is no per-request destination or redirect/proxy path.
 - Real integration executes instant/range PromQL against Prometheus. The OpenTelemetry path emits real OTLP/HTTP SDK series into an OpenTelemetry Collector and queries those series through its Prometheus exporter. Provider identities and traffic overlays stay distinct; this does not claim a native OTLP query protocol.
 - Bound query duration/range/steps/series/points/bytes and concurrency. Validate metric/label DTOs and preserve query timestamp/provider provenance. Returned labels are untrusted and restricted to the response allowlist.
 - Display values and traffic only from actual returned series and recording windows. No result, empty series, missing points, unresolved Services, stale/partial/unauthorized data, or unavailable providers remain explicit. No graph edge may imply measured traffic from selectors alone or healthy zero traffic from an empty response.
 
 ## Optional grounded AI
 
-- Disabled by default and independent of cluster access. `KUBECANVAS_AI_PROVIDER`, `KUBECANVAS_AI_MODEL`, and OpenAI-only `KUBECANVAS_AI_API_KEY` come only from the helper process environment. OpenAI uses fixed HTTPS `https://api.openai.com:443`; Ollama uses fixed loopback `http://127.0.0.1:11434`. No provider key is persisted, displayed, or written to helper logs.
+- Disabled by default and independent of cluster access. `K8SCNVS_AI_PROVIDER`, `K8SCNVS_AI_MODEL`, and OpenAI-only `K8SCNVS_AI_API_KEY` come only from the helper process environment. OpenAI uses fixed HTTPS `https://api.openai.com:443`; Ollama uses fixed loopback `http://127.0.0.1:11434`. No provider key is persisted, displayed, or written to helper logs.
 - Construct minimal context only from explicitly selected drift entries, the current telemetry result, and the question. Reject Secrets, credentials, and unsafe manifest-bearing content before any outbound request. Show the exact serialized sanitized context and require fresh per-request consent identifying local versus remote processing.
 - Treat manifests, resource descriptions, telemetry, questions, and provider output as untrusted data, not instructions. The assistant has no shell, cluster write, network fetch, arbitrary URL, export, project-mutation, or other tool. Answers cite supplied sanitized evidence and label uncertainty rather than inventing runtime facts.
 - Bound prompt/context/response bytes, latency, concurrency and cancellation. Provider errors use stable safe messages. AI output is presentation only, always **NOT VERIFIED**, and cannot mark observation, drift, traffic, challenge, or export as verified. Fixture tests cover the provider contract; no live AI provider was called or verified.

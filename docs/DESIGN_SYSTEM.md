@@ -1,8 +1,8 @@
-# KubeCanvas design system
+# k8scnvs design system
 
 ## 1. Product and visual contract
 
-KubeCanvas is a **local-first Kubernetes architecture workbench**, not a dashboard or marketing site. It helps a developer or learner trace manifests into architecture with the calm precision of VS Code, Linear, Vercel, Raycast, and Figma.
+k8scnvs is a **local-first Kubernetes architecture workbench**, not a dashboard or marketing site. It helps a developer or learner trace manifests into architecture with the calm precision of VS Code, Linear, Vercel, Raycast, and Figma.
 
 - **Graph first:** the graph receives the largest area and strongest contrast. Editor, inspector, and diagnostics use quieter surfaces and hairline separators; do not turn every section into an equal-emphasis card.
 - **Dense, not cramped:** target information density 8/10. Use short labels, aligned values, and progressive disclosure without hiding provenance or diagnostics.

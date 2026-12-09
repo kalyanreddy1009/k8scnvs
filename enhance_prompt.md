@@ -1,12 +1,12 @@
-KubeCanvas: Existing Project Enhancement and Feature Integration
+k8scnvs: Existing Project Enhancement and Feature Integration
 
 Primary instruction
 
-An existing KubeCanvas application has already been developed using an earlier product specification and build prompt.
+An existing k8scnvs application has already been developed using an earlier product specification and build prompt.
 
-Your task is NOT to create KubeCanvas from scratch.
+Your task is NOT to create k8scnvs from scratch.
 
-Your task is to inspect, understand, enhance and extend the existing KubeCanvas implementation by integrating the additional capabilities described in this specification.
+Your task is to inspect, understand, enhance and extend the existing k8scnvs implementation by integrating the additional capabilities described in this specification.
 
 Treat the existing repository as the source of truth for the current application architecture, technology stack, implemented features and design decisions.
 
@@ -133,7 +133,7 @@ Do not refactor unrelated modules during feature implementation. Refactors named
 
 5. Integration strategy
 
-The development strategy is to extend KubeCanvas independently and selectively integrate established open-source technologies.
+The development strategy is to extend k8scnvs independently and selectively integrate established open-source technologies.
 
 Research and recommend reusable libraries, APIs, SDKs and tools for each additional capability.
 
@@ -185,7 +185,7 @@ At the end of each milestone also report: status of each item with evidence, exa
 
 7. Definition of success
 
-The final result must be the original KubeCanvas application enhanced with the requested capabilities.
+The final result must be the original k8scnvs application enhanced with the requested capabilities.
 
 Existing functionality must continue to work.
 

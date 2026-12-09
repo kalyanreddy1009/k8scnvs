@@ -6,7 +6,7 @@ import type { TelemetryQueryInput } from './types'
 const jobId = '11111111-1111-4111-8111-111111111111'
 const sessionToken = '0123456789abcdef0123456789abcdef'
 const clusterUrl = 'http://127.0.0.1:43124'
-const storageKey = 'kubecanvas-cluster-session-v1'
+const storageKey = 'k8scnvs-cluster-session-v1'
 const query = 'sum(rate(http_requests_total{service="api"}[5m]))'
 const queriedAt = '2026-12-06T12:00:00.000Z'
 const instantStart = queriedAt
@@ -136,14 +136,14 @@ describe('telemetry provider discovery', () => {
     await expect(listTelemetryProviders()).resolves.toEqual(providers)
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`${clusterUrl}/v1/telemetry/providers`)
     expect(requestBody(fetchMock, 1)).toEqual({ version: 1, operation: 'telemetry.providers' })
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(String(fetchMock.mock.calls[1]?.[0])).not.toContain(sessionToken)
@@ -206,7 +206,7 @@ describe('telemetry query requests and DTOs', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(result).toEqual(instantResponse())
@@ -810,7 +810,7 @@ describe('telemetry streaming, failures, and cancellation', () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/cluster-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/cluster-session') return response(pairingResponse())
       if (url.endsWith('/v1/telemetry/query')) {
         controller.abort()
         throw new DOMException(`Aborted ${query} ${sessionToken}`, 'AbortError')
@@ -866,9 +866,9 @@ describe('telemetry streaming, failures, and cancellation', () => {
     await queryTelemetry(instantInput())
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
-      headers: { 'X-KubeCanvas-Session': replacementToken },
+      headers: { 'X-K8scnvs-Session': replacementToken },
     })
   })
 })

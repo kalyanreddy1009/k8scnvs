@@ -70,28 +70,28 @@ func TestEnvtestRestrictiveReadOnlyCollection(t *testing.T) {
 		t.Fatal("create Secret fixture failed")
 	}
 
-	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
+	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
 		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps"}, Verbs: []string{"get", "list", "watch"}},
 	}}
 	if _, err := admin.RbacV1().Roles("default").Create(ctx, role, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "kubecanvas-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "Role", Name: role.Name, APIGroup: rbacv1.GroupName}}
+	binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-reader", Namespace: "default"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "k8scnvs-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "Role", Name: role.Name, APIGroup: rbacv1.GroupName}}
 	if _, err := admin.RbacV1().RoleBindings("default").Create(ctx, binding, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	discoveryRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-envtest-discovery"}, Rules: []rbacv1.PolicyRule{
+	discoveryRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-envtest-discovery"}, Rules: []rbacv1.PolicyRule{
 		{NonResourceURLs: []string{"/api", "/api/*", "/apis", "/apis/*", "/version"}, Verbs: []string{"get"}},
 	}}
 	if _, err := admin.RbacV1().ClusterRoles().Create(ctx, discoveryRole, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	discoveryBinding := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-envtest-discovery"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "kubecanvas-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "ClusterRole", Name: discoveryRole.Name, APIGroup: rbacv1.GroupName}}
+	discoveryBinding := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-envtest-discovery"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "k8scnvs-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "ClusterRole", Name: discoveryRole.Name, APIGroup: rbacv1.GroupName}}
 	if _, err := admin.RbacV1().ClusterRoleBindings().Create(ctx, discoveryBinding, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 
-	user, err := environment.AddUser(envtest.User{Name: "kubecanvas-envtest-reader"}, &rest.Config{QPS: 50, Burst: 100})
+	user, err := environment.AddUser(envtest.User{Name: "k8scnvs-envtest-reader"}, &rest.Config{QPS: 50, Burst: 100})
 	if err != nil {
 		t.Fatalf("provision official envtest user: %v", err)
 	}

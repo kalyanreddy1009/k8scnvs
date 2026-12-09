@@ -1,4 +1,4 @@
-# KubeCanvas container
+# k8scnvs container
 
 The local image contains the production static app, a Node-standard-library server, and the optional M5 and M6 Go helpers. The final stage is pinned `node:26-bookworm-slim`, runs as the existing `node` user (UID 1000), and has no npm installation step or project dependencies. Application files are root-owned and read-only to that user. No socket, package manager, shell utilities, source tree, tests, or credentials are added to the final stage.
 
@@ -7,7 +7,7 @@ The local image contains the production static app, a Node-standard-library serv
 From the repository root:
 
 ```sh
-docker build --tag kubecanvas:m7 .
+docker build --tag k8scnvs:m7 .
 ```
 
 The Dockerfile pins the Node and Go base images by Docker Hub multi-architecture index digest. Recheck and update those digests deliberately when updating a base; do not replace them with an unverified value. The build uses `npm ci && npm run build` in the Node stage and compiles both helpers with `CGO_ENABLED=0` in the Go stage. No image push is part of the build or smoke test.
@@ -16,12 +16,12 @@ The Dockerfile pins the Node and Go base images by Docker Hub multi-architecture
 
 ```sh
 docker run --rm \
-  --name kubecanvas \
+  --name k8scnvs \
   -p 127.0.0.1:8080:8080 \
-  kubecanvas:m7
+  k8scnvs:m7
 ```
 
-Open exactly <http://127.0.0.1:8080>. Health is available at <http://127.0.0.1:8080/healthz>. Stop with `docker stop kubecanvas` or Ctrl-C. The Node process is PID 1 and forwards SIGTERM to both optional children before removing their private session directory.
+Open exactly <http://127.0.0.1:8080>. Health is available at <http://127.0.0.1:8080/healthz>. Stop with `docker stop k8scnvs` or Ctrl-C. The Node process is PID 1 and forwards SIGTERM to both optional children before removing their private session directory.
 
 Neither helper starts by default. Setting another value, including `true`, does not enable one; the required value is exactly `1`.
 
@@ -31,17 +31,17 @@ Enable either independently, or both:
 
 ```sh
 docker run --rm \
-  --name kubecanvas \
+  --name k8scnvs \
   -p 127.0.0.1:8080:8080 \
-  -e KUBECANVAS_ENABLE_M5_HELPER=1 \
-  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
-  kubecanvas:m7
+  -e K8SCNVS_ENABLE_M5_HELPER=1 \
+  -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 \
+  k8scnvs:m7
 ```
 
 The existing same-origin pairing endpoints are:
 
-- `GET /__kubecanvas/helper-session` when `KUBECANVAS_ENABLE_M5_HELPER=1`.
-- `GET /__kubecanvas/cluster-session` when `KUBECANVAS_ENABLE_CLUSTER_HELPER=1`.
+- `GET /__k8scnvs/helper-session` when `K8SCNVS_ENABLE_M5_HELPER=1`.
+- `GET /__k8scnvs/cluster-session` when `K8SCNVS_ENABLE_CLUSTER_HELPER=1`.
 
 Both require the exact `Host: 127.0.0.1:8080` and `Sec-Fetch-Site: same-origin`, return JSON with `Cache-Control: no-store`, and validate the private helper session file. The returned `url` is always `http://127.0.0.1:8080`, so the browser calls the same-origin Node proxy rather than an unreachable container-loopback port. Pairing responses contain per-start session tokens: do not print, copy into logs, or persist them.
 
@@ -60,45 +60,45 @@ For local checks with the same request metadata a browser sends:
 curl --fail \
   -H 'Host: 127.0.0.1:8080' \
   -H 'Sec-Fetch-Site: same-origin' \
-  http://127.0.0.1:8080/__kubecanvas/helper-session
+  http://127.0.0.1:8080/__k8scnvs/helper-session
 ```
 
 That command displays a live token, so use it only in a trusted local terminal; the automated smoke check validates responses without printing them.
 
 ## Kubeconfig access
 
-No kubeconfig is baked into the image. The existing M6 browser flow reads a user-selected kubeconfig file in the browser and sends its content through the authenticated same-origin proxy to the cluster helper; a container kubeconfig mount is **not required or consumed by that flow**. Select the file through the KubeCanvas UI as usual.
+No kubeconfig is baked into the image. The existing M6 browser flow reads a user-selected kubeconfig file in the browser and sends its content through the authenticated same-origin proxy to the cluster helper; a container kubeconfig mount is **not required or consumed by that flow**. Select the file through the k8scnvs UI as usual.
 
 If a separate, deliberate in-container helper workflow needs the file at the conventional location, mount exactly one file read-only at runtime:
 
 ```sh
 docker run --rm \
-  --name kubecanvas \
+  --name k8scnvs \
   -p 127.0.0.1:8080:8080 \
-  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
+  -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 \
   --mount type=bind,source="$HOME/.kube/config",target=/home/node/.kube/config,readonly \
-  kubecanvas:m7
+  k8scnvs:m7
 ```
 
 On PowerShell, use `source="${HOME}\.kube\config"`. This mount does not replace the browser file picker and does not make credentials part of the image. Never mount the Docker socket, a writable home directory, or an entire credentials directory. Anyone with Docker daemon access can inspect mounts and container configuration.
 
 ## Telemetry and AI
 
-The cluster helper receives startup telemetry destinations through `KUBECANVAS_PROMETHEUS_URL` and `KUBECANVAS_OTEL_URL`, mapped to its existing approved loopback-origin flags. Loopback means **inside the container**, not the Docker host. These optional URLs must satisfy the M6 helper's exact literal-loopback and explicit-port validation.
+The cluster helper receives startup telemetry destinations through `K8SCNVS_PROMETHEUS_URL` and `K8SCNVS_OTEL_URL`, mapped to its existing approved loopback-origin flags. Loopback means **inside the container**, not the Docker host. These optional URLs must satisfy the M6 helper's exact literal-loopback and explicit-port validation.
 
-AI remains disabled unless the cluster helper receives its existing provider and model environment. For OpenAI, export `KUBECANVAS_AI_API_KEY` in the trusted current shell and pass the variable without putting its value in the command:
+AI remains disabled unless the cluster helper receives its existing provider and model environment. For OpenAI, export `K8SCNVS_AI_API_KEY` in the trusted current shell and pass the variable without putting its value in the command:
 
 ```sh
 docker run --rm \
-  --name kubecanvas \
+  --name k8scnvs \
   -p 127.0.0.1:8080:8080 \
-  -e KUBECANVAS_ENABLE_CLUSTER_HELPER=1 \
-  -e KUBECANVAS_PROMETHEUS_URL \
-  -e KUBECANVAS_OTEL_URL \
-  -e KUBECANVAS_AI_PROVIDER \
-  -e KUBECANVAS_AI_MODEL \
-  -e KUBECANVAS_AI_API_KEY \
-  kubecanvas:m7
+  -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 \
+  -e K8SCNVS_PROMETHEUS_URL \
+  -e K8SCNVS_OTEL_URL \
+  -e K8SCNVS_AI_PROVIDER \
+  -e K8SCNVS_AI_MODEL \
+  -e K8SCNVS_AI_API_KEY \
+  k8scnvs:m7
 ```
 
 Do not use Docker build arguments, `ENV`, copied `.env` files, or committed credential files for keys. Docker environment values are visible to Docker administrators through inspection. The production server discards helper stdout/stderr and never logs provider configuration, keys, pairing responses, tokens, or proxied request/response bodies. OpenAI still makes its existing fixed HTTPS provider connection; Ollama uses its existing fixed loopback address inside the container.
@@ -120,4 +120,4 @@ node --check scripts/container-smoke.mjs
 node scripts/container-smoke.mjs
 ```
 
-The smoke script builds `kubecanvas:m7`, checks the static app, health, UID/image user, default-disabled pairing, loopback Host enforcement, and rejection of unknown/non-POST proxy routes. In separate M5-only and cluster-only containers, it POSTs `{version:1}` with the real pairing token to the returned same-origin URL and requires a real helper health response through Node. The cluster-only check also sends `/v1/cluster/exec/prepare` with an empty kubeconfig and requires a safe `INVALID_KUBECONFIG` response without session-token disclosure. It repeats both health checks in a dual-helper container and verifies that neither a fake credential canary nor session tokens appear in logs. All four uniquely named smoke containers are removed and confirmed absent on success or failure. The local image remains for inspection.
+The smoke script builds `k8scnvs:m7`, checks the static app, health, UID/image user, default-disabled pairing, loopback Host enforcement, and rejection of unknown/non-POST proxy routes. In separate M5-only and cluster-only containers, it POSTs `{version:1}` with the real pairing token to the returned same-origin URL and requires a real helper health response through Node. The cluster-only check also sends `/v1/cluster/exec/prepare` with an empty kubeconfig and requires a safe `INVALID_KUBECONFIG` response without session-token disclosure. It repeats both health checks in a dual-helper container and verifies that neither a fake credential canary nor session tokens appear in logs. All four uniquely named smoke containers are removed and confirmed absent on success or failure. The local image remains for inspection.

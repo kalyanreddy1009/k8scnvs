@@ -2,8 +2,8 @@ import { isRecord } from '../core/model'
 import { HelperError } from './types'
 import type { RenderInput, RenderResult } from './types'
 
-const PAIRING_PATH = '/__kubecanvas/helper-session'
-const SESSION_STORAGE_KEY = 'kubecanvas-helper-session-v1'
+const PAIRING_PATH = '/__k8scnvs/helper-session'
+const SESSION_STORAGE_KEY = 'k8scnvs-helper-session-v1'
 const MAX_DOCUMENTS = 200
 const MAX_DOCUMENT_BYTES = 1024 * 1024
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024
@@ -30,7 +30,7 @@ let cachedPairing: HelperPairing | undefined
 function unavailable(): HelperError {
   return new HelperError(
     'HELPER_UNAVAILABLE',
-    'Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.',
+    'Local rendering helper is unavailable. Start k8scnvs with the helper enabled.',
     true,
   )
 }
@@ -267,7 +267,7 @@ async function postJson(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-KubeCanvas-Session': pairing.sessionToken,
+      'X-K8scnvs-Session': pairing.sessionToken,
     },
     body: JSON.stringify(body),
     ...(signal ? { signal } : {}),

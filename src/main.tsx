@@ -7,13 +7,20 @@ import './index.css'
 import { analyzeManifest } from './core'
 import { useWorkspaceStore } from './store/workspace'
 import { AnalysisWorkerClient } from './workers/analysisClient'
+import { migrateLegacyStorage } from './persistence/legacyMigration'
 
 Object.assign(globalThis, {
-  KubeCanvas: { analyzeManifest, useWorkspaceStore, AnalysisWorkerClient },
+  k8scnvs: { analyzeManifest, useWorkspaceStore, AnalysisWorkerClient },
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+async function start(): Promise<void> {
+  // Run the one-time legacy migration before the first render, because the theme is read during render.
+  await migrateLegacyStorage()
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+void start()

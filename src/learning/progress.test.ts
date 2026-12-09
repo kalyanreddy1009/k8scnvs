@@ -32,12 +32,12 @@ describe('Secret-safe learning progress', () => {
       schemaVersion: 1, projectId: 'project-a', lastLessonId: 'deployments',
       lessons: { deployments: { completedParts: ['concept', 'diagram'], answerId: 'safe-answer', answerCorrect: true, challengeCompleted: true } },
     })
-    expect(localStorage.getItem('kubecanvas-learning-v1:project-a')).not.toContain('kind: Pod')
+    expect(localStorage.getItem('k8scnvs-learning-v1:project-a')).not.toContain('kind: Pod')
     expect(exportLearningProgress('project-a', lessons)).toEqual(loaded)
   })
 
   it('drops unknown fields, invalid lessons/parts/answers, and Secret-bearing content', () => {
-    localStorage.setItem('kubecanvas-learning-v1:project-a', JSON.stringify({
+    localStorage.setItem('k8scnvs-learning-v1:project-a', JSON.stringify({
       schemaVersion: 1, projectId: 'project-a', lastLessonId: secret,
       secret,
       lessons: {
@@ -61,7 +61,7 @@ describe('Secret-safe learning progress', () => {
   })
 
   it('reports malformed storage and supports per-lesson and global reset', () => {
-    localStorage.setItem('kubecanvas-learning-v1:project-a', '{broken')
+    localStorage.setItem('k8scnvs-learning-v1:project-a', '{broken')
     expect(() => loadLearningProgress('project-a', lessons)).toThrow('Learning progress data is unreadable')
     resetLearningProgress('project-a')
     expect(loadLearningProgress('project-a', lessons).lessons).toEqual({})

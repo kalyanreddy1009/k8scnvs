@@ -72,9 +72,9 @@ type ollamaProvider struct {
 }
 
 func newAIServiceFromEnvironment() (*aiService, error) {
-	providerID := os.Getenv("KUBECANVAS_AI_PROVIDER")
-	model := os.Getenv("KUBECANVAS_AI_MODEL")
-	key := os.Getenv("KUBECANVAS_AI_API_KEY")
+	providerID := os.Getenv("K8SCNVS_AI_PROVIDER")
+	model := os.Getenv("K8SCNVS_AI_MODEL")
+	key := os.Getenv("K8SCNVS_AI_API_KEY")
 	if providerID == "" {
 		if model != "" || key != "" {
 			return nil, errors.New("AI provider configuration is incomplete")

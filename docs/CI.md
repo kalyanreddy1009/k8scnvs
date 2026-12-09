@@ -73,11 +73,11 @@ That launcher creates the digest-pinned cluster, runs the real `kind-check`, del
 Once the M7.5 `Dockerfile` exists, `hashFiles('Dockerfile') != ''` activates both:
 
 ```sh
-docker build -t kubecanvas:m7 .
+docker build -t k8scnvs:m7 .
 node scripts/container-smoke.mjs
 ```
 
-If a Dockerfile exists without the smoke script, CI fails rather than silently omitting the smoke gate. A final `if: always()` cleanup deletes `kubecanvas-m6`, force-removes any containers left on the disposable runner, and then independently asserts that both `kind get clusters` and `docker ps --all --quiet` are empty.
+If a Dockerfile exists without the smoke script, CI fails rather than silently omitting the smoke gate. A final `if: always()` cleanup deletes `k8scnvs-m6`, force-removes any containers left on the disposable runner, and then independently asserts that both `kind get clusters` and `docker ps --all --quiet` are empty.
 
 ## Local validation on 2026-12-08
 

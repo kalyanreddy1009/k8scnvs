@@ -10,7 +10,7 @@ import { filterGraphByView, GRAPH_VIEW_MODES } from './graphViews'
 type DiagramFormat = 'svg' | 'png' | 'pdf'
 
 function fileBase(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, '-').replace(/^\.+/, '').replace(/-+/g, '-') || 'kubecanvas'
+  return value.replace(/[^a-z0-9._-]+/gi, '-').replace(/^\.+/, '').replace(/-+/g, '-') || 'k8scnvs'
 }
 
 export function ExportMenu({ theme, onNotice }: {

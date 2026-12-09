@@ -42,13 +42,13 @@ describe('safe export reports', () => {
     expect(serialized).not.toContain('stringData')
     expect(serialized).not.toContain('raw')
     expect(serialized).toContain('credentials')
-    expect(inventory.format).toBe('kubecanvas-inventory-v1')
+    expect(inventory.format).toBe('k8scnvs-inventory-v1')
     expect(inventory.metadata).toMatchObject({
       projectName: 'Security review', viewMode: 'security', stale: false,
       exportedAt: '2026-12-05T00:00:00.000Z',
     })
     expect(inventory.resources.map((resource) => resource.kind)).toEqual(['Secret', 'Pod'])
-    expect(relationships.format).toBe('kubecanvas-relationships-v1')
+    expect(relationships.format).toBe('k8scnvs-relationships-v1')
     expect(relationships.relationships).toEqual(analysis.graph.edges)
     expect(relationships.nodes.map((node) => node.id).sort()).toEqual(analysis.graph.nodes.map((node) => node.id).sort())
   })
@@ -64,7 +64,7 @@ describe('safe export reports', () => {
       lessons: { 'configmaps-secrets': { completedParts: ['concept' as const], answerId: 'redaction', answerCorrect: true, challengeCompleted: true, updatedAt: '2026-12-05T00:00:00.000Z' } },
     }
     const report = createLearningProgressReport(state, progress, '2026-12-05T00:00:00.000Z')
-    expect(report.format).toBe('kubecanvas-learning-v1')
+    expect(report.format).toBe('k8scnvs-learning-v1')
     expect(report.progress).toEqual(progress)
     expect(JSON.stringify(report)).not.toContain('report-secret-sentinel')
     expect(JSON.stringify(report)).not.toContain('stringData')

@@ -192,7 +192,7 @@ func TestAIPreCancelledRequestDoesNoProviderWork(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "http://"+server.host+"/v1/ai/complete", strings.NewReader(validAICompleteBody())).WithContext(ctx)
 	request.Host = server.host
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", testToken)
+	request.Header.Set("X-K8scnvs-Session", testToken)
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)

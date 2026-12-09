@@ -9,7 +9,7 @@ test('helper absence is explicit and does not change the browser-only workspace'
 
   await page.getByRole('button', { name: 'Helm Explorer', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Helm and Kustomize', exact: true })).toBeVisible()
-  await expect(page.getByText('Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Local rendering helper is unavailable. Start k8scnvs with the helper enabled.', { exact: true })).toBeVisible()
   const helmTab = page.getByRole('tab', { name: 'Helm charts', exact: true })
   await helmTab.focus()
   await helmTab.press('ArrowRight')

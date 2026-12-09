@@ -166,7 +166,7 @@ spec:
   {
     id: 'configmaps-secrets', title: 'ConfigMaps and Secrets', level: 'beginner',
     summary: 'References, keys, and redaction.',
-    concept: ['ConfigMaps hold non-sensitive configuration; Secrets require careful handling and base64 is not encryption.', 'KubeCanvas resolves names and keys without displaying Secret values in graphs, progress, summaries, or learning exports.'],
+    concept: ['ConfigMaps hold non-sensitive configuration; Secrets require careful handling and base64 is not encryption.', 'k8scnvs resolves names and keys without displaying Secret values in graphs, progress, summaries, or learning exports.'],
     source: `apiVersion: v1
 kind: ConfigMap
 metadata:

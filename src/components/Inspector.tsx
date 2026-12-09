@@ -125,7 +125,7 @@ function NodeInspector({
   const explanation = kindModule ?? {
     kind: node.kind || 'Kubernetes resource',
     summary: '',
-    explanation: 'This resource is read from the local YAML document. KubeCanvas shows its declared structure and any relationships supplied by the analysis pipeline without implying live cluster state.',
+    explanation: 'This resource is read from the local YAML document. k8scnvs shows its declared structure and any relationships supplied by the analysis pipeline without implying live cluster state.',
   }
   const configuration = Object.fromEntries(Object.entries(redactedRaw ?? {}).filter(([key]) =>
     key !== 'apiVersion' && key !== 'kind' && key !== 'metadata'))

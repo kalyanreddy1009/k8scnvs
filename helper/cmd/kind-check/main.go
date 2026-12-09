@@ -27,13 +27,13 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"kubecanvas.local/helper/internal/cluster"
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 const (
-	kindClusterName   = "kubecanvas-m6"
-	adminContext      = "kind-kubecanvas-m6"
+	kindClusterName   = "k8scnvs-m6"
+	adminContext      = "kind-k8scnvs-m6"
 	restrictedContext = "kind-check-restricted"
 	configMapGVR      = "v1/configmaps"
 	canaryName        = "canary"
@@ -96,7 +96,7 @@ func run() (runErr error) {
 	fmt.Printf("PASS admin-context version=%s\n", version.GitVersion)
 
 	createdNamespace, err := admin.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "kubecanvas-m6-check-"},
+		ObjectMeta: metav1.ObjectMeta{GenerateName: "k8scnvs-m6-check-"},
 	}, metav1.CreateOptions{})
 	if err != nil {
 		return errors.New("fixture: isolated namespace creation failed")
@@ -124,7 +124,7 @@ func run() (runErr error) {
 	if err := waitForToken(ctx, admin, namespace, tokenSecret.Name); err != nil {
 		return err
 	}
-	temporaryDirectory, err = os.MkdirTemp("", "kubecanvas-m6-kind-check-")
+	temporaryDirectory, err = os.MkdirTemp("", "k8scnvs-m6-kind-check-")
 	if err != nil {
 		return errors.New("restricted-kubeconfig: private temporary directory creation failed")
 	}

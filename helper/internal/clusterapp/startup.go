@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 type Session struct {
@@ -89,7 +89,7 @@ func startHelperWithTelemetry(origin, sessionPath string, port int, prometheusUR
 		}
 		running.serveErr <- err
 	}()
-	_, _ = fmt.Fprintf(output, "KubeCanvas cluster helper listening on %s\n", session.URL)
+	_, _ = fmt.Fprintf(output, "k8scnvs cluster helper listening on %s\n", session.URL)
 	ok = true
 	return running, nil
 }
@@ -101,7 +101,7 @@ func (running *runningHelper) Close() error {
 }
 
 func Main(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("kubecanvas-cluster-helper", flag.ContinueOnError)
+	flags := flag.NewFlagSet("k8scnvs-cluster-helper", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	origin := flags.String("origin", "", "exact browser origin")
 	sessionPath := flags.String("session-file", "", "private session pairing file")

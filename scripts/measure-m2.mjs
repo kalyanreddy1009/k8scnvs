@@ -133,7 +133,7 @@ try {
     () => document.querySelectorAll('.react-flow__node').length === 6 && !document.querySelector('.graph-state'),
   )
   await page.waitForFunction(async ({ modulePath, useGlobal }) => {
-    const { useWorkspaceStore } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
+    const { useWorkspaceStore } = useGlobal ? globalThis.k8scnvs : await import(modulePath)
     return useWorkspaceStore.getState().schemaStatus === 'ready'
   }, { modulePath: modules.store, useGlobal: production })
   await page.evaluate(() => new Promise((resolveFrame) => {
@@ -141,7 +141,7 @@ try {
   }))
 
   const analysis = await page.evaluate(async ({ yamlSource, modulePath, useGlobal }) => {
-    const { analyzeManifest } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
+    const { analyzeManifest } = useGlobal ? globalThis.k8scnvs : await import(modulePath)
     const durations = []
     const longTasks = []
     const warmup = analyzeManifest(yamlSource, 'benchmark.yaml')
@@ -164,7 +164,7 @@ try {
   }, { yamlSource: source, modulePath: modules.core, useGlobal: production })
 
   const workerAnalysis = await page.evaluate(async ({ yamlSource, modulePath, useGlobal }) => {
-    const { AnalysisWorkerClient } = useGlobal ? globalThis.KubeCanvas : await import(modulePath)
+    const { AnalysisWorkerClient } = useGlobal ? globalThis.k8scnvs : await import(modulePath)
     const client = new AnalysisWorkerClient()
     const files = [{ fileName: 'benchmark.yaml', source: yamlSource }]
     const durations = []

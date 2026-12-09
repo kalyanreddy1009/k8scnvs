@@ -1,7 +1,7 @@
 import { sourceMayContainSecret } from './secrets'
 import type { GraphViewMode } from '../core/viewModes'
 
-export const PERSISTENCE_DATABASE_NAME = 'kubecanvas-projects'
+export const PERSISTENCE_DATABASE_NAME = 'k8scnvs-projects'
 export const PROJECT_SCHEMA_VERSION = 2
 const DATABASE_VERSION = 2
 
@@ -85,7 +85,7 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   })
 }
 
-async function openDatabase(): Promise<IDBDatabase> {
+export async function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === 'undefined') {
     throw new ProjectPersistenceError('unavailable', 'IndexedDB is unavailable. Projects remain in memory and are not saved.')
   }
@@ -135,7 +135,7 @@ async function openDatabase(): Promise<IDBDatabase> {
     }
     request.onblocked = () => fail(new ProjectPersistenceError(
       'blocked',
-      'Project storage upgrade is blocked by another tab. Close older KubeCanvas tabs and retry; no data was overwritten.',
+      'Project storage upgrade is blocked by another tab. Close older k8scnvs tabs and retry; no data was overwritten.',
     ))
     request.onerror = () => fail(request.error)
     request.onsuccess = () => {

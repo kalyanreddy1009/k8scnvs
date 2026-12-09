@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 )
 
 const (
@@ -33,7 +33,7 @@ func renderRequest(ctx context.Context, req Envelope) (success *RenderSuccess, r
 	}
 	req.Files = files
 
-	jobDir, err := isolate.NewDir("kubecanvas-render-")
+	jobDir, err := isolate.NewDir("k8scnvs-render-")
 	if err != nil {
 		return nil, validationError("ISOLATION_FAILED", "could not create an isolated render directory")
 	}

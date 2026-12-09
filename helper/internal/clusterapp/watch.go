@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/validation"
-	"kubecanvas.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/cluster"
 )
 
 const (

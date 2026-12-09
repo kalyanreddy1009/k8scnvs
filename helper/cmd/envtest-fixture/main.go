@@ -20,7 +20,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
-	"kubecanvas.local/helper/internal/isolate"
+	"k8scnvs.local/helper/internal/isolate"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 )
 
@@ -101,7 +101,7 @@ func main() {
 		panic(err)
 	}
 
-	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
+	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-reader", Namespace: "default"}, Rules: []rbacv1.PolicyRule{
 		{APIGroups: []string{""}, Resources: []string{"pods", "configmaps", "services", "endpointslices"}, Verbs: []string{"get", "list", "watch"}},
 		{APIGroups: []string{"apps"}, Resources: []string{"deployments", "replicasets"}, Verbs: []string{"get", "list", "watch"}},
 		{APIGroups: []string{"discovery.k8s.io"}, Resources: []string{"endpointslices"}, Verbs: []string{"get", "list", "watch"}},
@@ -109,12 +109,12 @@ func main() {
 	if _, err := admin.RbacV1().Roles("default").Create(ctx, role, metav1.CreateOptions{}); err != nil {
 		panic(err)
 	}
-	binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-reader", Namespace: "default"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "kubecanvas-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "Role", Name: role.Name, APIGroup: rbacv1.GroupName}}
+	binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-reader", Namespace: "default"}, Subjects: []rbacv1.Subject{{Kind: "User", Name: "k8scnvs-envtest-reader", APIGroup: rbacv1.GroupName}}, RoleRef: rbacv1.RoleRef{Kind: "Role", Name: role.Name, APIGroup: rbacv1.GroupName}}
 	if _, err := admin.RbacV1().RoleBindings("default").Create(ctx, binding, metav1.CreateOptions{}); err != nil {
 		panic(err)
 	}
 	discoveryRole := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-envtest-discovery"},
+		ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-envtest-discovery"},
 		Rules: []rbacv1.PolicyRule{{
 			NonResourceURLs: []string{"/api", "/api/*", "/apis", "/apis/*", "/version"},
 			Verbs:           []string{"get"},
@@ -124,15 +124,15 @@ func main() {
 		panic(err)
 	}
 	discoveryBinding := &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{Name: "kubecanvas-envtest-discovery"},
-		Subjects:   []rbacv1.Subject{{Kind: "User", Name: "kubecanvas-envtest-reader", APIGroup: rbacv1.GroupName}},
+		ObjectMeta: metav1.ObjectMeta{Name: "k8scnvs-envtest-discovery"},
+		Subjects:   []rbacv1.Subject{{Kind: "User", Name: "k8scnvs-envtest-reader", APIGroup: rbacv1.GroupName}},
 		RoleRef:    rbacv1.RoleRef{Kind: "ClusterRole", Name: discoveryRole.Name, APIGroup: rbacv1.GroupName},
 	}
 	if _, err := admin.RbacV1().ClusterRoleBindings().Create(ctx, discoveryBinding, metav1.CreateOptions{}); err != nil {
 		panic(err)
 	}
 
-	user, err := environment.AddUser(envtest.User{Name: "kubecanvas-envtest-reader"}, &rest.Config{QPS: 50, Burst: 100})
+	user, err := environment.AddUser(envtest.User{Name: "k8scnvs-envtest-reader"}, &rest.Config{QPS: 50, Burst: 100})
 	if err != nil {
 		panic(err)
 	}

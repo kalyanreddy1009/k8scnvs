@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"kubecanvas.local/helper/internal/telemetry"
+	"k8scnvs.local/helper/internal/telemetry"
 )
 
 type fixtureTelemetryProvider struct {

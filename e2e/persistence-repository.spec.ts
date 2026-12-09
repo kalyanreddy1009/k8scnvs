@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-const databaseName = 'kubecanvas-projects'
+const databaseName = 'k8scnvs-projects'
 
 async function cleanDatabase(page: Page) {
   await page.goto('/src/persistence/projectRepository.ts')
@@ -156,7 +156,7 @@ test('repository migrates version 1 and keeps a readable backup', async ({ page 
     project.viewMode = 'design'
     delete project.variants[0].layout
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects', 1)
+      const request = indexedDB.open('k8scnvs-projects', 1)
       request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
@@ -173,7 +173,7 @@ test('repository migrates version 1 and keeps a readable backup', async ({ page 
     const repository = new ProjectRepository()
     const migrated = await repository.getProject(project.id)
     const backupDb = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects')
+      const request = indexedDB.open('k8scnvs-projects')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
@@ -208,7 +208,7 @@ test('repository sanitizes a migration backup when Secret opt-in is revoked', as
     project.schemaVersion = 1
     project.secretPersistenceOptIn = true
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects', 1)
+      const request = indexedDB.open('k8scnvs-projects', 1)
       request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
@@ -226,7 +226,7 @@ test('repository sanitizes a migration backup when Secret opt-in is revoked', as
     const migrated = await repository.getProject(project.id)
     await repository.saveProject({ ...migrated, secretPersistenceOptIn: false }, migrated.revision)
     const backupDb = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects')
+      const request = indexedDB.open('k8scnvs-projects')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
@@ -280,7 +280,7 @@ test('repository reports quota errors', async ({ page }) => {
 test('repository reports blocked upgrades', async ({ page }) => {
   const kind = await page.evaluate(async () => {
     const blocking = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('kubecanvas-projects', 1)
+      const request = indexedDB.open('k8scnvs-projects', 1)
       request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)

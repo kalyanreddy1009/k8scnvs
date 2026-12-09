@@ -2,7 +2,7 @@
 
 ## Support means two different things
 
-KubeCanvas currently accepts multi-file, multi-document Kubernetes-style YAML and gives every valid resource a declared graph node in the active variant. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below and the kind-registry modules are implemented. Bundled v1.34.12 schema coverage is kind-specific and lazy; CRDs, Gateway resources, Knative resources, and unknown custom resources return informational `schema unavailable` and remain editable.
+k8scnvs currently accepts multi-file, multi-document Kubernetes-style YAML and gives every valid resource a declared graph node in the active variant. **Generic normalization/rendering is not semantic support.** Only the explicit behaviors below and the kind-registry modules are implemented. Bundled v1.34.12 schema coverage is kind-specific and lazy; CRDs, Gateway resources, Knative resources, and unknown custom resources return informational `schema unavailable` and remain editable.
 
 All parsed resources retain identity, source location, labels, annotations, `spec`, and normalized source `raw`. Namespaced resources default to the `default` namespace when no namespace is supplied; the core's known cluster-scoped kinds use an empty namespace. Input is limited to 1 MiB and 200 YAML documents.
 

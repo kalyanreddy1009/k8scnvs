@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"kubecanvas.local/helper/internal/cluster"
+	"k8scnvs.local/helper/internal/cluster"
 )
 
 func TestWatchRejectsInvalidRequestsBeforeStarting(t *testing.T) {
@@ -312,7 +312,7 @@ func TestWatchJobLimitDisconnectAndRequestCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Origin", testOrigin)
-	request.Header.Set("X-KubeCanvas-Session", testToken)
+	request.Header.Set("X-K8scnvs-Session", testToken)
 	request.Header.Set("Content-Type", "application/json")
 	response, err = client.Do(request)
 	if err != nil {

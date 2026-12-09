@@ -22,7 +22,7 @@ export function createJpegPdf(jpeg: Uint8Array, imageWidth: number, imageHeight:
     add('\nendobj\n')
   }
 
-  add('%PDF-1.4\n%KubeCanvas\n')
+  add('%PDF-1.4\n%k8scnvs\n')
   object(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'))
   object(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'))
   object(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`))

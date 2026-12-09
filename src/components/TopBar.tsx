@@ -166,7 +166,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         <span className="brand-mark" aria-hidden="true">
           <Box size={19} strokeWidth={1.8} />
         </span>
-        <span className="brand-name">KubeCanvas</span>
+        <span className="brand-name">k8scnvs</span>
       </div>
       <div className="topbar-divider" />
       <button className="project-identity project-button" type="button" onClick={() => setProjectsOpen(true)}>

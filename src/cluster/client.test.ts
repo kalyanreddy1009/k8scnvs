@@ -14,7 +14,7 @@ import {
 const jobId = '11111111-1111-4111-8111-111111111111'
 const sessionToken = '0123456789abcdef0123456789abcdef'
 const clusterUrl = 'http://127.0.0.1:43124'
-const storageKey = 'kubecanvas-cluster-session-v1'
+const storageKey = 'k8scnvs-cluster-session-v1'
 const kubeconfig = 'virtual-kubeconfig-canary: credential-material'
 const context = 'selected-context'
 const observedAt = '2026-12-06T12:00:00Z'
@@ -207,12 +207,12 @@ describe('cluster pairing', () => {
     expect(error).toBeInstanceOf(ClusterError)
     expect(error).toMatchObject({
       code: 'CLUSTER_UNAVAILABLE',
-      message: 'Local cluster helper is unavailable. Start KubeCanvas with the cluster helper enabled.',
+      message: 'Local cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.',
       retryable: true,
     })
     expect(exposedError(error)).not.toContain(kubeconfig)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith('/__kubecanvas/cluster-session', {
+    expect(fetchMock).toHaveBeenCalledWith('/__k8scnvs/cluster-session', {
       method: 'GET',
       credentials: 'same-origin',
       signal: expect.any(AbortSignal),
@@ -275,7 +275,7 @@ describe('cluster request envelopes', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).headers).not.toHaveProperty('Origin')
@@ -430,7 +430,7 @@ describe('cluster request envelopes', () => {
     await checkClusterHealth()
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(`${clusterUrl}/v1/health`)
     expect(fetchMock.mock.calls[2]?.[0]).toBe(`${clusterUrl}/v1/health`)
     expect(requestBody(fetchMock, 1)).toEqual({ version: 1 })
@@ -449,7 +449,7 @@ describe('cluster request envelopes', () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(window.sessionStorage.getItem(storageKey)).toBeNull()
@@ -871,9 +871,9 @@ describe('cluster failures, abort, and re-pairing', () => {
     await snapshotCluster({ kubeconfig, context })
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/cluster-session')
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
-      headers: { 'X-KubeCanvas-Session': replacementToken },
+      headers: { 'X-K8scnvs-Session': replacementToken },
     })
   })
 
@@ -895,7 +895,7 @@ describe('cluster failures, abort, and re-pairing', () => {
     await snapshotCluster({ kubeconfig, context })
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__kubecanvas/cluster-session')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/__k8scnvs/cluster-session')
   })
 
   it.each([401, 403])('reports health auth status %s as unavailable and clears pairing', async (status) => {
@@ -929,7 +929,7 @@ describe('cluster failures, abort, and re-pairing', () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/cluster-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/cluster-session') return response(pairingResponse())
       if (url.endsWith('/v1/cluster/snapshot')) {
         controller.abort()
         throw new DOMException(`Aborted ${kubeconfig} ${sessionToken}`, 'AbortError')
@@ -955,7 +955,7 @@ describe('cluster failures, abort, and re-pairing', () => {
     const controller = new AbortController()
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/__kubecanvas/cluster-session') return response(pairingResponse())
+      if (url === '/__k8scnvs/cluster-session') return response(pairingResponse())
       if (url.endsWith('/v1/cluster/snapshot')) {
         controller.abort()
         throw new DOMException('Aborted', 'AbortError')
@@ -1014,7 +1014,7 @@ describe('cluster watch requests and events', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-KubeCanvas-Session': sessionToken,
+        'X-K8scnvs-Session': sessionToken,
       },
     })
     expect(String(fetchMock.mock.calls[0]?.[0])).not.toContain(kubeconfig)

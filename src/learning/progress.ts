@@ -1,7 +1,7 @@
 import { LESSON_PARTS } from './types'
 import type { LessonDefinition, LessonProgress, LearningProgressRecord } from './types'
 
-const KEY_PREFIX = 'kubecanvas-learning-v1:'
+const KEY_PREFIX = 'k8scnvs-learning-v1:'
 const partIds = new Set(LESSON_PARTS.map((part) => part.id))
 
 function storageOrThrow(storage?: Storage): Storage {

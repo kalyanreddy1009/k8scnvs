@@ -1,4 +1,4 @@
-module kubecanvas.local/helper
+module k8scnvs.local/helper
 
 go 1.27.0
 

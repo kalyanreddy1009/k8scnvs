@@ -299,7 +299,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
       {helperState === 'unavailable' && (
         <div className="stale-banner" role="status">
           <AlertTriangle size={17} aria-hidden="true" />
-          <span>Local rendering helper is unavailable. Start KubeCanvas with the helper enabled.</span>
+          <span>Local rendering helper is unavailable. Start k8scnvs with the helper enabled.</span>
         </div>
       )}
       <div className="render-tabs" role="tablist" aria-label="Renderer">
