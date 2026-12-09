@@ -7,7 +7,7 @@ const source = await readFile(workflowUrl, 'utf8')
 const workflow = parse(source)
 
 assert.equal(workflow.name, 'Quality')
-assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'workflow_dispatch'], 'Only pull_request and workflow_dispatch triggers are allowed')
+assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'workflow_call', 'workflow_dispatch'], 'Only pull_request, workflow_call and workflow_dispatch triggers are allowed')
 assert.deepEqual(workflow.permissions, { contents: 'read' }, 'Workflow permissions must be read-only')
 assert(!/\$\{\{\s*secrets\./i.test(source), 'Workflow must not read repository secrets')
 assert(!/\becho\b[^\n]*(?:secret|token|password|credential|kubeconfig)/i.test(source), 'Workflow must not echo credentials')
@@ -24,6 +24,11 @@ const actionPins = {
   'actions/setup-node': '8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce',
   'actions/setup-go': 'd8cbb8045d7f43706b9177cceb36c1f91a6644d5',
   'actions/upload-artifact': 'cf430e030ddbb5b0abf93d22962f4752f3646cd9',
+  'docker/setup-qemu-action': '99012661954931238ded8c8b007157a8430204e1',
+  'docker/setup-buildx-action': 'f87e5991a6d7451dcb8d9637bfbc97413f497069',
+  'docker/login-action': '8aa5831fb8d48d8f76594c7ddde61ae58019f550',
+  'docker/build-push-action': 'c3c9e263c25d99ce0380d002d59b67737d91b0dc',
+  'peter-evans/dockerhub-description': '1b9a80c056b620d92cedb9d9b5a223409c68ddfa',
 }
 
 for (const [jobName, job] of Object.entries(jobs)) {
@@ -129,5 +134,36 @@ assert(linuxCleanup, 'Linux kind cleanup must always run')
 assert(linuxCleanup.run.includes('docker rm --force'), 'Linux cleanup must remove leftover containers')
 assert(linuxCleanup.run.includes('test -z "$(kind get clusters)"'), 'Linux cleanup must assert that no kind clusters remain')
 assert(linuxCleanup.run.includes('test -z "$(docker ps --all --quiet)"'), 'Linux cleanup must assert that no containers remain')
+
+
+// Release workflow contract.
+const releaseSource = await readFile(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
+const release = parse(releaseSource)
+assert.equal(release.name, 'Release')
+assert(release.permissions && typeof release.permissions === 'object', 'release.yml needs a top-level permissions block')
+assert.equal(release.jobs.publish.permissions?.contents, 'write', 'publish needs contents: write')
+assert.deepEqual(Object.keys(release.jobs), ['quality', 'plan', 'publish'])
+assert.equal(release.jobs.quality.uses, './.github/workflows/quality.yml', 'release must reuse the quality workflow')
+assert.deepEqual([release.jobs.plan.needs].flat(), ['quality'], 'plan must need quality')
+assert.deepEqual([release.jobs.publish.needs].flat(), ['plan'], 'publish must need plan (and so quality)')
+for (const [jobName, job] of Object.entries(release.jobs)) {
+  for (const step of job.steps ?? []) {
+    if (!step.uses) continue
+    const match = /^([a-z0-9-]+\/[a-z0-9-]+)@([0-9a-f]{40})$/.exec(step.uses)
+    assert(match, `release ${jobName}: every action must use a full commit SHA`)
+    assert.equal(actionPins[match[1]], match[2], `release ${jobName}: unapproved action or incorrect pin: ${match[1]}`)
+  }
+}
+const secretUsers = release.jobs.publish.steps.filter((step) => /secrets\.DOCKERHUB_/.test(JSON.stringify(step)))
+assert.equal(secretUsers.length, 2, 'DOCKERHUB secrets belong only in the login and description steps')
+assert(secretUsers.every((step) => step.uses?.startsWith('docker/login-action@') || step.uses?.startsWith('peter-evans/dockerhub-description@')), 'DOCKERHUB secrets leaked into another step')
+assert(!/secrets\.DOCKERHUB_/.test(JSON.stringify({ ...release, jobs: { quality: release.jobs.quality, plan: release.jobs.plan } })), 'plan must not read DOCKERHUB secrets')
+const hubStep = release.jobs.publish.steps.find((step) => step.uses?.startsWith('peter-evans/dockerhub-description@'))
+assert.equal(hubStep['continue-on-error'], true, 'Docker Hub description failure must only warn')
+assert(release.jobs.publish.steps.some((step) => step.run?.includes('chore(release): v') && step.run.includes('[skip ci]')), 'Release commit must contain [skip ci]')
+const build = release.jobs.publish.steps.find((step) => step.uses?.startsWith('docker/build-push-action@'))
+assert.equal(build.with.provenance, 'mode=max')
+assert.equal(build.with.sbom, true)
+assert.equal(build.with.platforms, 'linux/amd64,linux/arm64')
 
 console.log('Workflow static checks passed: triggers, permissions, official SHA-pinned actions, Windows M1-M7 gates, five performance runs, artifact retention, Ubuntu kind/container gates, and cleanup.')
