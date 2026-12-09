@@ -84,7 +84,7 @@ The product is **k8scnvs**. The repo, the image and the product brand are all `k
 - README: a licence badge, a "License and commercial use" section, and a link to COMMERCIAL-LICENSE.md.
 - `check-docs` fails if any of LICENSE, NOTICE, COMMERCIAL-LICENSE.md, CLA.md or the package.json licence field is missing or inconsistent, or if a source file has no SPDX header.
 
-## Rename: k8scnvs → k8scnvs (decided 2026-12-09)
+## Rename: KubeCanvas → k8scnvs (decided 2026-12-09)
 
 The product's display name everywhere is **k8scnvs**, all lower case, even at the start of a sentence. A display name with a capital letter is not used.
 
