@@ -137,7 +137,7 @@ func validWorkerSuccess(success *RenderSuccess, operation string) bool {
 	if operation == kustomizeRenderOperation {
 		expected = Provenance{Tool: "kustomize", Version: kustomizeSDKVersion, Rendered: true}
 	}
-	if success == nil || success.Provenance != expected || success.Documents == nil || success.Warnings == nil || len(success.Warnings) != 0 {
+	if success == nil || success.Provenance != expected || success.Documents == nil || success.Warnings == nil || len(success.Warnings) != 0 || len(success.Documents) > maxRenderedDocuments {
 		return false
 	}
 	total := 0

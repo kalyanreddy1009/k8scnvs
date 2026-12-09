@@ -7,6 +7,7 @@ const (
 	maxFileBytes             = 1 << 20
 	maxSourceBytes           = 8 << 20
 	maxRenderedBytes         = 8 << 20
+	maxRenderedDocuments     = 200
 )
 
 type VirtualFile struct {

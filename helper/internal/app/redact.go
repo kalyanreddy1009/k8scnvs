@@ -22,6 +22,9 @@ func processRenderedManifests(tool, raw string) ([]Document, *Error) {
 	if err != nil {
 		return nil, validationError("INVALID_RENDERED_OUTPUT", "renderer produced invalid YAML")
 	}
+	if len(nodes) > maxRenderedDocuments {
+		return nil, validationError("OUTPUT_TOO_LARGE", "rendered output exceeds the document count limit")
+	}
 	documents := make([]Document, 0, len(nodes))
 	total := 0
 	for index, node := range nodes {
