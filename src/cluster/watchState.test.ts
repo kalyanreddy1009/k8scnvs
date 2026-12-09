@@ -185,4 +185,30 @@ describe('cluster watch state', () => {
     expect(state.snapshot.resources.map((entry) => entry.name)).toEqual(['new-pod'])
     expect(state.snapshot.provenance.resourceVersions['v1/configmaps']).toBe('21')
   })
+
+  it.each(['ADDED', 'MODIFIED'] as const)('rejects the 501st distinct resource for %s without committing it', (type) => {
+    const initial = createClusterWatchState(snapshot(Array.from({ length: 500 }, (_, index) => resource(`item-${index}`))))
+
+    let error: unknown
+    try {
+      applyClusterWatchEvent(initial, resourceEvent(type, resource('new-item')))
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
+    expect(initial.snapshot.resources).toHaveLength(500)
+  })
+
+  it('rejects a completed RELIST that grows the aggregate snapshot beyond 500 resources', () => {
+    const initial = createClusterWatchState(snapshot(Array.from({ length: 500 }, (_, index) => resource(`item-${index}`, '10', 'Pod'))))
+
+    let error: unknown
+    try {
+      applyClusterWatchEvent(initial, relistEvent([resource('new-config')], 1, true))
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toMatchObject({ code: 'CLUSTER_INVALID_RESPONSE' })
+    expect(initial.snapshot.resources).toHaveLength(500)
+  })
 })

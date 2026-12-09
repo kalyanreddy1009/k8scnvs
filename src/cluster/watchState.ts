@@ -1,4 +1,4 @@
-import { clusterResourceGvr } from './client'
+import { clusterResourceGvr, ClusterError, MAX_RESOURCES } from './client'
 import type { ClusterSnapshot, ClusterWatchEvent, ObservedResource } from './types'
 
 interface RelistState {
@@ -34,6 +34,12 @@ function advanceResourceVersion(snapshot: ClusterSnapshot, gvr: string, candidat
   }
 }
 
+function assertAggregateResourceLimit(resources: ObservedResource[]): void {
+  if (resources.length > MAX_RESOURCES) {
+    throw new ClusterError('CLUSTER_INVALID_RESPONSE', 'The watch event exceeds the observed resource limit.', false)
+  }
+}
+
 export function applyClusterWatchEvent(state: ClusterWatchState, event: ClusterWatchEvent): ClusterWatchState {
   switch (event.type) {
     case 'ADDED':
@@ -41,6 +47,7 @@ export function applyClusterWatchEvent(state: ClusterWatchState, event: ClusterW
     case 'DELETED': {
       const resources = state.snapshot.resources.filter((resource) => resource.id !== event.resource.id)
       if (event.type !== 'DELETED') resources.push(event.resource)
+      assertAggregateResourceLimit(resources)
       let snapshot: ClusterSnapshot = {
         ...state.snapshot,
         resources,
@@ -75,12 +82,14 @@ export function applyClusterWatchEvent(state: ClusterWatchState, event: ClusterW
           },
         }
       }
+      const nextResources = [
+        ...state.snapshot.resources.filter((resource) => clusterResourceGvr(resource) !== event.gvr),
+        ...resources,
+      ]
+      assertAggregateResourceLimit(nextResources)
       let snapshot: ClusterSnapshot = {
         ...state.snapshot,
-        resources: [
-          ...state.snapshot.resources.filter((resource) => clusterResourceGvr(resource) !== event.gvr),
-          ...resources,
-        ],
+        resources: nextResources,
         provenance: { ...state.snapshot.provenance, observedAt: event.observedAt },
       }
       snapshot = advanceResourceVersion(snapshot, event.gvr, event.resourceVersion)
