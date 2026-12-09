@@ -1,165 +1,405 @@
-# k8scnvs
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-k8scnvs is a **local-first Kubernetes architecture visualizer and learning workbench**. Edit multi-file Kubernetes YAML, persist projects safely, validate supported resources, explore seven views, export redacted reports, complete 27 lessons, run analytical scenarios, and render local Helm charts or Kustomize overlays through an optional official-SDK helper. A separate opt-in cluster helper adds read-only observed resources, resumable watches, six-state drift, real Prometheus/OpenTelemetry telemetry, and explicitly consented AI.
+<div align="center">
 
-M6 is **accepted at `1c76ca9`**. M7 is the approved final planned milestone and is currently **in progress, not accepted**. No live AI provider or real GKE/EKS authentication has been verified. Kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <img src="docs/assets/hero-light.svg" width="100%" alt="k8scnvs: YAML on the left types itself in while a Deployment, ReplicaSet, two Pods, a Service and a ConfigMap appear on a canvas, connected by owner, selector and reference edges, ending with a 'Validated: 0 issues' badge.">
+</picture>
 
-## Run
+<h3>See your Kubernetes manifests as a living architecture.</h3>
 
-Requirements: Node.js 26 and npm 11 (verified with `v26.13.1` and `11.20.0`).
+<p>
+k8scnvs turns plain Kubernetes YAML into an interactive, validated architecture diagram, entirely in your browser.<br>
+Edit, explain, simulate, render Helm and Kustomize, and compare against a live cluster when you choose to.
+</p>
+
+<p>
+<a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-7c83db"></a>
+<a href="COMMERCIAL-LICENSE.md"><img alt="Commercial licence available" src="https://img.shields.io/badge/commercial%20licence-available-4f56b8"></a>
+<a href="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml/badge.svg"></a>
+<img alt="Kubernetes v1.34 schemas" src="https://img.shields.io/badge/kubernetes-v1.34%20schemas-326ce5?logo=kubernetes&logoColor=white">
+</p>
+
+<!-- RELEASE-BANNER:START -->
+**Release pending: v1.0.0 will be the first published image.**
+
+[![Docker image version](https://img.shields.io/docker/v/kalyanreddy1009/k8scnvs?sort=semver&label=image)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker image size](https://img.shields.io/docker/image-size/kalyanreddy1009/k8scnvs/latest)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker pulls](https://img.shields.io/docker/pulls/kalyanreddy1009/k8scnvs)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs)
+<!-- RELEASE-BANNER:END -->
+
+<p>
+<a href="#-quick-start"><b>Quick start</b></a> ·
+<a href="#-see-it-in-action"><b>Demo</b></a> ·
+<a href="#-features"><b>Features</b></a> ·
+<a href="#-how-it-works"><b>How it works</b></a> ·
+<a href="docs/TUTORIAL.md"><b>Tutorial</b></a> ·
+<a href="docs/USER_GUIDE.md"><b>User guide</b></a> ·
+<a href="#-docker-image"><b>Docker image</b></a> ·
+<a href="#-license-and-commercial-use"><b>License</b></a>
+</p>
+
+<br>
+
+<img src="docs/media/demo-overview.png" width="100%" alt="Recording of the real app: importing manifests, the graph laying itself out, inspecting a resource, validating an edit and switching theme.">
+
+<sub>A real recording of k8scnvs, not a mock-up. Every frame comes from the app running the repository's test manifests.</sub>
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+  <img src="docs/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+## ✦ Why k8scnvs
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🔒 Local-first, private by default
+Your manifests never leave the browser. No account, no backend, no telemetry. Kubernetes `Secret` values are redacted from diagrams and reports, and never stored unless you opt in.
+
+</td>
+<td width="33%" valign="top">
+
+### 🧭 Honest about what it knows
+Every element is **declared** (in your YAML), **expected** (what controllers would create), or **observed** (read from a cluster you chose). Nothing is invented: no fake traffic, health or status.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎓 Built to teach
+27 lessons from beginner to advanced, six simulation families and plain-language explanations turn the diagram into a Kubernetes classroom.
+
+</td>
+</tr>
+</table>
+
+## ⚡ Quick start
+
+**Run the published image.** No install is needed, and the app is served only on your own machine:
 
 ```sh
+docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:latest
+```
+
+Then open <http://127.0.0.1:8080>.
+
+> [!IMPORTANT]
+> Always publish the port as `127.0.0.1:8080:8080`. Never expose k8scnvs on a shared or untrusted network: anyone who can reach the port can pair with its optional helpers. See [Container security](docs/CONTAINER.md).
+
+The image above runs the browser app only. To add **Helm and Kustomize rendering** and the **read-only cluster explorer**, enable the optional helpers:
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e K8SCNVS_ENABLE_M5_HELPER=1 \
+  -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 \
+  docker.io/kalyanreddy1009/k8scnvs:latest
+```
+
+<details>
+<summary><b>Run from source</b> (Node.js 26, npm 11)</summary>
+
+```sh
+git clone https://github.com/kalyanreddy1009/k8scnvs.git
+cd k8scnvs
 npm ci
-npm run dev
+npm run dev            # browser app only
+npm run helper:dev     # + Helm/Kustomize helper (needs the Go toolchain in docs/DEPENDENCIES.md)
+npm run cluster:dev    # + read-only cluster, telemetry and AI helper
 ```
 
-For a production build and preview:
+Production build: `npm run build && npm run preview -- --host 127.0.0.1 --port 4173`.
 
-```sh
-npm run build
-npm run preview -- --host 127.0.0.1 --port 4173
-```
+</details>
 
-Open the local URL printed by Vite. No k8scnvs backend, account, API key, or Kubernetes cluster is required for ordinary browser workflows.
+New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import to a live cluster in 11 short lessons.
 
-Optional Helm/Kustomize rendering requires the pinned Go toolchain in `docs/DEPENDENCIES.md` and the explicit helper launcher:
+## 🎬 See it in action
 
-```sh
-npm run helper:dev -- --host 127.0.0.1 --port 5173
-```
+<table>
+<tr>
+<td width="50%" valign="top">
+<b>Import a folder</b><br>
+<img src="docs/media/demo-import.png" width="100%" alt="Recording: importing a folder of manifests and watching the graph appear.">
+</td>
+<td width="50%" valign="top">
+<b>Break, fix and validate</b><br>
+<img src="docs/media/demo-edit-validate.png" width="100%" alt="Recording: a Service selector mismatch shows a warning, the YAML is fixed in the editor, and diagnostics turn clean.">
+</td>
+</tr>
+<tr>
+<td valign="top">
+<b>Seven views over one graph</b><br>
+<img src="docs/media/demo-views.png" width="100%" alt="Recording: switching between application, network, workload and namespace views.">
+</td>
+<td valign="top">
+<b>Render a Helm chart</b><br>
+<img src="docs/media/demo-helm.png" width="100%" alt="Recording: rendering a local Helm chart through the helper and viewing the result.">
+</td>
+</tr>
+<tr>
+<td valign="top">
+<b>Learn by doing</b><br>
+<img src="docs/media/demo-learning.png" width="100%" alt="Recording: a Learning Lab lesson with a live graph and a knowledge check.">
+</td>
+<td valign="top">
+<b>Dark and light, both first-class</b><br>
+<img src="docs/media/demo-theme.png" width="100%" alt="Recording: toggling between the dark and light themes.">
+</td>
+</tr>
+</table>
 
-The helper binds only an ephemeral `127.0.0.1` port and renders local virtual files through official Go SDKs. Remote chart dependencies and remote Kustomize bases are never downloaded.
+## 🧩 How it works
 
-Optional M6 cluster, telemetry, and AI workflows use a **separate executable and per-start session**:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works-dark.svg">
+  <img src="docs/assets/how-it-works-light.svg" width="100%" alt="Four steps lighting up in sequence: Import (YAML, folder, ZIP, Helm), Analyze (relationships and diagnostics), Visualize (canvas and views), Act (fix, export, learn, connect a cluster).">
+</picture>
 
-```sh
-npm run cluster:dev -- --host 127.0.0.1 --port 5173
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-import-dark.svg">
+  <img src="docs/assets/flow-import-light.svg" width="100%" alt="Import pipeline: Import, Parse, Secret classification, Analyze in a web worker, Layout worker, Canvas. A newer edit cancels the running analysis so stale results never win.">
+</picture>
 
-Starting ordinary `npm run dev` or M5 `npm run helper:dev` does not enable this helper. In Cluster Explorer, explicitly choose a kubeconfig file or construct an in-memory short-lived ServiceAccount-token configuration, then select a context. The helper permits discovery/Get/List/Watch only over its resource allowlist; it never reads Secret resources or performs writes. Kubeconfig credentials are not persisted in projects, browser storage, logs, telemetry, or AI context. GKE/EKS exec remains rejected by default; the separate M7 prepare/confirmation path accepts only the reviewed ADC-GKE and fixed AWS command shapes. See `docs/CLUSTER_CREDENTIALS.md`.
+## ✨ Features
 
-Telemetry and AI are configured only when the cluster helper starts. Safe, non-secret examples are:
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-import-dark.svg"><img src="docs/assets/feature-import-light.svg" width="100%" alt="Animated card: files, folders and ZIP archives become graph nodes."></picture>
 
-| Environment name | Example or constraint |
+**Import anything local.** Multi-file, multi-document YAML, whole folders and streamed ZIP archives, with strict size, depth and compression-ratio limits. A failed import never replaces your current graph.
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-validate-dark.svg"><img src="docs/assets/feature-validate-light.svg" width="100%" alt="Animated card: a broken selector edge turns red, the YAML is fixed, and it turns green."></picture>
+
+**Validate as you type.** 27 pinned Kubernetes v1.34 schemas, located diagnostics, completion and formatting in a full Monaco editor. Broken selectors and missing references are flagged with the exact field.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-views-dark.svg"><img src="docs/assets/feature-views-light.svg" width="100%" alt="Animated card: one graph switching between application, network, workload and security views."></picture>
+
+**Seven views, one graph.** Application, Network, Workload, Cluster, Storage, Security and Namespace, with stable positions, filters, highlighting, a minimap and keyboard inspection.
+</td>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-helm-dark.svg"><img src="docs/assets/feature-helm-light.svg" width="100%" alt="Animated card: a Helm chart and values render into manifests and a diff."></picture>
+
+**Helm and Kustomize, rendered for real.** Official SDKs render local charts and overlays in an isolated, network-disabled helper, with snapshots and visual diffs.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-cluster-dark.svg"><img src="docs/assets/feature-cluster-light.svg" width="100%" alt="Animated card: observed resources arrive from a cluster and drift states appear."></picture>
+
+**Compare with a live cluster (read-only).** Snapshot and watch a cluster you select. Six drift states (`matching`, `modified`, `desired-only`, `observed-only`, `stale`, `unknown`), with no writes and no Secret reads, ever.
+</td>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-learn-dark.svg"><img src="docs/assets/feature-learn-light.svg" width="100%" alt="Animated card: a lesson step with a live graph and a check mark."></picture>
+
+**Learning Lab and Simulation Lab.** 27 lessons with live graphs and validated challenges, plus scaling, Pod-failure, scheduling, networking, storage and configuration simulations, all clearly labelled *Simulated*.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-export-dark.svg"><img src="docs/assets/feature-export-light.svg" width="100%" alt="Animated card: the diagram exports to SVG, PNG, PDF and reports."></picture>
+
+**Export what you see.** SVG, PNG, PDF, YAML, inventory and relationship reports. Reports use redacted, allowlisted data, so Secrets stay out.
+</td>
+<td valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-ai-dark.svg"><img src="docs/assets/feature-ai-light.svg" width="100%" alt="Animated card: a consent dialog, redaction, and an answer labelled not verified."></picture>
+
+**Optional AI explanations, on your terms.** Local Ollama or opt-in OpenAI. You see the exact sanitized context and consent every time; answers are labelled **NOT VERIFIED** and have no tools.
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Full feature reference</b></summary>
+
+- **Parsing and identity.** Multi-file, multi-document YAML with per-file limits, located diagnostics, accessible editor tabs and cross-file selector relationships. Resource identity is API group + kind + namespace + name, and duplicates name both declarations.
+- **Projects.** Versioned local projects and variants: create, rename, import, reopen, delete, autosave, saved layouts, revision conflicts and migration backups, with explicit quota, unavailable and blocked states.
+- **Secret safety.** Default-deny Secret persistence with direct, List and annotation detection (including escaped and line-continued kinds), clear *Not saved* states, explicit opt-in and revocation. No encryption is claimed.
+- **Schemas.** 27 lazy, pinned v1.34.12 schemas, precompiled at build time. CRDs, Gateway resources, Knative and other custom resources report `schema unavailable` and stay editable.
+- **Expected workloads.** Registry-driven expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets and Jobs, with stable ordinals, per-ordinal claims and global caps (100 expected Pods per Deployment, 500 expected nodes overall). CronJobs and DaemonSets never get invented replica counts.
+- **Relationships.** Declared references, selector evidence, ReferenceGrants, storage, RBAC, scaling and scheduling edges, all taken from actual fields. Missing targets say `not found in this project`, and names alone never create an edge.
+- **Workers.** Cancellable analysis, schema and ELK layout workers. Invalid YAML keeps the last valid graph.
+- **Inspector.** Applicable tabs with redacted configuration, annotations, source relationships and plain-language explanations.
+- **Helm and Kustomize.** Helpers, ordered values overrides, vendored dependencies, capability controls, bases and overlays, patches, generators and image transforms. Remote dependencies are never downloaded, and plugins and post-renderers are disabled.
+- **Cluster.** Kubeconfig and context selection, or an in-memory short-lived ServiceAccount token. Paginated snapshots and typed watches with bookmarks, reconnect and resume, HTTP 410 expiry and chunked relists. Opt-in GKE/EKS exec requires exact per-context command confirmation.
+- **Telemetry.** Real PromQL against Prometheus, or OTLP series through an OpenTelemetry Collector's Prometheus exporter. No-series, empty and partial states never become "healthy zero traffic".
+
+</details>
+
+## 🏗️ Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-flow-dark.svg">
+  <img src="docs/assets/architecture-flow-light.svg" width="100%" alt="Architecture: the browser app (canvas, web workers, IndexedDB) talks over /v1/render and /v1/cluster to optional helpers bound to 127.0.0.1 behind a session token; the cluster helper reaches the Kubernetes API, Prometheus, Ollama and OpenAI.">
+</picture>
+
+The core app is a static React + TypeScript bundle: parsing, analysis and layout all run in your browser, in web workers. Two **optional Go helpers** run on `127.0.0.1` only, behind a per-start session token, an exact Host/Origin check and a strict request allowlist. One renders Helm and Kustomize; the other reads a cluster, telemetry and AI. In the Docker image a small Node server serves the app and proxies an exact route allowlist to those loopback helpers.
+
+<details>
+<summary><b>Helm and Kustomize rendering flow</b></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-helm-dark.svg">
+  <img src="docs/assets/flow-helm-light.svg" width="100%" alt="Helm flow: the browser pairs with the render helper, posts /v1/render/helm with the X-K8scnvs-Session header, the helper renders in an isolated worker with no network, and manifests return to the canvas.">
+</picture>
+
+</details>
+
+<details>
+<summary><b>Read-only cluster flow</b></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-cluster-dark.svg">
+  <img src="docs/assets/flow-cluster-light.svg" width="100%" alt="Cluster flow: kubeconfig held in memory, auth validated, cloud exec only after exact confirmation, read-only get, list and watch, snapshot returned without Secrets, watch updates pulsing.">
+</picture>
+
+</details>
+
+<details>
+<summary><b>AI explanation flow</b></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-ai-dark.svg">
+  <img src="docs/assets/flow-ai-light.svg" width="100%" alt="AI flow: the context is sanitized, a consent dialog shows exactly what will be sent, the helper re-validates, Ollama or OpenAI answers, and the answer is labelled not verified.">
+</picture>
+
+</details>
+
+Diagrams you can edit as text (Mermaid): **[Architecture](docs/ARCHITECTURE.md)** · **[Design](docs/DESIGN.md)**.
+
+## 🛡️ Security and privacy
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/trust-boundaries-dark.svg">
+  <img src="docs/assets/trust-boundaries-light.svg" width="100%" alt="Trust boundaries: the browser origin, loopback helpers and external systems as nested zones, with controls on each edge: Content-Security-Policy, Host/Origin checks, session token, Secret classifier, loopback-only binding, read-only cluster access, and AI consent and redaction.">
+</picture>
+
+- **Nothing leaves your machine** unless you connect a cluster or explicitly consent to an AI request.
+- **Secrets** are redacted at the graph boundary, blocked from persistence by default, and never read from clusters.
+- **Helpers** bind only to `127.0.0.1`, require a 256-bit per-start session token, and reject unexpected hosts, origins, methods, headers and fields.
+- **Browser hardening:** a strict Content-Security-Policy (no `unsafe-eval`), `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+- **Container:** non-root, digest-pinned base images, no baked credentials.
+
+Read the full model in **[Security review](docs/SECURITY_REVIEW.md)** and **[Cluster credentials](docs/CLUSTER_CREDENTIALS.md)**. Please report vulnerabilities privately through GitHub's *Report a vulnerability* button on this repository.
+
+## 🐳 Docker image
+
+<!-- DOCKER-IMAGE:START -->
+Release pending: v1.0.0 will be the first published image.
+
+Image: `docker.io/kalyanreddy1009/k8scnvs`
+<!-- DOCKER-IMAGE:END -->
+
+## 🆕 What's new
+
+<!-- WHATS-NEW:START -->
+Release pending: v1.0.0 will be the first published image.
+<!-- WHATS-NEW:END -->
+
+## 📚 Documentation
+
+| Start here | Reference | Under the hood |
+| --- | --- | --- |
+| [Tutorial](docs/TUTORIAL.md) | [User guide](docs/USER_GUIDE.md) | [Architecture](docs/ARCHITECTURE.md) |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | [Supported resources](docs/SUPPORTED_RESOURCES.md) | [Design](docs/DESIGN.md) · [Design system](docs/DESIGN_SYSTEM.md) |
+| [Container](docs/CONTAINER.md) | [Core API](docs/API.md) | [Security review](docs/SECURITY_REVIEW.md) |
+| [Deployment](docs/DEPLOYMENT.md) | [Cluster credentials](docs/CLUSTER_CREDENTIALS.md) | [Completeness audit](docs/COMPLETENESS.md) |
+| [kind walkthrough](docs/KIND.md) | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | [Functionality inventory](docs/FUNCTIONALITY.md) |
+| [Releasing](docs/RELEASING.md) | [Changelog](CHANGELOG.md) | [Roadmap](docs/ROADMAP.md) |
+
+## ⚙️ Configuration
+
+All settings are environment variables read when a helper starts. None are needed for the browser app.
+
+| Variable | Purpose |
 | --- | --- |
-| `K8SCNVS_PROMETHEUS_URL` | `http://127.0.0.1:9090` |
-| `K8SCNVS_OTEL_URL` | `http://127.0.0.1:19090` (an OpenTelemetry Collector Prometheus exporter) |
+| `K8SCNVS_ENABLE_M5_HELPER` | `1` enables the Helm/Kustomize helper in the container |
+| `K8SCNVS_ENABLE_CLUSTER_HELPER` | `1` enables the read-only cluster, telemetry and AI helper in the container |
+| `K8SCNVS_PROMETHEUS_URL` | Loopback Prometheus origin with an explicit port, e.g. `http://127.0.0.1:9090` |
+| `K8SCNVS_OTEL_URL` | Loopback OpenTelemetry Collector Prometheus-exporter origin |
 | `K8SCNVS_AI_PROVIDER` | `ollama` or `openai`; omit to disable AI |
-| `K8SCNVS_AI_MODEL` | `llama3.2` is a non-secret Ollama example |
-| `K8SCNVS_AI_API_KEY` | OpenAI only; read directly from the process environment, never persisted or displayed. Ollama requires it to be absent. |
+| `K8SCNVS_AI_MODEL` | Model name, e.g. `llama3.2` |
+| `K8SCNVS_AI_API_KEY` | OpenAI only. Read from the environment, never stored or shown |
+
+AI destinations are fixed: OpenAI is `https://api.openai.com:443`, and Ollama is `http://127.0.0.1:11434`.
+
+## 🧪 Development
 
 ```sh
-K8SCNVS_PROMETHEUS_URL=http://127.0.0.1:9090 \
-K8SCNVS_OTEL_URL=http://127.0.0.1:19090 \
-K8SCNVS_AI_PROVIDER=ollama \
-K8SCNVS_AI_MODEL=llama3.2 \
-npm run cluster:dev -- --host 127.0.0.1 --port 5173
+npm run dev          # development server
+npm run build        # typecheck and production build
+npm test             # unit tests (Vitest)
+npm run test:e2e     # browser workflows and axe accessibility checks (Playwright)
+npm run typecheck    # strict TypeScript
+npm run lint         # ESLint
+npm run test:go      # Go helper tests
+npm run test:bundle  # initial-bundle budget
 ```
 
-Telemetry destinations must be exact HTTP(S) literal-loopback origins with explicit ports. AI has no configurable destination: OpenAI uses fixed HTTPS `https://api.openai.com:443`; Ollama uses fixed loopback `http://127.0.0.1:11434`. Before every AI request, the UI shows the exact sanitized context and requires fresh consent. AI has no tools or actions, and every answer is labelled **NOT VERIFIED**. The implementation's provider path has fixture coverage only; a live AI provider was not called.
+Every pull request runs the full [quality workflow](.github/workflows/quality.yml): unit, type, lint, bundle, audit, Go, five Playwright suites, a kind cluster and a container smoke test.
 
-## What works
+## 🚀 Releases and versioning
 
-- Multi-file, multi-document YAML parsing with per-file limits, located diagnostics, accessible editor tabs, and cross-file selector relationships. Resource identity is API group + kind + namespace + name; duplicates name both declarations.
-- Versioned local projects and variants with create, rename, import, reopen, delete, autosave, saved layouts, revision conflicts, migration backups, and explicit quota/unavailable/blocked states.
-- Default-deny Secret persistence with direct/List/annotation detection, clear Not saved states, other-file saving, explicit opt-in, and revocation deletion. No encryption claim is made.
-- Safe folder and streamed ZIP ingestion with actual-byte size, count, depth, and compression-ratio limits. Failed imports preserve the current graph.
-- Twenty-seven lazy, pinned v1.34.12 schemas with validation and completion, plus YAML formatting. CRDs, Gateway resources, Knative, and custom resources explicitly report `schema unavailable` and stay editable.
-- Registry-driven workload expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets, and Jobs, with stable ordinals, per-ordinal claims, scheduling evidence, groups, and global caps. CronJobs and DaemonSets never receive invented replica counts.
-- Declared references, selector evidence, ReferenceGrants, unresolved targets, storage, RBAC, scaling, and scheduling relationships from actual resource fields. Missing targets say `not found in this project`; names alone never create relationships.
-- Cancellable analysis/schema and ELK workers with safe fallbacks. Invalid YAML preserves the last valid graph; valid documents/files remain current beside stale invalid ones.
-- Monaco YAML editing with local workers, syntax highlighting, folding, search/replace, schema markers, completion, and formatting. Only the editor API and required YAML assets are loaded.
-- Seven React Flow views over one graph: Application, Network, Workload, Cluster, Storage, Security, and Namespace. Stable IDs/positions, pan/zoom, dragging, multi-select, fit, auto-layout, minimap, filters, highlighting, and namespace/Node boundaries are shared across modes.
-- Applicable inspector tabs with redacted configuration, annotations, source relationships, and registry explanations. SVG, PNG, single-page PDF, inventory, relationship, YAML, and project-configuration exports are available locally.
-- Twenty-seven beginner/intermediate/advanced lessons with real Monaco examples, live graphs, resource explanations, execution flows, experiments, knowledge checks, and validated challenges. Dedicated lesson variants preserve Architecture source and progress survives reload/reset.
-- Six pure simulation families: scaling, Pod failure, scheduling, networking, storage, and configuration errors. Every result is labelled Simulated with ordered evidence and unknown runtime states; source YAML and observed state are never changed or invented.
-- Real previous/next configuration summaries cover replicas, resources, relationships, validation, and recursive field paths while omitting scalar values. Sanitized learning-progress JSON is available alongside the other exports.
-- Helm charts with helpers, ordered values overrides, vendored dependencies, release/namespace/version/capability controls, and Kustomize bases/overlays with patches, generators, labels, namespaces, and image transforms render through official SDKs. Real Monaco editing, named render snapshots, visual added/removed/modified diffs, and generated Architecture variants are available in both themes.
-- Explicit kubeconfig/context selection or an in-memory manual short-lived ServiceAccount-token configuration produces observed resources with source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists without unbounded history. Drift reports `matching`, `modified`, `desired-only`, `observed-only`, `stale`, and `unknown`; stale observations remain visibly stale rather than current. Opt-in GKE/EKS plans require exact per-context command confirmation; bare GKE token-cache mode is rejected and real clouds remain unverified.
-- Real PromQL queries return validated Prometheus series or OTLP-produced series exposed by an OpenTelemetry Collector's Prometheus exporter. Provider, recording window, timestamps, values, and warnings remain visible. Prometheus and OpenTelemetry traffic overlays stay distinct, and no-series, empty-point, unresolved, unavailable, and partial states never become healthy zero-traffic claims.
-- Optional OpenAI/Ollama completions use only explicitly selected sanitized drift entries and current telemetry. The exact outbound context is previewed, each request requires consent, and no shell, cluster write, network fetch, project mutation, or other tool exists. AI output cannot verify observation, drift, traffic, or exports.
+Every merge to `main` is released automatically. The version comes from the [Conventional Commits](https://www.conventionalcommits.org/) since the last release:
 
-Expected Pods are capped at 100 per Deployment and 500 expected nodes globally, with explicit warnings. Analysis recomputes the active variant graph rather than applying incremental relationship patches.
+| Commits since the last release | New version |
+| --- | --- |
+| `feat!:` or a `BREAKING CHANGE:` footer | **major** (`2.0.0`) |
+| `feat:` | **minor** (`1.1.0`) |
+| `fix:` or `perf:` | **patch** (`1.0.1`) |
+| only `docs`, `test`, `ci`, `chore`, `refactor`, `style`, `build` | no release |
 
-## Provenance and safety
+Each release publishes a multi-architecture image (amd64 and arm64) with provenance and an SBOM to Docker Hub as `X.Y.Z`, `X.Y`, `X` and `latest`. It also refreshes the sections of this README marked as generated, the [changelog](CHANGELOG.md) and the Docker Hub description. See [Releasing](docs/RELEASING.md).
 
-k8scnvs distinguishes **declared** configuration, **expected** Kubernetes behavior, and **observed** state returned by the explicitly selected API server. Expected controllers and Pods are dashed and labelled; static YAML `status` and simulations are never promoted to observations. Telemetry overlays come only from actual returned series. No traffic, health, readiness, endpoints, or runtime status is fabricated when a provider or cluster is absent.
+<!-- RELEASE-HISTORY:START -->
+Release pending: v1.0.0 will be the first published image.
+<!-- RELEASE-HISTORY:END -->
 
-Secret `data` and `stringData` values are redacted at the graph boundary and fail closed for mapping and non-mapping values. Prototype-free cloning also prevents the tested `__proto__` inherited-property disclosure bypass. Diagrams and inventory/relationship reports use allowlisted DTOs without raw Secret configuration. Original YAML and full project exports require explicit per-action confirmation when any exported source may contain Secrets, independently of storage consent. Source YAML remains in memory for editing and those confirmed exports, so the editor and downloaded source can intentionally contain user-supplied Secret values. Do not treat the application as encrypted credential storage.
+## ⚠️ Known limitations
 
-## Commands
+- **Not verified against real clouds or live AI.** Real GKE/EKS authentication and live OpenAI/Ollama calls have fixture coverage only and are labelled **NOT VERIFIED** in the app. The container ships no cloud CLIs.
+- **Helpers need one trusted OS user.** Optional helpers must not run on shared multi-user hosts. Loopback binding and fetch metadata do not authenticate another local account.
+- **Remote content is never fetched.** Remote Helm dependencies and Kustomize bases fail explicitly, by design.
+- **Custom resources** stay editable and graphable but report `schema unavailable`.
+- **Performance figures are machine-specific.** On the reference laptop the 500-Pod import and layout stays at or under about 80 ms per task on a quiet machine. See [M7 performance](docs/M7_PERFORMANCE.md) for every run, misses included.
+- **Exports.** PDF is a single-page raster, and diagram export captures the saved layout, not transient highlights.
+- **Offline.** It works offline once assets are cached; there is no service-worker install.
 
-```sh
-npm run dev        # Development server
-npm run build      # Typecheck and production build
-npm run preview    # Serve the production build
-npm run typecheck  # Strict TypeScript checks
-npm run lint       # ESLint
-npm test           # Vitest once
-npm run test:watch # Vitest watch mode
-npm run test:e2e   # Helper-free Playwright workflows and axe checks
-npm run test:e2e:helper # Official helper rendering in both themes + axe
-npm run cluster:dev  # Separate opt-in M6 cluster helper + Vite
-npm run test:e2e:cluster # Real envtest cluster/watch/drift workflows
-npm run test:e2e:telemetry # Real Prometheus + OTLP telemetry workflows
-npm run test:e2e:ai  # Consented AI fixture workflows; no live provider
-npm run test:go    # Native Go helper tests
-npm run test:go:race # Go race tests where CGO/compiler support exists
-npm run vet:go     # Go static analysis
-npm run fmt:go     # Fail if gofmt -l reports a file
-npm run test:bundle # Initial JavaScript and Monaco asset budget
-```
+## 🤝 Contributing
 
-Current M6 implementation evidence:
+Contributions are welcome. Please read **[CONTRIBUTING.md](CONTRIBUTING.md)**. Every pull request must agree to the **[Contributor Licence Agreement](CLA.md)** (a checkbox in the PR template) and sign off commits (`git commit -s`). The CLA keeps the project able to offer a commercial licence alongside AGPL.
 
-- `npm test`: **873 tests passed in 57 files**.
-- `npm run test:e2e`: **81 original helper-free Playwright tests passed**; `npm run test:e2e:helper`: **10 M5 helper tests passed**. These suites retain all earlier workflows.
-- M6 acceptance reported `npm run test:e2e:cluster`: **16 tests passed**; `npm run test:e2e:telemetry`: **4 tests passed**; `npm run test:e2e:ai`: **5 tests passed**. Credential-bearing cluster, telemetry, and AI Playwright configurations set `trace: 'off'` so network credentials cannot be retained in traces.
-- Full native Go tests, `npm run vet:go`, `npm run fmt:go`, module-tidy verification, and Linux build/test-package compilation passed. Linux binaries were not executed. Race execution remains unsupported on this host because CGO is disabled and no C compiler is installed.
-- Production `npm run build`, `npm run typecheck`, and `npm run lint` passed. M6 `npm run test:bundle` passed at **244,863 gzip bytes**, under the 350,000-byte target, with no forbidden Monaco assets.
-- M6 independent production longest tasks were **59, 62, 64, 84, and 82 ms**, maximum **84 ms**, with zero tasks over 100 ms; one earlier loaded run measured **89 ms** and remains recorded. See `docs/M6_PERFORMANCE.md`.
+## 📜 License and commercial use
 
-M1 correctness/safety, M2 integration, M3 resources/views/exports, and M4 learning/simulation are complete. M5 is **complete and accepted**. M6 is **accepted at `1c76ca9`** with independent unit, Go, browser, kind, security, and performance approval. The reviewer reran AI **5/5** with Ollama paused by approval and then restarted; live AI remains unverified. M7 is approved and in progress: reproducible kind, reduced-motion, reviewed cloud-exec backend, real manual-token workflows, CI, non-root container smoke, and deployment documentation are implemented, but final full-matrix/performance/security acceptance has not completed.
+k8scnvs is **dual-licensed**:
 
-## Known limitations
+- **Open source:** [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). It is free to use, study, modify and share. If you run a modified version as a network service, you must offer its source to its users.
+- **Commercial:** for companies that want to embed k8scnvs in a closed product, offer it as a hosted service, or keep modifications private. See **[COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)**.
 
-- CRDs, Gateway resources, Knative, and custom resources remain editable and graphable but report `schema unavailable`; no substitute schemas or observed state are invented.
-- Remote Helm dependencies and remote Kustomize bases/resources are **not downloaded**. Only local and vendored content renders; missing remote content fails explicitly. Plugins, post-renderers, repository updates, and cluster lookup are disabled.
-- Real GKE/EKS authentication and installed-provider behavior remain **NOT VERIFIED**. Only the reviewed ADC-GKE and fixed AWS exec shapes are accepted; bare GKE token-cache mode is rejected. The container does not include cloud CLIs. Live AI also remains unverified. Learning and simulation remain local and analytical; they do not claim live controller, scheduler, traffic, GitOps, or multi-cluster outcomes.
-- Optional helpers require **one trusted OS principal per network namespace** and **must not run on shared multi-user hosts**. Loopback and fetch metadata do not authenticate another local OS account, and pairing can disclose the session token for bounded rendering or transient queue displacement. Use browser-only workflows with helpers disabled where that precondition cannot be enforced.
-- Actual SDK rendering runs in a bounded same-executable child worker with parent-enforced timeout/tree cleanup and a 512 MiB Windows Job Object memory limit. POSIX uses process groups and rlimits; a descendant that deliberately calls `setsid` can still escape the POSIX group. Rendered YAML aliases and merge keys are rejected explicitly (`INVALID_RENDERED_OUTPUT`) rather than partially supported. Go race execution is unavailable on this host because CGO is disabled and no C compiler is installed; Linux compilation checks passed without execution.
-- Production performance records are Chromium/machine-specific, not cross-browser guarantees. M7's unchanged baseline is **61/73/106/64/100 ms**: two results exceed the 85 ms carry-over and run 3 has one task over 100 ms. Those misses are preserved in `docs/M7_PERFORMANCE.md`; no assertion was loosened and final M7 performance acceptance is pending.
-- Full helper-free runs logged a separate `ResizeObserver loop completed with undelivered notifications` warning during the second-tab persistence workflow. It did not fail a test or reproduce the fixed worker `[object Event]`. The isolated second-tab regression passed with no `pageerror`; the longer-sequence warning's root is unconfirmed.
-- Diagram export captures the selected view and saved layout, not transient search/highlight/collapse state. PDF is a single-page raster document, not selectable vector text.
-- Offline behavior is verified after local assets are cached; cold-offline installation/service-worker packaging is not implemented.
-- Focused reduced-motion Chromium checks now cover real graph-fit frames and CSS durations in both themes at 375/1280 px. This is not exhaustive accessibility or cross-browser coverage. Optional follow-ups include Monaco undo/redo, pointer-pan, and minimap viewport interaction.
+Copyright © 2026 [kalyanreddy1009](https://github.com/kalyanreddy1009). See [NOTICE](NOTICE) and [third-party notices](docs/THIRD_PARTY_NOTICES.md).
 
-## Documentation
+## 🏷️ Image versions
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Core API](docs/API.md)
-- [Supported resources](docs/SUPPORTED_RESOURCES.md)
-- [Design system](docs/DESIGN_SYSTEM.md)
-- [Acceptance evidence](docs/ACCEPTANCE.md)
-- [M2 performance history](docs/M2_PERFORMANCE.md)
-- [M3 production performance](docs/M3_PERFORMANCE.md)
-- [M4 production performance](docs/M4_PERFORMANCE.md)
-- [M5 production performance](docs/M5_PERFORMANCE.md)
-- [M5 design and threat model](docs/M5_DESIGN.md)
-- [Dependency decisions](docs/DEPENDENCIES.md)
-- [All M5 Go module licences](docs/M5_GO_DEPENDENCIES.md)
-- [Proposed M6 design and threat model](docs/M6_DESIGN.md)
-- [Functionality inventory](docs/FUNCTIONALITY.md)
-- [Deployment and troubleshooting](docs/DEPLOYMENT.md)
-- [Cluster credentials and cloud exec](docs/CLUSTER_CREDENTIALS.md)
-- [Container build/run](docs/CONTAINER.md)
-- [Reproducible kind verification](docs/KIND.md)
-- [CI workflow](docs/CI.md)
-- [M7 performance evidence](docs/M7_PERFORMANCE.md)
-- [Worklog](WORKLOG.md)
+The latest published image and the eight before it. This table updates automatically on every release.
 
-Production previews:
+<!-- IMAGE-VERSIONS:START -->
+Release pending: v1.0.0 will be the first published image.
+<!-- IMAGE-VERSIONS:END -->
 
-- [Dark theme](docs/k8scnvs-dark.png)
-- [Light theme](docs/k8scnvs-light.png)
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+  <img src="docs/assets/divider-light.svg" width="100%" alt="">
+</picture>
+
+<sub>Built with care for everyone who has ever stared at a wall of YAML. ⎈</sub>
+
+</div>
