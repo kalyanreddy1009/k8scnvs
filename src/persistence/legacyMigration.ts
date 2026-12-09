@@ -6,6 +6,7 @@ import { openDatabase, sanitizeProject, type StoredProject } from './projectRepo
 const LEGACY_THEME_KEY = 'kubecanvas-theme'
 const LEGACY_LEARNING_PREFIX = 'kubecanvas-learning-v1:'
 const LEGACY_DATABASE_NAME = 'kubecanvas-projects'
+const LEGACY_SESSION_KEY = 'kubecanvas-helper-session-v1'
 const THEME_KEY = 'k8scnvs-theme'
 const LEARNING_PREFIX = 'k8scnvs-learning-v1:'
 const PROJECTS_STORE = 'projects'
@@ -109,13 +110,22 @@ function sanitizeRecord(storeName: string, record: unknown): unknown {
 async function writeRecords(target: IDBDatabase, records: Map<string, unknown[]>): Promise<void> {
   const storeNames = [...records.keys()]
   const transaction = target.transaction(storeNames, 'readwrite')
+  let skipped = 0
   for (const name of storeNames) {
     const store = transaction.objectStore(name)
     for (const record of records.get(name) ?? []) {
-      const sanitized = sanitizeRecord(name, record)
+      let sanitized: unknown
+      try {
+        sanitized = sanitizeRecord(name, record)
+      } catch {
+        // One malformed record must not abort the copy; it cannot be verified, so it is left behind.
+        skipped += 1
+        continue
+      }
       if (sanitized !== undefined) store.put(sanitized)
     }
   }
+  if (skipped > 0) console.warn(`k8scnvs: skipped ${skipped} saved legacy record(s) that could not be checked for Secrets.`)
   await transactionDone(transaction)
 }
 
@@ -136,15 +146,18 @@ function deleteLegacyDatabase(): Promise<void> {
 async function copyLegacyProjects(): Promise<void> {
   const target = await openDatabase()
   try {
-    if (await newDatabaseHasProjects(target)) return
-    const source = await openLegacyDatabase()
-    let records: Map<string, unknown[]>
-    try {
-      records = await readLegacyRecords(source)
-    } finally {
-      source.close()
+    // When the new database already has projects, nothing is copied, but the legacy database is
+    // still deleted because old builds may have stored Secrets in it.
+    if (!(await newDatabaseHasProjects(target))) {
+      const source = await openLegacyDatabase()
+      let records: Map<string, unknown[]>
+      try {
+        records = await readLegacyRecords(source)
+      } finally {
+        source.close()
+      }
+      await writeRecords(target, records)
     }
-    await writeRecords(target, records)
   } finally {
     target.close()
   }
@@ -177,11 +190,21 @@ function withTimeout(work: Promise<void>): Promise<void> {
   })
 }
 
+function clearLegacySessionKey(): void {
+  if (typeof globalThis.sessionStorage === 'undefined') return
+  try {
+    globalThis.sessionStorage.removeItem(LEGACY_SESSION_KEY)
+  } catch (error) {
+    console.warn('k8scnvs: could not remove the saved session from the previous name.', error)
+  }
+}
+
 export async function migrateLegacyStorage(): Promise<void> {
   try {
     migrateLocalStorage(globalThis.localStorage)
   } catch (error) {
     console.warn('k8scnvs: could not read saved settings for migration.', error)
   }
+  clearLegacySessionKey()
   await withTimeout(migrateProjectDatabase())
 }

@@ -82,21 +82,36 @@ function resourceKey(apiVersion: unknown, kind: unknown): ResourceKey | undefine
   return Object.hasOwn(loaders, key) ? key : undefined
 }
 
+export type ValidatorLoader = (key: ResourceKey) => Promise<ValidateFunction>
+
+// A failed load must not stay cached, otherwise every later call fails without retrying.
+function forgetOnRejection<T>(cache: Map<ResourceKey, Promise<T>>, key: ResourceKey, pending: Promise<T>): void {
+  pending.catch(() => {
+    if (cache.get(key) === pending) cache.delete(key)
+  })
+}
+
 function loadSchema(key: ResourceKey): Promise<JsonSchema> {
   let schema = schemas.get(key)
   if (!schema) {
     schema = loaders[key]().then((module) => module.default)
     schemas.set(key, schema)
+    forgetOnRejection(schemas, key, schema)
   }
   return schema
 }
 
-function loadValidator(key: ResourceKey): Promise<ValidateFunction> {
+function loadCompiledValidator(key: ResourceKey): Promise<ValidateFunction> {
+  // Also warm the JSON schema (used by completions) so offline behaviour matches the former runtime compile.
+  return Promise.all([validatorLoaders[key](), loadSchema(key)]).then(([module]) => module.default)
+}
+
+function loadValidator(key: ResourceKey, load: ValidatorLoader): Promise<ValidateFunction> {
   let validator = validators.get(key)
   if (!validator) {
-    // Also warm the JSON schema (used by completions) so offline behaviour matches the former runtime compile.
-    validator = Promise.all([validatorLoaders[key](), loadSchema(key)]).then(([module]) => module.default)
+    validator = load(key)
     validators.set(key, validator)
+    forgetOnRejection(validators, key, validator)
   }
   return validator
 }
@@ -149,7 +164,11 @@ function unavailableDiagnostic(
   }
 }
 
-export async function validateManifestSchemas(source: string, fileName = 'manifest.yaml'): Promise<Diagnostic[]> {
+export async function validateManifestSchemas(
+  source: string,
+  fileName = 'manifest.yaml',
+  loadValidatorFn: ValidatorLoader = loadCompiledValidator,
+): Promise<Diagnostic[]> {
   const lineCounter = new LineCounter()
   const documents = parseAllDocuments(source, {
     version: '1.2', merge: true, lineCounter, prettyErrors: false,
@@ -165,14 +184,15 @@ export async function validateManifestSchemas(source: string, fileName = 'manife
       jobs.push(Promise.resolve([unavailableDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion, record.kind)]))
       return
     }
-    jobs.push(loadValidator(key).then((validate) => {
+    // A failed load only degrades this resource to "unavailable"; other resources still validate.
+    jobs.push(loadValidator(key, loadValidatorFn).then((validate) => {
       if (validate(value)) return []
       return (validate.errors ?? []).slice(0, 50).map((error) => {
         const segments = errorSegments(error.instancePath)
         const path = `${prefix}${prefix && segments.length ? '.' : ''}${segments.join('.')}`
         return schemaDiagnostic(fileName, documentIndex, document, lineCounter, [...astPrefix, ...segments], path, error)
       })
-    }))
+    }, () => [unavailableDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion as string, record.kind as string)]))
   }
 
   for (const [documentIndex, document] of documents.entries()) {

@@ -1,6 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ValidateFunction } from 'ajv'
 import { describe, expect, it } from 'vitest'
-import { formatManifest, schemaCompletions, validateManifestSchemas } from './schema'
+import { formatManifest, schemaCompletions, validateManifestSchemas, type ValidatorLoader } from './schema'
+
+const compiledLoaders: Record<string, () => Promise<{ default: ValidateFunction }>> = {
+  'apps/v1/Deployment': () => import('./compiled/deployment-apps-v1'),
+  'v1/Service': () => import('./compiled/service-v1'),
+  'v1/ConfigMap': () => import('./compiled/configmap-v1'),
+}
+
+// Stands in for the real loader so tests can make a single resource fail without touching others.
+const loadCompiled: ValidatorLoader = async (key) => {
+  const load = compiledLoaders[key]
+  if (!load) throw new Error(`no compiled validator for ${key}`)
+  return (await load()).default
+}
+
+// v1/Service and v1/ConfigMap are used only by these load-failure tests, so earlier tests never cache them.
+const service = 'apiVersion: v1\nkind: Service\nmetadata:\n  name: web\nspec:\n  ports:\n    - port: 80\n'
+const configMap = 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cfg\ndata:\n  key: value\n'
 
 const deployment = `apiVersion: apps/v1
 kind: Deployment
@@ -80,6 +98,37 @@ items:
     const completions = await schemaCompletions(deployment, offset)
     expect(completions.map((completion) => completion.label)).toEqual(expect.arrayContaining(['replicas', 'selector', 'template', 'strategy']))
     expect(await schemaCompletions('apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: x\nspec:\n  ', 76)).toEqual([])
+  })
+})
+
+describe('schema load failures', () => {
+  it('does not cache a rejected validator load, so the next call retries', async () => {
+    let attempts = 0
+    const flaky: ValidatorLoader = (key) => {
+      attempts += 1
+      if (attempts === 1) return Promise.reject(new Error('chunk 404'))
+      return loadCompiled(key)
+    }
+
+    const first = await validateManifestSchemas(service, 'service.yaml', flaky)
+    const second = await validateManifestSchemas(service, 'service.yaml', flaky)
+
+    expect(first).toHaveLength(1)
+    expect(first[0]?.message).toContain('schema unavailable')
+    expect(second).toEqual([])
+    expect(attempts).toBe(2)
+  })
+
+  it('reports unavailable only for the resource whose load failed and still validates the others', async () => {
+    const failingConfigMap: ValidatorLoader = (key) => (key === 'v1/ConfigMap' ? Promise.reject(new Error('offline')) : loadCompiled(key))
+    const source = `${deployment.replace('replicas: 2', 'replicas: "two"')}---\n${configMap}`
+
+    const diagnostics = await validateManifestSchemas(source, 'mixed.yaml', failingConfigMap)
+
+    expect(diagnostics.some((diagnostic) => diagnostic.severity === 'error' && diagnostic.path === 'spec.replicas')).toBe(true)
+    const unavailable = diagnostics.filter((diagnostic) => diagnostic.message.includes('schema unavailable'))
+    expect(unavailable).toHaveLength(1)
+    expect(unavailable[0]).toMatchObject({ severity: 'info', document: 1, message: expect.stringContaining('v1 ConfigMap') })
   })
 })
 

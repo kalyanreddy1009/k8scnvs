@@ -258,6 +258,65 @@ describe('migrateLegacyStorage', () => {
     }
   })
 
+  it('deletes the legacy database without copying when the new database already has projects', async () => {
+    const legacySecret = { id: 'old', name: 'Old', variants: [{ id: 'v1', name: 'main', layout: {}, files: [] }] }
+    fake.seed(NEW_DB, { projects: { keyPath: 'id', rows: [{ id: 'current', name: 'Current' }] } })
+    fake.seed(LEGACY_DB, { projects: { keyPath: 'id', rows: [legacySecret] } })
+
+    await migrateLegacyStorage()
+
+    expect(fake.rows(NEW_DB, 'projects')).toEqual([{ id: 'current', name: 'Current' }])
+    expect(fake.has(LEGACY_DB)).toBe(false)
+  })
+
+  it('skips a malformed legacy project, copies the rest and still deletes the legacy database', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      fake.seed(LEGACY_DB, {
+        projects: { keyPath: 'id', rows: [
+          { id: 'broken', name: 'Broken', variants: [{ id: 'v1', name: 'main', layout: {} }] },
+          { id: 'good', name: 'Good', variants: [{ id: 'v2', name: 'main', layout: {}, files: [] }] },
+        ] },
+      })
+
+      await migrateLegacyStorage()
+
+      const copied = fake.rows(NEW_DB, 'projects') as Array<{ id: string }>
+      expect(copied.map((project) => project.id)).toEqual(['good'])
+      expect(fake.has(LEGACY_DB)).toBe(false)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('skipped 1 saved legacy record'))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('removes the legacy session key from sessionStorage', async () => {
+    sessionStorage.setItem('kubecanvas-helper-session-v1', 'session-token')
+
+    await migrateLegacyStorage()
+
+    expect(sessionStorage.getItem('kubecanvas-helper-session-v1')).toBeNull()
+  })
+
+  it('keeps migrating when removing the legacy session key throws', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.stubGlobal('sessionStorage', {
+      removeItem: () => {
+        throw new Error('storage access denied')
+      },
+    })
+    try {
+      localStorage.setItem('kubecanvas-theme', 'dark')
+
+      await migrateLegacyStorage()
+
+      expect(localStorage.getItem('k8scnvs-theme')).toBe('dark')
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('session'), expect.any(Error))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('does nothing when no legacy data exists', async () => {
     await migrateLegacyStorage()
 
