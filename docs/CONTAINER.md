@@ -110,7 +110,7 @@ Do not use Docker build arguments, `ENV`, copied `.env` files, or committed cred
 - `K8SCNVS_BIND_HOST` (default `0.0.0.0`): the interface the Node server binds. The container needs `0.0.0.0` for Docker port forwarding. Outside Docker, set `127.0.0.1`. The value must be an IPv4 or IPv6 address literal; anything else makes the server exit with an error at start.
 - `K8SCNVS_PORT` (default `8080`): the listen port, an integer from 1 to 65535. The same-origin checks and the helper origin follow this port. The container and its documentation use the default.
 
-Every response carries a `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. The policy allows `'unsafe-eval'` in `script-src` only because schema validation compiles validators at runtime; see `docs/SECURITY_REVIEW.md`.
+Every response carries a `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. The policy does not allow `'unsafe-eval'`: schema validators are precompiled at build time (`npm run schemas:compile`); see `docs/SECURITY_REVIEW.md`.
 
 ## Security limits and smoke test
 

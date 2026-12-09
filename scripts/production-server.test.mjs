@@ -12,7 +12,7 @@ const ASSETS = resolve(ROOT, 'dist', 'assets')
 
 const EXPECTED_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-eval'",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "worker-src 'self' blob:",
   "connect-src 'self'",

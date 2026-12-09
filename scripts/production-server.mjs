@@ -41,7 +41,7 @@ const EXPECTED_HOST = `127.0.0.1:${PORT}`
 const SECURITY_HEADERS = {
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-eval'",
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "worker-src 'self' blob:",
     "connect-src 'self'",

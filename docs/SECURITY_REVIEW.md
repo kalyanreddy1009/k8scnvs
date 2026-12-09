@@ -155,7 +155,7 @@ Findings from the pre-release security audit and their fixes.
 | The migration was awaited before the first render with no time limit, so another tab holding the old database could stop the app from rendering. | Low | A 3 s timeout (`MIGRATION_TIMEOUT_MS`) now guards the project migration; on timeout it logs a warning and continues. Tested with fake timers. |
 | The helper session token was cached in `sessionStorage`. | Low | Both clients keep it in module memory only; a reload pairs again. The storage keys were removed and the client tests updated. |
 
-CSP justification: `script-src` includes `'unsafe-eval'` because `src/schema/schema.ts` uses Ajv, whose `compile` builds validators with `new Function`. Without it the browser check reported one `script-src` violation (`eval`) and "Error compiling schema" messages, which silently disables schema diagnostics. Monaco (bundled ESM, workers from `'self'` or `blob:`) and React Flow inline styles (`style-src 'unsafe-inline'`) needed nothing else. Future hardening: precompile the schemas with Ajv standalone code generation, then drop `'unsafe-eval'`.
+CSP justification: `script-src` is `'self'` only, with no `'unsafe-eval'`. `src/schema/schema.ts` loads Ajv standalone validators precompiled by `scripts/compile-schemas.mjs` into `src/schema/compiled/` (committed; regenerate with `npm run schemas:compile`, staleness is gated by `scripts/compile-schemas.test.mjs`), so nothing uses `new Function` at runtime. The browser check against the production server reported 0 CSP violations and 0 console errors, and schema diagnostics still appear. Monaco (bundled ESM, workers from `'self'` or `blob:`) and React Flow inline styles (`style-src 'unsafe-inline'`) needed nothing else.
 
 Documented, not fixed:
 

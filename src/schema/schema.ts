@@ -1,4 +1,3 @@
-import Ajv from 'ajv'
 import type { ValidateFunction } from 'ajv'
 import { isNode, LineCounter, parseAllDocuments } from 'yaml'
 import type { Document } from 'yaml'
@@ -40,13 +39,42 @@ const loaders: Record<ResourceKey, () => Promise<{ default: JsonSchema }>> = {
   'v1/Namespace': () => import('./schemas/namespace-v1.json'),
   'node.k8s.io/v1/RuntimeClass': () => import('./schemas/runtimeclass-node-v1.json'),
 }
+// Validators are precompiled by scripts/compile-schemas.mjs so no runtime code generation
+// (and therefore no CSP 'unsafe-eval') is needed.
+const validatorLoaders: Record<ResourceKey, () => Promise<{ default: ValidateFunction }>> = {
+  'apps/v1/Deployment': () => import('./compiled/deployment-apps-v1'),
+  'apps/v1/ReplicaSet': () => import('./compiled/replicaset-apps-v1'),
+  'apps/v1/StatefulSet': () => import('./compiled/statefulset-apps-v1'),
+  'apps/v1/DaemonSet': () => import('./compiled/daemonset-apps-v1'),
+  'batch/v1/Job': () => import('./compiled/job-batch-v1'),
+  'batch/v1/CronJob': () => import('./compiled/cronjob-batch-v1'),
+  'v1/Pod': () => import('./compiled/pod-v1'),
+  'v1/Service': () => import('./compiled/service-v1'),
+  'networking.k8s.io/v1/Ingress': () => import('./compiled/ingress-networking-v1'),
+  'networking.k8s.io/v1/NetworkPolicy': () => import('./compiled/networkpolicy-networking-v1'),
+  'discovery.k8s.io/v1/EndpointSlice': () => import('./compiled/endpointslice-discovery-v1'),
+  'v1/ConfigMap': () => import('./compiled/configmap-v1'),
+  'v1/Secret': () => import('./compiled/secret-v1'),
+  'v1/ResourceQuota': () => import('./compiled/resourcequota-v1'),
+  'v1/LimitRange': () => import('./compiled/limitrange-v1'),
+  'v1/PersistentVolume': () => import('./compiled/persistentvolume-v1'),
+  'v1/PersistentVolumeClaim': () => import('./compiled/persistentvolumeclaim-v1'),
+  'storage.k8s.io/v1/StorageClass': () => import('./compiled/storageclass-storage-v1'),
+  'storage.k8s.io/v1/VolumeAttachment': () => import('./compiled/volumeattachment-storage-v1'),
+  'v1/ServiceAccount': () => import('./compiled/serviceaccount-v1'),
+  'rbac.authorization.k8s.io/v1/Role': () => import('./compiled/role-rbac-v1'),
+  'rbac.authorization.k8s.io/v1/RoleBinding': () => import('./compiled/rolebinding-rbac-v1'),
+  'rbac.authorization.k8s.io/v1/ClusterRole': () => import('./compiled/clusterrole-rbac-v1'),
+  'rbac.authorization.k8s.io/v1/ClusterRoleBinding': () => import('./compiled/clusterrolebinding-rbac-v1'),
+  'autoscaling/v2/HorizontalPodAutoscaler': () => import('./compiled/horizontalpodautoscaler-autoscaling-v2'),
+  'policy/v1/PodDisruptionBudget': () => import('./compiled/poddisruptionbudget-policy-v1'),
+  'scheduling.k8s.io/v1/PriorityClass': () => import('./compiled/priorityclass-scheduling-v1'),
+  'v1/Node': () => import('./compiled/node-v1'),
+  'v1/Namespace': () => import('./compiled/namespace-v1'),
+  'node.k8s.io/v1/RuntimeClass': () => import('./compiled/runtimeclass-node-v1'),
+}
 const schemas = new Map<ResourceKey, Promise<JsonSchema>>()
 const validators = new Map<ResourceKey, Promise<ValidateFunction>>()
-const ajv = new Ajv({ allErrors: true, strict: false })
-ajv.addFormat('date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
-ajv.addFormat('int32', /^-?\d+$/)
-ajv.addFormat('int64', /^-?\d+$/)
-ajv.addFormat('byte', /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/)
 
 function resourceKey(apiVersion: unknown, kind: unknown): ResourceKey | undefined {
   const key = `${String(apiVersion)}/${String(kind)}` as ResourceKey
@@ -65,7 +93,8 @@ function loadSchema(key: ResourceKey): Promise<JsonSchema> {
 function loadValidator(key: ResourceKey): Promise<ValidateFunction> {
   let validator = validators.get(key)
   if (!validator) {
-    validator = loadSchema(key).then((schema) => ajv.compile(schema))
+    // Also warm the JSON schema (used by completions) so offline behaviour matches the former runtime compile.
+    validator = Promise.all([validatorLoaders[key](), loadSchema(key)]).then(([module]) => module.default)
     validators.set(key, validator)
   }
   return validator

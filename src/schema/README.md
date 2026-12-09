@@ -8,7 +8,7 @@ k8scnvs validates the built-in section 8 kinds with real standalone-strict Kuber
 - **Source directory:** `v1.34.12-standalone-strict`.
 - **Files:** `pod-v1.json`, `service-v1.json`, `deployment-apps-v1.json`.
 - **Licence:** Apache-2.0; the upstream licence is preserved in `schemas/UPSTREAM-LICENSE.txt`.
-- **Runtime behavior:** Ajv and each schema are lazy-loaded from local build chunks. No schema URL is fetched at runtime.
+- **Runtime behavior:** Validators are precompiled with Ajv standalone code generation (`npm run schemas:compile`, output in `compiled/`, staleness checked by `scripts/compile-schemas.test.mjs`), so no `new Function` or CSP `unsafe-eval` is needed. Each validator and schema is lazy-loaded from local build chunks. No schema URL is fetched at runtime.
 
 Upstream base URL for these exact files:
 
