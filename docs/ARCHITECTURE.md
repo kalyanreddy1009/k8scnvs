@@ -1,10 +1,12 @@
 # Architecture
 
+See also [Design](DESIGN.md) for the design system and UX model, and [Completeness](COMPLETENESS.md) for the evidence-based feature audit.
+
 ## Status and boundary
 
 k8scnvs is a **local-first browser application** with an optional loopback-only M5 rendering helper and a separate opt-in M6 cluster helper. YAML analysis and graph generation run in the browser. Official Helm/Kustomize rendering runs in the M5 helper when explicitly enabled; ordinary browser workflows need no backend. Only `npm run cluster:dev` starts the distinct M6 executable/session for read-only cluster state, telemetry, and optional AI.
 
-The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance is in progress.
+The application distinguishes declared configuration, expected Kubernetes behavior, and observed state returned by the explicitly selected API server. Static YAML `status`, simulations, and AI output never become observed evidence. M6 is accepted at `1c76ca9`; M7 was accepted by the owner on 2026-12-09 (see [Completeness](COMPLETENESS.md) for open gaps before v1.0.0).
 
 ## Technology decisions
 
@@ -22,6 +24,336 @@ The application distinguishes declared configuration, expected Kubernetes behavi
 | Separate M6 helper + client-go | Cluster credentials and network access must not be acquired by ordinary development or M5 rendering. | A distinct executable, launcher, and per-start session provide allowlisted discovery/Get/List/Watch, typed telemetry, and environment-configured AI only after explicit opt-in. |
 
 These choices keep local analysis independent from optional helpers and allow each network boundary to be reviewed separately.
+
+## Architecture diagrams
+
+All diagrams are GitHub-rendered Mermaid. Every box and arrow below corresponds to code in this repository; the links point to the files each diagram depicts. Optional components (helpers, telemetry, AI) are off unless the user starts them.
+
+### 1. System context
+
+```mermaid
+flowchart LR
+  user["User"]
+  subgraph machine["User machine, loopback only"]
+    browser["k8scnvs browser app<br/>React, Web Workers, IndexedDB"]
+    m5["k8scnvs-helper<br/>optional, Helm and Kustomize rendering"]
+    ch["k8scnvs-cluster-helper<br/>optional, cluster, telemetry and AI"]
+    ollama["Ollama<br/>127.0.0.1 port 11434"]
+    prom["Prometheus or OTel Collector<br/>literal loopback URL"]
+    plugin["Cloud exec plugin<br/>gke-gcloud-auth-plugin or aws"]
+  end
+  kube["Kubernetes API server<br/>chosen kubeconfig context"]
+  openai["OpenAI API<br/>api.openai.com port 443"]
+
+  user --> browser
+  browser -->|"POST /v1/render/*"| m5
+  browser -->|"POST /v1/cluster, telemetry, ai"| ch
+  ch -->|"discovery, Get, List, Watch"| kube
+  ch -->|"PromQL queries"| prom
+  ch -->|"consented prompt"| ollama
+  ch -->|"consented prompt, HTTPS"| openai
+  ch -->|"confirmed exec only"| plugin
+```
+
+The browser app performs all YAML analysis on its own. The two helpers are separate executables: `k8scnvs-helper` renders Helm charts and Kustomize overlays in-process and has no cluster capability, while `k8scnvs-cluster-helper` is the only component that talks to a Kubernetes API server, Prometheus/OpenTelemetry, or an AI provider. The Ollama and OpenAI destinations are fixed in code, and Prometheus/OpenTelemetry URLs come from `K8SCNVS_PROMETHEUS_URL` and `K8SCNVS_OTEL_URL` at helper start.
+
+Sources: [`helper/cmd/k8scnvs-helper/main.go`](../helper/cmd/k8scnvs-helper/main.go), [`helper/cmd/k8scnvs-cluster-helper/main.go`](../helper/cmd/k8scnvs-cluster-helper/main.go), [`helper/internal/clusterapp/server.go`](../helper/internal/clusterapp/server.go), [`helper/internal/clusterapp/ai_provider.go`](../helper/internal/clusterapp/ai_provider.go), [`helper/internal/cluster/exec.go`](../helper/internal/cluster/exec.go).
+
+### 2. Runtime view: development server and container
+
+```mermaid
+flowchart TB
+  subgraph dev["Development: npm run dev, helper:dev or cluster:dev"]
+    vite["Vite dev server<br/>127.0.0.1 port 5173"]
+    pair["Pairing middleware<br/>/__k8scnvs/helper-session and cluster-session"]
+    hd["scripts/helper-dev.mjs<br/>go build then spawn k8scnvs-helper"]
+    cd["scripts/cluster-dev.mjs<br/>go build then spawn k8scnvs-cluster-helper"]
+    devm5["k8scnvs-helper<br/>ephemeral 127.0.0.1 port"]
+    devch["k8scnvs-cluster-helper<br/>ephemeral 127.0.0.1 port"]
+    sf1["private session file"]
+    hd --> devm5
+    cd --> devch
+    devm5 --> sf1
+    devch --> sf1
+    vite --- pair
+    pair -->|"reads"| sf1
+  end
+
+  subgraph img["Docker image: node 26 slim, USER node, EXPOSE 8080"]
+    ep["docker/entrypoint.sh<br/>exec node, so Node is PID 1"]
+    ps["scripts/production-server.mjs<br/>static dist plus exact-route proxy"]
+    dist["dist/<br/>built app"]
+    cm5["helpers/k8scnvs-helper<br/>only if K8SCNVS_ENABLE_M5_HELPER=1"]
+    cch["helpers/k8scnvs-cluster-helper<br/>only if K8SCNVS_ENABLE_CLUSTER_HELPER=1"]
+    sf2["private session files<br/>temporary directory"]
+    ep --> ps
+    ps -->|"serves"| dist
+    ps -->|"spawns, --session-file"| cm5
+    ps -->|"spawns, --session-file"| cch
+    cm5 --> sf2
+    cch --> sf2
+    ps -->|"POST /v1/* proxied to loopback"| cm5
+    ps -->|"POST /v1/* proxied to loopback"| cch
+  end
+
+  browserdev["Browser"] -->|"http 127.0.0.1:5173"| vite
+  browserdev -->|"direct POST with session header"| devm5
+  browserdev -->|"direct POST with session header"| devch
+  browserimg["Browser"] -->|"http 127.0.0.1:8080, published on loopback"| ps
+```
+
+In development the Vite server only serves the app and, when the launcher sets the session-file environment variables, a same-origin pairing endpoint; the browser then calls the helper's ephemeral loopback port directly. In the image, Node is PID 1 (via `exec` in the entrypoint) so Docker's SIGTERM reaches the cleanup handler that stops both optional children. The production server listens on `0.0.0.0:8080` inside the container, but every helper stays on a container-loopback port that is never published; the browser reaches helpers only through the same-origin proxy, which allows POST to an exact list of `/v1/...` routes. Helper startup in the image is opt-in through `K8SCNVS_ENABLE_M5_HELPER` and `K8SCNVS_ENABLE_CLUSTER_HELPER`.
+
+Sources: [`scripts/helper-dev.mjs`](../scripts/helper-dev.mjs), [`scripts/cluster-dev.mjs`](../scripts/cluster-dev.mjs), [`vite.config.ts`](../vite.config.ts), [`vite.helper.ts`](../vite.helper.ts), [`scripts/production-server.mjs`](../scripts/production-server.mjs), [`Dockerfile`](../Dockerfile), [`docker/entrypoint.sh`](../docker/entrypoint.sh), [Container guide](CONTAINER.md).
+
+### 3. Browser components
+
+```mermaid
+flowchart LR
+  subgraph ui["UI components, src/components"]
+    top["TopBar and ExportMenu"]
+    rail["NavigationRail"]
+    explorer["ProjectExplorer"]
+    editor["SourceEditor, lazy Monaco"]
+    gcanvas["GraphCanvas, React Flow"]
+    inspector["Inspector and DiagnosticsPanel"]
+    labs["LearningLab and SimulationLab"]
+    helm["HelmExplorer"]
+    clusterui["ClusterExplorer"]
+  end
+
+  store["Workspace store<br/>src/store/workspace.ts, Zustand"]
+  core["Core analyzer<br/>src/core, pure TypeScript"]
+  schema["Schema validation<br/>src/schema, Ajv, lazy"]
+
+  subgraph workers["Web Workers, src/workers"]
+    aw["analysis.worker.ts<br/>via AnalysisWorkerClient"]
+    lw["layout.worker.ts<br/>ELK via runLayout"]
+  end
+
+  subgraph persist["Persistence"]
+    repo["ProjectRepository<br/>native IndexedDB"]
+    secrets["Secret classifier<br/>src/persistence/secrets.ts"]
+  end
+
+  exporters["Exporters<br/>src/exporters"]
+  ingest["Ingestion<br/>src/ingestion/archives.ts"]
+  clients["Helper clients<br/>src/rendering, src/cluster, src/ai"]
+
+  top --> ingest
+  ingest -->|"importFiles"| store
+  editor -->|"setSource"| store
+  explorer --> store
+  rail --> store
+  labs --> store
+  store -->|"debounced analyze"| aw
+  aw --> core
+  aw --> schema
+  aw -->|"AnalysisResult"| store
+  store --> gcanvas
+  gcanvas -->|"layout job"| lw
+  store --> inspector
+  store --> repo
+  repo --> secrets
+  top --> exporters
+  exporters --> store
+  helm --> clients
+  clusterui --> clients
+  helm -->|"commitRenderedFiles"| store
+```
+
+UI components read and write one Zustand store, which owns the active project, variants, files, selection, and the latest analysis. Analysis runs off the main thread in `analysis.worker.ts`, which calls the pure core analyzer and, when requested, the lazily loaded schema validator; layout runs in a second worker. The store autosaves to IndexedDB through `ProjectRepository`, whose Secret classifier decides which file sources may be stored. The Helm Explorer feeds rendered documents into the same store through `commitRenderedFiles`; the Cluster Explorer builds its own observed and drift graph and does not write into the workspace graph. The Learning Lab and Simulation Lab use the same store and analyzer.
+
+Sources: [`src/App.tsx`](../src/App.tsx), [`src/store/workspace.ts`](../src/store/workspace.ts), [`src/workers/analysisClient.ts`](../src/workers/analysisClient.ts), [`src/workers/analysis.worker.ts`](../src/workers/analysis.worker.ts), [`src/workers/layoutClient.ts`](../src/workers/layoutClient.ts), [`src/persistence/projectRepository.ts`](../src/persistence/projectRepository.ts), [`src/persistence/secrets.ts`](../src/persistence/secrets.ts), [`src/ingestion/archives.ts`](../src/ingestion/archives.ts), [`src/exporters/reports.ts`](../src/exporters/reports.ts), [`src/components/GraphCanvas.tsx`](../src/components/GraphCanvas.tsx).
+
+### 4. Sequence diagrams
+
+#### 4.1 Import YAML to rendered graph
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant TB as TopBar
+  participant ST as Workspace store
+  participant APP as App effect
+  participant AW as Analysis worker
+  participant GC as GraphCanvas
+  participant LW as Layout worker
+  participant RP as ProjectRepository
+
+  U->>TB: Import YAML manifest, folder or ZIP
+  TB->>ST: importSource or importFiles
+  ST->>ST: clear previous analysis and schema snapshots
+  APP->>ST: analyzeNow after 350 ms debounce
+  ST->>AW: analyze files, previous analysis, includeSchemas
+  Note over AW: parse, normalize, relationships, expected Pods, schema diagnostics
+  AW-->>ST: AnalysisResult, only the newest job commits
+  ST->>GC: displayed graph
+  GC->>LW: layout job for new nodes
+  LW-->>GC: ELK positions
+  GC-->>U: React Flow graph
+  ST->>RP: autosave with revision check
+```
+
+A newer edit or import terminates the active analysis worker, so a stale result can never replace the latest source. If the YAML is invalid, the store keeps the previous valid graph and marks it stale rather than showing partial data. Folder and ZIP imports go through the bounded reader in `archives.ts` before `importFiles`.
+
+Sources: [`src/components/TopBar.tsx`](../src/components/TopBar.tsx), [`src/App.tsx`](../src/App.tsx), [`src/store/workspace.ts`](../src/store/workspace.ts), [`src/workers/analysisClient.ts`](../src/workers/analysisClient.ts), [`src/core/analysis.ts`](../src/core/analysis.ts), [`src/components/GraphCanvas.tsx`](../src/components/GraphCanvas.tsx).
+
+#### 4.2 Helm or Kustomize render through the helper
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant HE as HelmExplorer
+  participant RC as rendering client
+  participant SRV as Vite or production server
+  participant H as k8scnvs-helper
+  participant W as Worker process
+  participant ST as Workspace store
+
+  U->>HE: Render
+  HE->>RC: renderWithHelper
+  RC->>SRV: GET /__k8scnvs/helper-session
+  Note over SRV: requires Host, Sec-Fetch-Site same-origin, valid session file
+  SRV-->>RC: origin, url, sessionToken
+  RC->>H: POST /v1/render/helm with X-K8scnvs-Session
+  Note over H: Host, Origin, token and JSON checks
+  H->>W: start worker in job directory, Job Object or process group
+  W-->>H: rendered manifests
+  H->>H: redact Secrets, strict warning allowlist
+  H-->>RC: documents, warnings, provenance
+  RC-->>HE: RenderResult
+  HE->>HE: redactRenderedDocuments in the browser
+  HE->>ST: commitRenderedFiles as a rendered variant
+  U->>HE: Cancel render
+  HE->>RC: abort
+  RC->>H: POST /v1/jobs/cancel
+  H->>W: terminate worker tree
+```
+
+The session token is delivered by the pairing step, held in `sessionStorage`, and sent in `X-K8scnvs-Session` on every helper request. The helper runs the official SDK work in a same-executable child process inside a fresh job directory and kills the whole process tree on timeout or cancellation. Rendered output is redacted twice (helper, then browser) before it reaches the analysis pipeline, and only validated output creates or replaces a rendered variant.
+
+Sources: [`src/components/HelmExplorer.tsx`](../src/components/HelmExplorer.tsx), [`src/rendering/client.ts`](../src/rendering/client.ts), [`src/rendering/redact.ts`](../src/rendering/redact.ts), [`vite.helper.ts`](../vite.helper.ts), [`scripts/production-server.mjs`](../scripts/production-server.mjs), [`helper/internal/app/server.go`](../helper/internal/app/server.go), [`helper/internal/app/worker.go`](../helper/internal/app/worker.go), [`helper/internal/app/redact.go`](../helper/internal/app/redact.go), [`helper/internal/isolate/process.go`](../helper/internal/isolate/process.go).
+
+#### 4.3 Live cluster snapshot, watch, and cloud exec confirmation
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant CE as ClusterExplorer
+  participant CC as cluster client
+  participant CH as k8scnvs-cluster-helper
+  participant PL as Cloud exec plugin
+  participant K as Kubernetes API server
+
+  U->>CE: Choose kubeconfig file or paste token
+  Note over CE: kubeconfig stays in component memory, never persisted
+  CE->>CC: prepareCloudExec
+  CC->>CH: POST /v1/cluster/exec/prepare
+  CH-->>CE: contexts and sanitized plans, nothing executed
+  alt context needs GKE or EKS plugin
+    CE->>U: dialog with exact command and API server
+    U->>CE: Confirm and read snapshot
+  end
+  CE->>CC: snapshotCluster with cloudExecConfirmation
+  CC->>CH: POST /v1/cluster/snapshot with kubeconfig in body
+  opt confirmed plan matches
+    CH->>PL: run fixed binary and arguments
+    PL-->>CH: ExecCredential token, kept in memory
+  end
+  CH->>K: discovery then paginated List, allowlisted kinds, no Secrets
+  K-->>CH: resources
+  CH-->>CE: observed resources with provenance
+  U->>CE: Start watch
+  CE->>CC: watchCluster
+  CC->>CH: POST /v1/cluster/watch
+  CH->>K: Watch with resourceVersion
+  K-->>CH: ADDED, MODIFIED, DELETED, bookmarks
+  CH-->>CE: typed events, relist after HTTP 410
+  CE->>CE: update six-state drift
+  U->>CE: Disconnect
+  CE->>CC: disconnectCluster
+  CC->>CH: POST /v1/cluster/disconnect
+```
+
+The browser holds the kubeconfig only in memory and sends it in each request body; the helper does not store it. A cloud credential plugin never runs during `prepare`: the user must confirm the exact resolved command and the API server that will receive the generated token, and a mismatch forces a fresh confirmation. Only discovery, Get, List, and Watch are used, with a typed resource allowlist that excludes Secrets. Real GKE and EKS paths are fixture-verified only (**NOT VERIFIED** against real providers).
+
+Sources: [`src/components/ClusterExplorer.tsx`](../src/components/ClusterExplorer.tsx), [`src/cluster/client.ts`](../src/cluster/client.ts), [`src/cluster/watchState.ts`](../src/cluster/watchState.ts), [`src/observed/drift.ts`](../src/observed/drift.ts), [`helper/internal/clusterapp/server.go`](../helper/internal/clusterapp/server.go), [`helper/internal/clusterapp/watch.go`](../helper/internal/clusterapp/watch.go), [`helper/internal/cluster/exec.go`](../helper/internal/cluster/exec.go), [`helper/internal/cluster/collect.go`](../helper/internal/cluster/collect.go), [Cluster credentials](CLUSTER_CREDENTIALS.md).
+
+#### 4.4 AI explain with consent and redaction
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant AP as AIAssistantPanel
+  participant CTX as ai context builder
+  participant CH as k8scnvs-cluster-helper
+  participant P as Ollama or OpenAI
+
+  AP->>CH: POST /v1/ai/status
+  CH-->>AP: configured, provider, model, destination, processing
+  U->>AP: select at most eight drift entries and type a question
+  AP->>CTX: buildAIContext then serializeAIContext
+  Note over CTX: sanitize, reject Secrets and unsafe content
+  CTX-->>AP: exact serialized context
+  AP->>U: show exact context and consent checkbox
+  U->>AP: tick consent for this request
+  AP->>CH: POST /v1/ai/complete with consent true
+  Note over CH: re-validate context, compare to canonical bytes
+  CH->>P: prompt, no tools
+  P-->>CH: answer
+  CH-->>AP: completion
+  AP->>U: answer labelled UNVERIFIED AI OUTPUT
+  AP->>AP: consent cleared after each send
+```
+
+The provider and model come only from helper environment variables (`K8SCNVS_AI_PROVIDER`, `K8SCNVS_AI_MODEL`, and `K8SCNVS_AI_API_KEY` for OpenAI). The panel shows the exact serialized context, requires a fresh consent tick for every request (the tick is cleared after a send), and the helper validates the context again before any provider call. The assistant has no tools, and every answer is labelled unverified. No live AI provider was called or verified; AI evidence comes from controlled local fixtures.
+
+Sources: [`src/ai/AIAssistantPanel.tsx`](../src/ai/AIAssistantPanel.tsx), [`src/ai/context.ts`](../src/ai/context.ts), [`src/ai/client.ts`](../src/ai/client.ts), [`helper/internal/clusterapp/ai.go`](../helper/internal/clusterapp/ai.go), [`helper/internal/clusterapp/ai_provider.go`](../helper/internal/clusterapp/ai_provider.go).
+
+### 5. Trust boundaries and controls
+
+```mermaid
+flowchart LR
+  subgraph untrusted["Untrusted input"]
+    files["YAML, charts, ZIPs, kubeconfigs"]
+    web["Other web origins and local processes"]
+  end
+
+  subgraph browserzone["Browser origin"]
+    app["k8scnvs app<br/>local assets, no CDN"]
+    idb[("IndexedDB<br/>Secret-free by default")]
+  end
+
+  subgraph proxyzone["Same-origin server"]
+    srv["Vite or production-server.mjs"]
+  end
+
+  subgraph helperzone["Loopback helpers"]
+    hp["k8scnvs-helper and cluster-helper"]
+  end
+
+  ext["Kubernetes API, Prometheus, Ollama, OpenAI"]
+
+  files -->|"size, depth, ratio limits<br/>Secret redaction and classifier"| app
+  app -->|"Secret-free unless opted in"| idb
+  web -.->|"blocked by Host, Origin<br/>and session token"| hp
+  app -->|"pairing GET: Host and Sec-Fetch-Site<br/>then X-K8scnvs-Session on POST"| srv
+  srv -->|"exact route allowlist, POST only<br/>loopback targets, 127.0.0.1 only"| hp
+  hp -->|"read-only verbs, no Secret kinds<br/>fixed provider destinations"| ext
+```
+
+| Edge | Controls | Where |
+| --- | --- | --- |
+| Input to app | 1 MiB and 200 documents per file, alias limit 100, archive entry/size/depth/ratio checks while decompressing, redaction of Secret fields at the core boundary | [`src/core/redaction.ts`](../src/core/redaction.ts), [`src/ingestion/archives.ts`](../src/ingestion/archives.ts) |
+| App to IndexedDB | Secret-containing sources are omitted unless the user opts in; revision-checked writes | [`src/persistence/secrets.ts`](../src/persistence/secrets.ts), [`src/persistence/projectRepository.ts`](../src/persistence/projectRepository.ts) |
+| Browser to server (pairing) | Exact `Host`, `Sec-Fetch-Site: same-origin`, GET only, `Cache-Control: no-store`, session-file validation | [`scripts/production-server.mjs`](../scripts/production-server.mjs), [`vite.helper.ts`](../vite.helper.ts) |
+| Server to helper | Exact route allowlist, POST only, no query string, exact `Host`, loopback-only targets validated against the session file | [`scripts/production-server.mjs`](../scripts/production-server.mjs) |
+| Browser or proxy to helper | Literal `127.0.0.1` listener, exact `Host` and single `Origin`, 256-bit random session token compared in constant time, `application/json`, bounded bodies, strict JSON | [`helper/internal/app/server.go`](../helper/internal/app/server.go), [`helper/internal/clusterapp/server.go`](../helper/internal/clusterapp/server.go) |
+| Helper to cluster | Discovery/Get/List/Watch only, typed allowlist without Secrets, confirmed and fixed cloud exec command | [`helper/internal/cluster/`](../helper/internal/cluster/) |
+| Helper to AI or telemetry | Fixed OpenAI and Ollama destinations, startup-approved loopback telemetry URLs, per-request consent, sanitized context | [`helper/internal/clusterapp/ai_provider.go`](../helper/internal/clusterapp/ai_provider.go), [`helper/internal/telemetry/provider.go`](../helper/internal/telemetry/provider.go) |
+
+No `Content-Security-Policy` header or meta tag is set by the production server or `index.html` in the current code, so CSP is not listed as an implemented control. The relevant mitigations that do exist are that Monaco, schemas, workers, and fonts are bundled locally with no runtime CDN, that React text rendering is used for resource-derived values, and that the static server sends `X-Content-Type-Options: nosniff`. Adding a CSP is recorded as a gap in [Completeness](COMPLETENESS.md). Fetch Metadata is not OS-principal authentication, so optional helpers assume one trusted OS user per network namespace.
 
 ## Processing pipeline
 
@@ -206,7 +538,7 @@ Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, messa
 
 Create a fresh directory for each job: POSIX uses mode `0700`; Windows applies a protected current-user-only DACL. Reject **symlink**, junction/reparse-point and hard-link tricks, and recursively remove the directory only after the worker tree exits. Windows child workers start suspended, join a kill-on-close Job Object with a verified 512 MiB memory limit, then resume; POSIX uses process groups and 512 MiB/CPU rlimits. Project-internal `../` Kustomize bases are allowed only when every file-bearing reference resolves to actual virtual content inside the job root, so remote shorthand cannot reach the SDK. Remote content is never downloaded. Do not persist charts, rendered source, or credentials.
 
-M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**, not this M5 helper: explicit kubeconfig/context or in-memory ServiceAccount-token selection, least-privilege read-only RBAC, no Secret-resource reads, and observed-at/source provenance. M7 adds a separately confirmed allowlisted cloud-exec path and a non-root same-origin container proxy; real GKE/EKS remain unverified and final M7 acceptance is pending.
+M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**, not this M5 helper: explicit kubeconfig/context or in-memory ServiceAccount-token selection, least-privilege read-only RBAC, no Secret-resource reads, and observed-at/source provenance. M7 adds a separately confirmed allowlisted cloud-exec path and a non-root same-origin container proxy; real GKE/EKS remain unverified. M7 was accepted by the owner on 2026-12-09.
 
 ### Required future security verification
 
@@ -234,4 +566,4 @@ Real Helm/Kustomize rendering remains M5. M6 implements read-only observed state
 | Existing Monaco dependency advisories | Two moderate dompurify advisories are documented; no breaking downgrade was forced. | Reassess upstream fixes and Monaco upgrades without destabilizing editor behavior. |
 | Reduced-motion and complete keyboard audits | Existing keyboard/axe matrices pass; focused reduced-motion tests sample real graph-fit frames and CSS durations in both themes at 375/1280 px. | Preserve those checks without claiming exhaustive accessibility or cross-browser coverage. |
 
-M3 broadened resource semantics and graph modes; M4–M6 infrastructure is implemented and M6 is accepted. M7 final acceptance remains explicitly open.
+M3 broadened resource semantics and graph modes; M4–M7 are implemented and accepted. The v1.0.0 gaps are listed in [Completeness](COMPLETENESS.md).
