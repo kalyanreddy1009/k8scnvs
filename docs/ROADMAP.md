@@ -61,7 +61,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 
 ## Phase 6 — Live cluster integration and desired versus actual state
 
-**Status: Implemented; final integrated reviews and M6 acceptance pending**
+**Status: Implemented and accepted (M6 accepted at `1c76ca9`)**
 
 - A separate opt-in cluster helper/session supports explicit kubeconfig/context selection, discovery/Get/List/Watch only, a typed resource allowlist, and no Secret resources or write/exec/log/proxy operations.
 - Observed resources retain source, collection-time, UID, generation, and resourceVersion provenance. Paginated snapshots and typed watches handle bookmarks, reconnect/resume, HTTP `410` expiry, and chunked relists within explicit bounds.
@@ -70,7 +70,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 
 ## Phase 7 — Observability and optional AI
 
-**Status: Implemented with fixture/real-provider telemetry evidence; final integrated reviews and M6 acceptance pending**
+**Status: Implemented with fixture/real-provider telemetry evidence; accepted with M6**
 
 - Startup-approved literal-loopback destinations configure real Prometheus and OpenTelemetry integrations through `K8SCNVS_PROMETHEUS_URL` and `K8SCNVS_OTEL_URL`. PromQL returns actual Prometheus series; real OTLP/HTTP metrics are exported through an OpenTelemetry Collector and read through its Prometheus exporter.
 - Typed series retain provider/window/timestamp/value provenance. Prometheus and OpenTelemetry traffic overlays remain distinct; no-result, empty-series, missing-point, unresolved, partial, and unavailable states never imply healthy zero traffic.
@@ -80,7 +80,7 @@ Helm and Kustomize are separate Phase 4 capabilities.
 
 ## Phase 8 — Hardening and production readiness
 
-**Status: M7 implementation is committed through `03ee389`; final acceptance is in progress and M7 is not yet accepted.** M6 is accepted at `1c76ca9`; M7 is the final planned milestone and no M8 is authorized.
+**Status: Accepted by the owner on 2026-12-09.** M6 is accepted at `1c76ca9`. M8 (release, licensing, documentation) followed.
 
 Completed hardening includes fail-closed Secret handling, bounded ingestion/helper DTOs, loopback/session controls, local assets, cancellable workers, responsive/axe browser matrices, lazy bundles, and repeated production performance checks. The approved M7 work below is ordered so the reproducible kind path and performance baseline precede new main-thread behavior, then the cloud exec-plugin boundary, CI, container, deployment, and final review.
 
@@ -312,4 +312,4 @@ M4 is complete locally. The 27-module catalog, first three eight-part lessons, s
 - Both final integrated reviews approved with no remaining critical, high, or other findings. No live AI provider was called or verified. AI evidence includes the pre-reboot 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and subsequent route/unit/full-suite proof; the reviewer reran AI with Ollama paused by approval and then restarted it.
 - With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. Kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. Credential-bearing M6 Playwright suites use `trace: 'off'`.
 
-**M7 is approved and its implementation is committed; final acceptance remains in progress. No M8 is authorized.**
+**M7 is accepted (2026-12-09). M8 prepares the first public release, v1.0.0: the k8scnvs rename, AGPL-3.0-only plus a commercial licence, release automation to Docker Hub, the security audit and its fixes, and full documentation.**

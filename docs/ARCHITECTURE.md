@@ -353,7 +353,7 @@ flowchart LR
 | Helper to cluster | Discovery/Get/List/Watch only, typed allowlist without Secrets, confirmed and fixed cloud exec command | [`helper/internal/cluster/`](../helper/internal/cluster/) |
 | Helper to AI or telemetry | Fixed OpenAI and Ollama destinations, startup-approved loopback telemetry URLs, per-request consent, sanitized context | [`helper/internal/clusterapp/ai_provider.go`](../helper/internal/clusterapp/ai_provider.go), [`helper/internal/telemetry/provider.go`](../helper/internal/telemetry/provider.go) |
 
-No `Content-Security-Policy` header or meta tag is set by the production server or `index.html` in the current code, so CSP is not listed as an implemented control. The relevant mitigations that do exist are that Monaco, schemas, workers, and fonts are bundled locally with no runtime CDN, that React text rendering is used for resource-derived values, and that the static server sends `X-Content-Type-Options: nosniff`. Adding a CSP is recorded as a gap in [Completeness](COMPLETENESS.md). Fetch Metadata is not OS-principal authentication, so optional helpers assume one trusted OS user per network namespace.
+Since M8 the production server sends `Content-Security-Policy` on every response, including `frame-ancestors 'none'`, together with `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. Monaco, schemas, workers and fonts are bundled locally with no runtime CDN, and resource-derived values render through React text. The exact policy and its rationale are in [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Fetch Metadata is not OS-principal authentication, so optional helpers assume one trusted OS user per network namespace.
 
 ## Processing pipeline
 

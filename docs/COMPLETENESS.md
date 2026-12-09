@@ -128,25 +128,25 @@ Playwright suites are named by directory: `e2e/` (main, helper-free), `e2e-helpe
 | --- | --- | --- | --- |
 | Theme switch, persisted per browser | Complete | `src/persistence/legacyMigration.test.ts`, `e2e/responsive.spec.ts` | Top bar theme button |
 | Design tokens as specified in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Partial | `src/index.css` uses its own token names and several different values (for example light canvas `#eeefec`) | Whole UI |
-| Rail destinations Overview, Saved Projects, Settings | Missing | Rendered disabled with "Planned — not available in this milestone" in `src/components/NavigationRail.tsx` | Navigation rail |
-| Content-Security-Policy | Missing | No CSP header or meta tag in `scripts/production-server.mjs` or `index.html` | None |
-| In-app link to the source repository (AGPL-3.0 section 13 in [M8_PLAN.md](M8_PLAN.md)) | Missing | No About or help surface in `src/`; searched for repository URLs and an About component | None |
+| Rail destinations Overview, Saved Projects, Settings | Removed in M8 | Placeholder buttons removed from `src/components/NavigationRail.tsx`; saved projects stay reachable from the top bar | Navigation rail |
+| Content-Security-Policy | Complete (M8) | `scripts/production-server.mjs` `SECURITY_HEADERS`, `scripts/production-server.test.mjs`, real-browser zero-violation check | Every response |
+| In-app link to the source repository (AGPL-3.0 section 13) | Complete (M8) | `src/components/AboutDialog.tsx`, `src/components/AboutDialog.test.tsx`, `e2e/about.spec.ts` | Rail → About |
 | Docs describe the current state of M7 | Partial | [ROADMAP.md](ROADMAP.md) Phase 4, 6, 7, 8 text still says M6 and M7 are "pending" or "not yet accepted" and "no M8 is authorized" | Docs |
 
 ## Gaps before v1.0.0
 
 Ranked by risk to a public release.
 
-1. **No Content-Security-Policy (Missing).** The production server sends only `X-Content-Type-Options: nosniff` and cache headers. Assets are local and there is no CDN, but a CSP is the standard defence in depth for an app that renders user-supplied YAML and talks to loopback helpers. Needs a decision on the policy (Monaco workers and inline styles need care) and an e2e check.
-2. **AGPL-3.0 section 13 source link is not in the app (Missing).** [M8_PLAN.md](M8_PLAN.md) requires the running app's About or Help surface to link to the source repository. There is no About surface yet, and the rail's Overview and Settings buttons are disabled.
+1. **Content-Security-Policy: resolved in M8.** The production server sends a CSP with `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`, verified with zero violations in a real browser. See [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+2. **AGPL-3.0 section 13 source link: resolved in M8.** The rail's About dialog links to the source, the commercial licence and the third-party notices.
 3. **Real GKE and EKS exec are Not verified.** The exec path is fixture-tested only. Either run it against a real cluster with an authorised account or ship v1.0.0 with the NOT VERIFIED label kept in the UI and docs (it is currently).
 4. **Live AI is Not verified.** No OpenAI or Ollama model was called; only controlled fixtures. Keep the UNVERIFIED label, and decide whether one live Ollama run is required before release.
 5. **The strict M7 performance rule was missed (Partial).** Five consecutive production runs gave 83/115/79/71/110 ms against an 85 ms bound. The owner accepted M7 on quiet-machine evidence, but the exact acceptance command still fails on a loaded host; the release notes should say so and not claim the gate passed.
 6. **CI and the container image have never run on GitHub (Not verified).** `quality.yml`, the release workflow, and Docker Hub publication are statically checked only. The first workflow run is the verification.
-7. **The M1-M7 independent security review was unfinished (Partial).** FUNCTIONALITY.md carries it into M8; it must close with no open critical or high findings before release.
+7. **Independent security review: closed in M8.** The full audit found no critical or high issues. All three medium findings were fixed, and the remaining low items are fixed or documented in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 8. **Design tokens diverge from the design system (Partial).** `src/index.css` and [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) disagree on names and some values. Either update the stylesheet or the specification.
-9. **Stale status text in [ROADMAP.md](ROADMAP.md) (Partial).** It still describes M6 and M7 as pending and says no M8 is authorized.
-10. **Disabled rail buttons (Missing).** Overview, Saved Projects, and Settings are visible but disabled. Remove them or implement them; saved projects already have a dialog in the top bar.
+9. **Roadmap status text: updated in M8.**
+10. **Disabled rail buttons: removed in M8.**
 11. **Test and tooling limits (Partial).** Accessibility coverage is Chromium only with no forced-colors handling; `raster.ts` and `download.ts` have no unit tests; the Go race detector cannot run without CGO; Linux helper binaries are executed only inside the container smoke test.
-12. **Unit suite not clean on the shared working tree (Not verified).** While this audit was written, `npx vitest run` on a tree with uncommitted edits to `src/cluster/client.ts` and `src/rendering/client.ts` reported failures in the cluster, rendering, and AI client tests (`src/ai/client.test.ts` and others; 15 failed in one run, 214 in a second, so the result was unstable). The cause was not investigated. Re-run `npm test` on a clean commit before tagging v1.0.0.
+12. **Unit suite on a clean tree: re-run at M8 integration.** The earlier failures came from workers editing the same files at the same time. The final integration run on the committed tree is recorded in FUNCTIONALITY.md.
 13. **Accounts and a cloud project service (Missing, out of scope).** Documented as future work; not a release blocker.

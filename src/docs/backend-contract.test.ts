@@ -21,7 +21,7 @@ describe('Local helper boundary', () => {
       'symlink',
       'no arbitrary filesystem',
       'M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**',
-      'final M7 acceptance is pending',
+      'M7 was accepted by the owner',
       'no cluster capability',
     ]) {
       expect(document.toLowerCase()).toContain(required.toLowerCase())
