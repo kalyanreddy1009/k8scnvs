@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">k8scnvs: see your Kubernetes manifests as a living architecture</title>
+<desc id="d">Animation: YAML manifests type in on the left, then Deployment, ReplicaSet, Pod, Service and ConfigMap nodes appear on a canvas on the right, connected by edges, and a validation badge confirms no issues.</desc>
+<defs>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#242830"/></pattern>
+<mask id="m19" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="560"><path d="M676 334 H716" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a20 tb"/></mask>
+<mask id="m22" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="560"><path d="M844 334 C864 334 864 270 884 270" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a23 tb"/></mask>
+<mask id="m25" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="560"><path d="M844 334 C864 334 864 398 884 398" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a26 tb"/></mask>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:0;transform:translateY(8px)}1.053%{opacity:0;transform:translateY(8px)}5.263%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a1{animation:k1 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0;transform:translateY(8px)}2.632%{opacity:0;transform:translateY(8px)}6.842%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a2{animation:k2 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{opacity:0;transform:translateY(8px)}4.211%{opacity:0;transform:translateY(8px)}8.421%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a3{animation:k3 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:0;transform:translateX(-8px)}4.737%{opacity:0;transform:translateX(-8px)}7.368%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a4{animation:k4 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{opacity:0;transform:translateX(-8px)}6.316%{opacity:0;transform:translateX(-8px)}8.947%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a5{animation:k5 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0;transform:translateX(-8px)}7.895%{opacity:0;transform:translateX(-8px)}10.526%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a6{animation:k6 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0;transform:translateX(-8px)}9.474%{opacity:0;transform:translateX(-8px)}12.105%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a7{animation:k7 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{opacity:0;transform:translateX(-8px)}11.053%{opacity:0;transform:translateX(-8px)}13.684%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a8{animation:k8 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{opacity:0;transform:translateX(-8px)}12.632%{opacity:0;transform:translateX(-8px)}15.263%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a9{animation:k9 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{opacity:0;transform:translateX(-8px)}14.211%{opacity:0;transform:translateX(-8px)}16.842%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a10{animation:k10 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{opacity:0;transform:translateX(-8px)}15.789%{opacity:0;transform:translateX(-8px)}18.421%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a11{animation:k11 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{opacity:0;transform:translateX(-8px)}17.368%{opacity:0;transform:translateX(-8px)}20%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a12{animation:k12 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:0;transform:translateX(-8px)}18.947%{opacity:0;transform:translateX(-8px)}21.579%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a13{animation:k13 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{opacity:0;transform:translateX(-8px)}20.526%{opacity:0;transform:translateX(-8px)}23.158%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a14{animation:k14 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:0;transform:translateX(-8px)}22.105%{opacity:0;transform:translateX(-8px)}24.737%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a15{animation:k15 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:0;transform:translateX(-8px)}23.684%{opacity:0;transform:translateX(-8px)}26.316%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a16{animation:k16 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{opacity:0;transform:translateX(-8px)}25.263%{opacity:0;transform:translateX(-8px)}27.895%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a17{animation:k17 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k18{0%{opacity:0}28.421%{opacity:0}31.579%{opacity:1}100%{opacity:1}}
+.a18{animation:k18 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k20{0%{stroke-dashoffset:1}45.263%{stroke-dashoffset:1}50%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a20{animation:k20 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k21{0%{opacity:0}48.947%{opacity:0}51.053%{opacity:1}100%{opacity:1}}
+.a21{animation:k21 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k23{0%{stroke-dashoffset:1}46.316%{stroke-dashoffset:1}51.053%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a23{animation:k23 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k24{0%{opacity:0}50%{opacity:0}52.105%{opacity:1}100%{opacity:1}}
+.a24{animation:k24 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k26{0%{stroke-dashoffset:1}47.368%{stroke-dashoffset:1}52.105%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a26{animation:k26 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k27{0%{opacity:0}51.053%{opacity:0}53.158%{opacity:1}100%{opacity:1}}
+.a27{animation:k27 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k28{0%{stroke-dashoffset:1}48.947%{stroke-dashoffset:1}53.684%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a28{animation:k28 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k29{0%{opacity:0}52.632%{opacity:0}54.737%{opacity:1}100%{opacity:1}}
+.a29{animation:k29 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k30{0%{stroke-dashoffset:1}50%{stroke-dashoffset:1}54.737%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a30{animation:k30 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k31{0%{opacity:0}53.684%{opacity:0}55.789%{opacity:1}100%{opacity:1}}
+.a31{animation:k31 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k32{0%{stroke-dashoffset:1}51.053%{stroke-dashoffset:1}55.789%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a32{animation:k32 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k33{0%{opacity:0}54.737%{opacity:0}56.842%{opacity:1}100%{opacity:1}}
+.a33{animation:k33 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k34{0%{opacity:0;transform:scale(0.85)}30.526%{opacity:0;transform:scale(0.85)}34.211%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a34{animation:k34 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k35{0%{opacity:0;transform:scale(0.85)}33.158%{opacity:0;transform:scale(0.85)}36.842%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a35{animation:k35 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k36{0%{opacity:0;transform:scale(0.85)}35.789%{opacity:0;transform:scale(0.85)}39.474%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a36{animation:k36 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k37{0%{opacity:0;transform:scale(0.85)}37.368%{opacity:0;transform:scale(0.85)}41.053%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a37{animation:k37 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k38{0%{opacity:0;transform:scale(0.85)}40%{opacity:0;transform:scale(0.85)}43.684%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a38{animation:k38 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k39{0%{opacity:0;transform:scale(0.85)}42.105%{opacity:0;transform:scale(0.85)}45.789%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a39{animation:k39 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k40{0%{opacity:0}53.684%{opacity:0}56.842%{opacity:1}100%{opacity:1}}
+.a40{animation:k40 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k41{0%{opacity:0;transform:scale(0.85)}57.895%{opacity:0;transform:scale(0.85)}62.105%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a41{animation:k41 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k42{0%{stroke-dashoffset:1}60%{stroke-dashoffset:1}63.158%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a42{animation:k42 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k43{0%{opacity:1}94.737%{opacity:1}98.947%{opacity:0}100%{opacity:0}}
+.a43{animation:k43 9500ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="1280" height="560" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="1279" height="559" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a43 tb">
+<g class="a1 tb">
+<rect x="64" y="40" width="48" height="48" rx="12" fill="#7c83db"/>
+<path d="M82 64 L98 53 M82 64 L98 76" stroke="#08090a" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="80" cy="64" r="5" fill="#08090a"/><circle cx="99" cy="52" r="4.5" fill="#08090a"/><circle cx="99" cy="77" r="4.5" fill="#08090a"/>
+<text x="128" y="79" font-size="48" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">k8scnvs</text>
+</g>
+<g class="a2 tb"><text x="64" y="134" font-size="24" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af;letter-spacing:-0.02em">See your Kubernetes manifests as a living architecture.</text></g>
+<g class="a3 tb"><rect x="1004" y="52" width="96" height="28" rx="14" fill="#111318" stroke="#242830"/>
+<text x="1052" y="70.32" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Local-first</text><rect x="1112" y="52" width="104" height="28" rx="14" fill="#111318" stroke="#242830"/>
+<text x="1164" y="70.32" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Open source</text></g><rect x="64" y="168" width="420" height="360" rx="10" fill="#111318" stroke="#242830"/><path d="M64 204 H484" stroke="#242830"/><text x="84" y="192" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">stack.yaml</text><g class="a4 tb"><text x="84" y="230" font-size="13" class="m" style="fill:#9aa2af">kind: <tspan style="fill:#6f9ff8" font-weight="600">Deployment</tspan></text></g><g class="a5 tb"><text x="84" y="250.5" font-size="13" class="m" style="fill:#9aa2af">metadata: <tspan style="fill:#f4f5f7" font-weight="400">{ name: web }</tspan></text></g><g class="a6 tb"><text x="84" y="271" font-size="13" class="m" style="fill:#9aa2af">spec:</text></g><g class="a7 tb"><text x="99.6" y="291.5" font-size="13" class="m" style="fill:#9aa2af">replicas: <tspan style="fill:#f4f5f7" font-weight="400">2</tspan></text></g><g class="a8 tb"><text x="99.6" y="312" font-size="13" class="m" style="fill:#9aa2af">selector:</text></g><g class="a9 tb"><text x="115.2" y="332.5" font-size="13" class="m" style="fill:#9aa2af">matchLabels: <tspan style="fill:#f4f5f7" font-weight="400">{ app: web }</tspan></text></g><g class="a10 tb"><text x="99.6" y="353" font-size="13" class="m" style="fill:#9aa2af">envFrom: <tspan style="fill:#f4f5f7" font-weight="400">[{ configMapRef: web-cfg }]</tspan></text></g><g class="a11 tb"><text x="84" y="373.5" font-size="13" class="m" style="fill:#9aa2af">---</text></g><g class="a12 tb"><text x="84" y="394" font-size="13" class="m" style="fill:#9aa2af">kind: <tspan style="fill:#55c4d8" font-weight="600">Service</tspan></text></g><g class="a13 tb"><text x="84" y="414.5" font-size="13" class="m" style="fill:#9aa2af">spec:</text></g><g class="a14 tb"><text x="99.6" y="435" font-size="13" class="m" style="fill:#9aa2af">selector: <tspan style="fill:#f4f5f7" font-weight="400">{ app: web }</tspan></text></g><g class="a15 tb"><text x="84" y="455.5" font-size="13" class="m" style="fill:#9aa2af">---</text></g><g class="a16 tb"><text x="84" y="476" font-size="13" class="m" style="fill:#9aa2af">kind: <tspan style="fill:#d7b85c" font-weight="600">ConfigMap</tspan></text></g><g class="a17 tb"><text x="84" y="496.5" font-size="13" class="m" style="fill:#9aa2af">metadata: <tspan style="fill:#f4f5f7" font-weight="400">{ name: web-cfg }</tspan></text></g><g class="a18 tb"><path d="M494 348 H510" stroke="#7c83db" stroke-width="2" stroke-linecap="round"/><path d="M504 344 L510 348 L504 352" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="520" y="168" width="696" height="360" rx="10" fill="#111318" stroke="#242830"/><rect x="521" y="205" width="694" height="322" rx="9" fill="url(#dots)" opacity="0.7"/><path d="M520 204 H1216" stroke="#242830"/><text x="540" y="192" font-size="12" font-weight="600" text-anchor="start" class="" style="fill:#9aa2af">Canvas</text><g><g mask="url(#m19)"><path d="M676 334 H716" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a21 tb"><path d="M710 330 L716 334 L710 338" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><g mask="url(#m22)"><path d="M844 334 C864 334 864 270 884 270" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a24 tb"><path d="M878 266 L884 270 L878 274" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><g mask="url(#m25)"><path d="M844 334 C864 334 864 398 884 398" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a27 tb"><path d="M878 394 L884 398 L878 402" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M1056 334 C1034 334 1034 270 1012 270" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a28 tb"/><g class="a29 tb"><path d="M1018 266 L1012 270 L1018 274" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M1056 334 C1034 334 1034 398 1012 398" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a30 tb"/><g class="a31 tb"><path d="M1018 394 L1012 398 L1018 402" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M612 360 V448" fill="none" stroke="#d7b85c" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a32 tb"/><g class="a33 tb"><path d="M608 442 L612 448 L616 442" fill="none" stroke="#d7b85c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a34 tb"><g>
+<rect x="548" y="308" width="128" height="52" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="559" y="320.1" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="572" y="327.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">DEPLOYMENT</text>
+<text x="559" y="348.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g><g class="a35 tb"><g>
+<rect x="716" y="308" width="128" height="52" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="727" y="320.1" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="740" y="327.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">REPLICASET</text>
+<text x="727" y="348.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f</text>
+</g></g><g class="a36 tb"><g>
+<rect x="884" y="244" width="128" height="52" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="895" y="256.1" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="908" y="263.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="895" y="284.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f-a1</text>
+</g></g><g class="a37 tb"><g>
+<rect x="884" y="372" width="128" height="52" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="895" y="384.1" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="908" y="391.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="895" y="412.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f-b2</text>
+</g></g><g class="a38 tb"><g>
+<rect x="1056" y="308" width="128" height="52" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="1067" y="320.1" width="7" height="7" rx="2" fill="#55c4d8"/>
+<text x="1080" y="327.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
+<text x="1067" y="348.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g><g class="a39 tb"><g>
+<rect x="548" y="448" width="128" height="52" rx="8" fill="#111318" stroke="#d7b85c" stroke-width="1.5"/>
+<rect x="559" y="460.1" width="7" height="7" rx="2" fill="#d7b85c"/>
+<text x="572" y="467.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#d7b85c">CONFIGMAP</text>
+<text x="559" y="488.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-cfg</text>
+</g></g><g class="a40 tb"><path d="M708 510 h18" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="5 4"/><text x="734" y="514" font-size="11" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">owns (inferred)</text><path d="M836 510 h18" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round"/><text x="862" y="514" font-size="11" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">selects</text><path d="M900 510 h18" stroke="#d7b85c" stroke-width="1.6" stroke-linecap="round"/><text x="926" y="514" font-size="11" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">references</text><rect x="1010" y="504" width="14" height="12" rx="3" fill="none" stroke="#9aa2af" stroke-dasharray="3 2"/><text x="1032" y="514" font-size="11" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">expected resource</text></g><g class="a41 tb"><rect x="1048" y="174" width="152" height="24" rx="12" fill="#111318" stroke="#55c98a"/>
+<circle cx="1066" cy="186" r="8" fill="#55c98a"/><path d="M1062.5 186.5 l2.2 2.2 l3.8500000000000005 -4.4" stroke="#08090a" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a42 tb"/>
+<text x="1080" y="190" font-size="12" font-weight="600" text-anchor="start" class="" style="fill:#55c98a">Validated: 0 issues</text></g>
+</g>
+</svg>

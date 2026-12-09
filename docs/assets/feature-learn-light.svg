@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">Learn: guided lessons with a live diagram</title>
+<desc id="d">Animation: the eight parts of a lesson are ticked off in order, from concept to practical challenge, and a live Deployment, ReplicaSet and Pod diagram appears.</desc>
+<defs>
+
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#181b20}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:1}5.556%{opacity:1}8.333%{opacity:0}100%{opacity:0}}
+.a1{animation:k1 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0;transform:scale(0.85)}5.556%{opacity:0;transform:scale(0.85)}8.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a2{animation:k2 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{stroke-dashoffset:1}6.667%{stroke-dashoffset:1}10%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a3{animation:k3 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:0}5.556%{opacity:0}8.333%{opacity:1}100%{opacity:1}}
+.a4{animation:k4 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{opacity:1}10.556%{opacity:1}13.333%{opacity:0}100%{opacity:0}}
+.a5{animation:k5 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0;transform:scale(0.85)}10.556%{opacity:0;transform:scale(0.85)}13.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a6{animation:k6 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{stroke-dashoffset:1}11.667%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a7{animation:k7 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{opacity:0}10.556%{opacity:0}13.333%{opacity:1}100%{opacity:1}}
+.a8{animation:k8 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{opacity:1}15.556%{opacity:1}18.333%{opacity:0}100%{opacity:0}}
+.a9{animation:k9 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{opacity:0;transform:scale(0.85)}15.556%{opacity:0;transform:scale(0.85)}18.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a10{animation:k10 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{stroke-dashoffset:1}16.667%{stroke-dashoffset:1}20%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a11{animation:k11 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{opacity:0}15.556%{opacity:0}18.333%{opacity:1}100%{opacity:1}}
+.a12{animation:k12 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:1}20.556%{opacity:1}23.333%{opacity:0}100%{opacity:0}}
+.a13{animation:k13 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{opacity:0;transform:scale(0.85)}20.556%{opacity:0;transform:scale(0.85)}23.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a14{animation:k14 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{stroke-dashoffset:1}21.667%{stroke-dashoffset:1}25%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a15{animation:k15 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:0}20.556%{opacity:0}23.333%{opacity:1}100%{opacity:1}}
+.a16{animation:k16 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{opacity:1}25.556%{opacity:1}28.333%{opacity:0}100%{opacity:0}}
+.a17{animation:k17 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k18{0%{opacity:0;transform:scale(0.85)}25.556%{opacity:0;transform:scale(0.85)}28.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a18{animation:k18 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k19{0%{stroke-dashoffset:1}26.667%{stroke-dashoffset:1}30%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a19{animation:k19 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k20{0%{opacity:0}25.556%{opacity:0}28.333%{opacity:1}100%{opacity:1}}
+.a20{animation:k20 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k21{0%{opacity:1}30.556%{opacity:1}33.333%{opacity:0}100%{opacity:0}}
+.a21{animation:k21 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k22{0%{opacity:0;transform:scale(0.85)}30.556%{opacity:0;transform:scale(0.85)}33.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a22{animation:k22 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k23{0%{stroke-dashoffset:1}31.667%{stroke-dashoffset:1}35%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a23{animation:k23 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k24{0%{opacity:0}30.556%{opacity:0}33.333%{opacity:1}100%{opacity:1}}
+.a24{animation:k24 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k25{0%{opacity:1}35.556%{opacity:1}38.333%{opacity:0}100%{opacity:0}}
+.a25{animation:k25 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k26{0%{opacity:0;transform:scale(0.85)}35.556%{opacity:0;transform:scale(0.85)}38.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a26{animation:k26 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k27{0%{stroke-dashoffset:1}36.667%{stroke-dashoffset:1}40%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a27{animation:k27 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k28{0%{opacity:0}35.556%{opacity:0}38.333%{opacity:1}100%{opacity:1}}
+.a28{animation:k28 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k29{0%{opacity:1}40.556%{opacity:1}43.333%{opacity:0}100%{opacity:0}}
+.a29{animation:k29 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k30{0%{opacity:0;transform:scale(0.85)}40.556%{opacity:0;transform:scale(0.85)}43.333%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a30{animation:k30 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k31{0%{stroke-dashoffset:1}41.667%{stroke-dashoffset:1}45%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a31{animation:k31 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k32{0%{opacity:0}40.556%{opacity:0}43.333%{opacity:1}100%{opacity:1}}
+.a32{animation:k32 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k33{0%{opacity:0;transform:translateY(8px)}18.889%{opacity:0;transform:translateY(8px)}23.333%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a33{animation:k33 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k34{0%{opacity:1}94.444%{opacity:1}98.889%{opacity:0}100%{opacity:0}}
+.a34{animation:k34 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="600" height="340" rx="16" fill="#f3f2ef"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#dedcd6"/>
+<g class="a34 tb">
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#181b20;letter-spacing:-0.02em">Learning lab</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Eight-part lessons, from concept to a practical challenge.</text><circle cx="42" cy="108" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a1 tb"><text x="62" y="113" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Concept</text></g><g class="a2 tb"><circle cx="42" cy="108" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 108.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a3 tb"/></g><g class="a4 tb"><text x="62" y="113" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Concept</text></g><circle cx="42" cy="135" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a5 tb"><text x="62" y="140" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Example YAML</text></g><g class="a6 tb"><circle cx="42" cy="135" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 135.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a7 tb"/></g><g class="a8 tb"><text x="62" y="140" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Example YAML</text></g><circle cx="42" cy="162" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a9 tb"><text x="62" y="167" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Live diagram</text></g><g class="a10 tb"><circle cx="42" cy="162" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 162.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a11 tb"/></g><g class="a12 tb"><text x="62" y="167" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Live diagram</text></g><circle cx="42" cy="189" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a13 tb"><text x="62" y="194" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Resources</text></g><g class="a14 tb"><circle cx="42" cy="189" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 189.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a15 tb"/></g><g class="a16 tb"><text x="62" y="194" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Resources</text></g><circle cx="42" cy="216" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a17 tb"><text x="62" y="221" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Execution flow</text></g><g class="a18 tb"><circle cx="42" cy="216" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 216.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a19 tb"/></g><g class="a20 tb"><text x="62" y="221" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Execution flow</text></g><circle cx="42" cy="243" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a21 tb"><text x="62" y="248" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Experiment</text></g><g class="a22 tb"><circle cx="42" cy="243" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 243.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a23 tb"/></g><g class="a24 tb"><text x="62" y="248" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Experiment</text></g><circle cx="42" cy="270" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a25 tb"><text x="62" y="275" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Knowledge check</text></g><g class="a26 tb"><circle cx="42" cy="270" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 270.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a27 tb"/></g><g class="a28 tb"><text x="62" y="275" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Knowledge check</text></g><circle cx="42" cy="297" r="9" fill="none" stroke="#bcbab3"/><g opacity="0" class="a29 tb"><text x="62" y="302" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#4f5967">Practical challenge</text></g><g class="a30 tb"><circle cx="42" cy="297" r="9" fill="#4f56b8" stroke="#4f56b8"/><path d="M38.22 297.5 l3.6 3.6 l6.3 -7.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" class="a31 tb"/></g><g class="a32 tb"><text x="62" y="302" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#181b20">Practical challenge</text></g><g class="a33 tb"><rect x="300" y="96" width="272" height="224" rx="10" fill="#ffffff" stroke="#dedcd6"/><text x="316" y="118" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#4f5967">Live diagram</text><path d="M436 172 V196 M436 240 V264" stroke="#4f5967" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M432 190 L436 196 L440 190" fill="none" stroke="#4f5967" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M432 258 L436 264 L440 258" fill="none" stroke="#4f5967" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><g>
+<rect x="378" y="128" width="116" height="44" rx="8" fill="#ffffff" stroke="#2468b4" stroke-width="1.5"/>
+<rect x="389" y="137.7" width="7" height="7" rx="2" fill="#2468b4"/>
+<text x="402" y="145.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#2468b4">DEPLOYMENT</text>
+<text x="389" y="162.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#181b20">web</text>
+</g><g>
+<rect x="378" y="196" width="116" height="44" rx="8" fill="#ffffff" stroke="#2468b4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="389" y="205.7" width="7" height="7" rx="2" fill="#2468b4"/>
+<text x="402" y="213.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#2468b4">REPLICASET</text>
+<text x="389" y="230.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#181b20">web-7d9f</text>
+</g><g>
+<rect x="378" y="264" width="116" height="44" rx="8" fill="#ffffff" stroke="#2468b4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="389" y="273.7" width="7" height="7" rx="2" fill="#2468b4"/>
+<text x="402" y="281.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#2468b4">POD</text>
+<text x="389" y="298.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#181b20">web-7d9f-a1</text>
+</g></g>
+</g>
+</svg>

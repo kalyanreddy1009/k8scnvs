@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">Views: one set of manifests, seven ways to look at it</title>
+<desc id="d">Animation: a tab strip steps through Application, Network flow, Workload, Storage and Security. Nodes outside the selected view fade back, and the loop ends on the full Application view.</desc>
+<defs>
+<mask id="m12" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M152 172 H230" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a13 tb"/></mask>
+<mask id="m16" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M346 172 C386 172 386 228 424 228" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a17 tb"/></mask>
+<mask id="m20" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M482 194 V206" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a21 tb"/></mask>
+<mask id="m24" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M482 250 V262" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a25 tb"/></mask>
+<mask id="m28" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M346 284 C386 284 386 228 424 228" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a29 tb"/></mask>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:1}25%{opacity:1}27.778%{opacity:0}82.778%{opacity:0}85.556%{opacity:1}100%{opacity:1}}
+.a1{animation:k1 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0}25%{opacity:0}27.778%{opacity:1}82.778%{opacity:1}85.556%{opacity:0}100%{opacity:0}}
+.a2{animation:k2 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{opacity:0}25%{opacity:0}27.778%{opacity:1}39.444%{opacity:1}42.222%{opacity:0}100%{opacity:0}}
+.a3{animation:k3 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:1}25%{opacity:1}27.778%{opacity:0}39.444%{opacity:0}42.222%{opacity:1}100%{opacity:1}}
+.a4{animation:k4 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{opacity:0}39.444%{opacity:0}42.222%{opacity:1}53.889%{opacity:1}56.667%{opacity:0}100%{opacity:0}}
+.a5{animation:k5 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:1}39.444%{opacity:1}42.222%{opacity:0}53.889%{opacity:0}56.667%{opacity:1}100%{opacity:1}}
+.a6{animation:k6 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0}53.889%{opacity:0}56.667%{opacity:1}68.333%{opacity:1}71.111%{opacity:0}100%{opacity:0}}
+.a7{animation:k7 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{opacity:1}53.889%{opacity:1}56.667%{opacity:0}68.333%{opacity:0}71.111%{opacity:1}100%{opacity:1}}
+.a8{animation:k8 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{opacity:0}68.333%{opacity:0}71.111%{opacity:1}82.778%{opacity:1}85.556%{opacity:0}100%{opacity:0}}
+.a9{animation:k9 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{opacity:1}68.333%{opacity:1}71.111%{opacity:0}82.778%{opacity:0}85.556%{opacity:1}100%{opacity:1}}
+.a10{animation:k10 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{opacity:1}39.444%{opacity:1}42.222%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a11{animation:k11 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{stroke-dashoffset:1}10%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a13{animation:k13 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a14{animation:k14 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:1}39.444%{opacity:1}42.222%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a15{animation:k15 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{stroke-dashoffset:1}10%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a17{animation:k17 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k18{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a18{animation:k18 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k19{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}39.444%{opacity:0.18}42.222%{opacity:1}53.889%{opacity:1}56.667%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a19{animation:k19 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k21{0%{stroke-dashoffset:1}10%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a21{animation:k21 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k22{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a22{animation:k22 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k23{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}53.889%{opacity:0.18}56.667%{opacity:1}68.333%{opacity:1}71.111%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a23{animation:k23 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k25{0%{stroke-dashoffset:1}10%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a25{animation:k25 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k26{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a26{animation:k26 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k27{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}68.333%{opacity:0.18}71.111%{opacity:1}100%{opacity:1}}
+.a27{animation:k27 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k29{0%{stroke-dashoffset:1}10%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a29{animation:k29 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k30{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a30{animation:k30 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k31{0%{opacity:1}39.444%{opacity:1}42.222%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a31{animation:k31 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k32{0%{opacity:0;transform:scale(0.85)}3.333%{opacity:0;transform:scale(0.85)}7.222%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a32{animation:k32 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k33{0%{opacity:1}39.444%{opacity:1}42.222%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a33{animation:k33 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k34{0%{opacity:0;transform:scale(0.85)}4.667%{opacity:0;transform:scale(0.85)}8.556%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a34{animation:k34 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k35{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}39.444%{opacity:0.18}42.222%{opacity:1}53.889%{opacity:1}56.667%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a35{animation:k35 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k36{0%{opacity:0;transform:scale(0.85)}6%{opacity:0;transform:scale(0.85)}9.889%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a36{animation:k36 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k37{0%{opacity:1}100%{opacity:1}}
+.a37{animation:k37 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k38{0%{opacity:0;transform:scale(0.85)}7.333%{opacity:0;transform:scale(0.85)}11.222%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a38{animation:k38 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k39{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}53.889%{opacity:0.18}56.667%{opacity:1}68.333%{opacity:1}71.111%{opacity:0.18}82.778%{opacity:0.18}85.556%{opacity:1}100%{opacity:1}}
+.a39{animation:k39 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k40{0%{opacity:0;transform:scale(0.85)}8.667%{opacity:0;transform:scale(0.85)}12.556%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a40{animation:k40 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k41{0%{opacity:1}25%{opacity:1}27.778%{opacity:0.18}68.333%{opacity:0.18}71.111%{opacity:1}100%{opacity:1}}
+.a41{animation:k41 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k42{0%{opacity:0;transform:scale(0.85)}10%{opacity:0;transform:scale(0.85)}13.889%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a42{animation:k42 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k43{0%{opacity:1}94.444%{opacity:1}98.889%{opacity:0}100%{opacity:0}}
+.a43{animation:k43 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="600" height="340" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a43 tb">
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Views</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Switch between seven views of the same resources.</text><rect x="28" y="92" width="100" height="30" rx="8" fill="#111318" stroke="#242830"/><g opacity="1" class="a1 tb"><rect x="28" y="92" width="100" height="30" rx="8" fill="#7c83db"/><text x="78" y="112" font-size="12" font-weight="600" text-anchor="middle" class="" style="fill:#08090a">Application</text></g><g opacity="0" class="a2 tb"><text x="78" y="112" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Application</text></g><rect x="136" y="92" width="110" height="30" rx="8" fill="#111318" stroke="#242830"/><g opacity="0" class="a3 tb"><rect x="136" y="92" width="110" height="30" rx="8" fill="#7c83db"/><text x="191" y="112" font-size="12" font-weight="600" text-anchor="middle" class="" style="fill:#08090a">Network flow</text></g><g opacity="1" class="a4 tb"><text x="191" y="112" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Network flow</text></g><rect x="254" y="92" width="92" height="30" rx="8" fill="#111318" stroke="#242830"/><g opacity="0" class="a5 tb"><rect x="254" y="92" width="92" height="30" rx="8" fill="#7c83db"/><text x="300" y="112" font-size="12" font-weight="600" text-anchor="middle" class="" style="fill:#08090a">Workload</text></g><g opacity="1" class="a6 tb"><text x="300" y="112" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Workload</text></g><rect x="354" y="92" width="84" height="30" rx="8" fill="#111318" stroke="#242830"/><g opacity="0" class="a7 tb"><rect x="354" y="92" width="84" height="30" rx="8" fill="#7c83db"/><text x="396" y="112" font-size="12" font-weight="600" text-anchor="middle" class="" style="fill:#08090a">Storage</text></g><g opacity="1" class="a8 tb"><text x="396" y="112" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Storage</text></g><rect x="446" y="92" width="90" height="30" rx="8" fill="#111318" stroke="#242830"/><g opacity="0" class="a9 tb"><rect x="446" y="92" width="90" height="30" rx="8" fill="#7c83db"/><text x="491" y="112" font-size="12" font-weight="600" text-anchor="middle" class="" style="fill:#08090a">Security</text></g><g opacity="1" class="a10 tb"><text x="491" y="112" font-size="12" font-weight="500" text-anchor="middle" class="" style="fill:#9aa2af">Security</text></g><g class="a11 tb"><g><g mask="url(#m12)"><path d="M152 172 H230" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a14 tb"><path d="M224 168 L230 172 L224 176" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="a15 tb"><g><g mask="url(#m16)"><path d="M346 172 C386 172 386 228 424 228" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a18 tb"><path d="M418 224 L424 228 L418 232" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="a19 tb"><g><g mask="url(#m20)"><path d="M482 194 V206" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a22 tb"><path d="M478 200 L482 206 L486 200" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="a23 tb"><g><g mask="url(#m24)"><path d="M482 250 V262" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a26 tb"><path d="M478 256 L482 262 L486 256" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="a27 tb"><g><g mask="url(#m28)"><path d="M346 284 C386 284 386 228 424 228" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a30 tb"><path d="M418 224 L424 228 L418 232" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="a31 tb"><g class="a32 tb"><g>
+<rect x="36" y="150" width="130" height="44" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="47" y="159.7" width="7" height="7" rx="2" fill="#55c4d8"/>
+<text x="60" y="167.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">INGRESS</text>
+<text x="47" y="184.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g></g><g class="a33 tb"><g class="a34 tb"><g>
+<rect x="230" y="150" width="130" height="44" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="241" y="159.7" width="7" height="7" rx="2" fill="#55c4d8"/>
+<text x="254" y="167.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
+<text x="241" y="184.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g></g><g class="a35 tb"><g class="a36 tb"><g>
+<rect x="424" y="150" width="130" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="435" y="159.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="448" y="167.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">DEPLOYMENT</text>
+<text x="435" y="184.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g></g><g class="a37 tb"><g class="a38 tb"><g>
+<rect x="424" y="206" width="130" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="435" y="215.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="448" y="223.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="435" y="240.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-a1</text>
+</g></g></g><g class="a39 tb"><g class="a40 tb"><g>
+<rect x="424" y="262" width="130" height="44" rx="8" fill="#111318" stroke="#d89b5b" stroke-width="1.5"/>
+<rect x="435" y="271.7" width="7" height="7" rx="2" fill="#d89b5b"/>
+<text x="448" y="279.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#d89b5b">PVC</text>
+<text x="435" y="296.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">data</text>
+</g></g></g><g class="a41 tb"><g class="a42 tb"><g>
+<rect x="230" y="262" width="130" height="44" rx="8" fill="#111318" stroke="#b697e6" stroke-width="1.5"/>
+<rect x="241" y="271.7" width="7" height="7" rx="2" fill="#b697e6"/>
+<text x="254" y="279.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#b697e6">SERVICEACCOUNT</text>
+<text x="241" y="296.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g></g><text x="28" y="330" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Application, network, workload, cluster, storage, security and namespace.</text>
+</g>
+</svg>

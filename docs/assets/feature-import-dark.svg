@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">Import: YAML, folders, ZIP archives and Helm charts</title>
+<desc id="d">Animation: four input chips (a YAML file, a folder, a ZIP and a Helm chart) slide in, an arrow draws, and a small graph of Deployment, ReplicaSet, Pod and Service appears. Everything is parsed in the browser.</desc>
+<defs>
+<mask id="m8" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M400 134 H440" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a9 tb"/></mask>
+<mask id="m11" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="340"><path d="M505 156 V220" fill="none" stroke="#fff" stroke-width="8" pathLength="1" stroke-dasharray="1" class="a12 tb"/></mask>
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:0;transform:translateX(-8px)}3.75%{opacity:0;transform:translateX(-8px)}7.5%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a1{animation:k1 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0;transform:translateX(-8px)}6.875%{opacity:0;transform:translateX(-8px)}10.625%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a2{animation:k2 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{opacity:0;transform:translateX(-8px)}10%{opacity:0;transform:translateX(-8px)}13.75%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a3{animation:k3 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:0;transform:translateX(-8px)}13.125%{opacity:0;transform:translateX(-8px)}16.875%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
+.a4{animation:k4 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{stroke-dashoffset:1}21.25%{stroke-dashoffset:1}26.875%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a5{animation:k5 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0}25.625%{opacity:0}28.125%{opacity:1}100%{opacity:1}}
+.a6{animation:k6 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0}23.75%{opacity:0}27.5%{opacity:1}100%{opacity:1}}
+.a7{animation:k7 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{stroke-dashoffset:1}31.25%{stroke-dashoffset:1}36.875%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a9{animation:k9 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{opacity:0}35.625%{opacity:0}38.125%{opacity:1}100%{opacity:1}}
+.a10{animation:k10 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{stroke-dashoffset:1}33.125%{stroke-dashoffset:1}38.75%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a12{animation:k12 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:0}37.5%{opacity:0}40%{opacity:1}100%{opacity:1}}
+.a13{animation:k13 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{stroke-dashoffset:1}35%{stroke-dashoffset:1}40.625%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a14{animation:k14 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:0}39.375%{opacity:0}41.875%{opacity:1}100%{opacity:1}}
+.a15{animation:k15 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:0;transform:scale(0.85)}25%{opacity:0;transform:scale(0.85)}29.375%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a16{animation:k16 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{opacity:0;transform:scale(0.85)}26.875%{opacity:0;transform:scale(0.85)}31.25%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a17{animation:k17 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k18{0%{opacity:0;transform:scale(0.85)}28.75%{opacity:0;transform:scale(0.85)}33.125%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a18{animation:k18 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k19{0%{opacity:0;transform:scale(0.85)}30.625%{opacity:0;transform:scale(0.85)}35%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a19{animation:k19 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k20{0%{opacity:1}93.75%{opacity:1}98.75%{opacity:0}100%{opacity:0}}
+.a20{animation:k20 8000ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="600" height="340" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a20 tb">
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Import</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Paste YAML or drop a folder, ZIP or Helm chart. Nothing is uploaded.</text><g class="a1 tb"><rect x="28" y="104" width="128" height="40" rx="8" fill="#111318" stroke="#242830"/><rect x="40" y="120" width="7" height="7" rx="2" fill="#6f9ff8"/><text x="56" y="129" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">deploy.yaml</text></g><g class="a2 tb"><rect x="28" y="158" width="128" height="40" rx="8" fill="#111318" stroke="#242830"/><rect x="40" y="174" width="7" height="7" rx="2" fill="#d7b85c"/><text x="56" y="183" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">k8s/ folder</text></g><g class="a3 tb"><rect x="28" y="212" width="128" height="40" rx="8" fill="#111318" stroke="#242830"/><rect x="40" y="228" width="7" height="7" rx="2" fill="#d89b5b"/><text x="56" y="237" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">stack.zip</text></g><g class="a4 tb"><rect x="28" y="266" width="128" height="40" rx="8" fill="#111318" stroke="#242830"/><rect x="40" y="282" width="7" height="7" rx="2" fill="#b697e6"/><text x="56" y="291" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">Helm chart</text></g><g><path d="M172 190 H238" fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a5 tb"/><g class="a6 tb"><path d="M232 186 L238 190 L232 194" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a7 tb"><text x="205" y="180" font-size="11" font-weight="400" text-anchor="middle" class="" style="fill:#9aa2af">parse</text></g><g><g mask="url(#m8)"><path d="M400 134 H440" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a10 tb"><path d="M434 130 L440 134 L434 138" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><g mask="url(#m11)"><path d="M505 156 V220" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/></g><g class="a13 tb"><path d="M501 214 L505 220 L509 214" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M400 242 H440" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a14 tb"/><g class="a15 tb"><path d="M434 238 L440 242 L434 246" fill="none" stroke="#55c4d8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a16 tb"><g>
+<rect x="270" y="112" width="130" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="281" y="121.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="294" y="129.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">DEPLOYMENT</text>
+<text x="281" y="146.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g><g class="a17 tb"><g>
+<rect x="440" y="112" width="130" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="451" y="121.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="464" y="129.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">REPLICASET</text>
+<text x="451" y="146.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f</text>
+</g></g><g class="a18 tb"><g>
+<rect x="440" y="220" width="130" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="451" y="229.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="464" y="237.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="451" y="254.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f-a1</text>
+</g></g><g class="a19 tb"><g>
+<rect x="270" y="220" width="130" height="44" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="281" y="229.7" width="7" height="7" rx="2" fill="#55c4d8"/>
+<text x="294" y="237.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
+<text x="281" y="254.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g><text x="270" y="296" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Parsed in a Web Worker in your browser.</text>
+</g>
+</svg>

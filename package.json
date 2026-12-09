@@ -28,6 +28,7 @@
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:art": "node scripts/check-svg-art.mjs",
     "release:next-version": "node scripts/release/next-version.mjs",
     "release:render": "node scripts/release/render-release-docs.mjs",
     "media:capture": "node scripts/media/capture-demo.mjs"

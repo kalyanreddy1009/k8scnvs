@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">Cluster: read-only snapshot and live watch events</title>
+<desc id="d">Animation: the Kubernetes API connects through the cluster helper to the canvas, which shows a Deployment and its Pods as observed resources. A watch event arrives saying the Deployment was modified, and a new Pod appears.</desc>
+<defs>
+
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:0;transform:translateY(8px)}3.333%{opacity:0;transform:translateY(8px)}7.222%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a1{animation:k1 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0;transform:translateY(8px)}6.667%{opacity:0;transform:translateY(8px)}10.556%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a2{animation:k2 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{stroke-dashoffset:1}11.111%{stroke-dashoffset:1}15%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a3{animation:k3 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:0}13.889%{opacity:0}16.111%{opacity:1}100%{opacity:1}}
+.a4{animation:k4 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{stroke-dashoffset:1}15.556%{stroke-dashoffset:1}19.444%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a5{animation:k5 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0}18.333%{opacity:0}20.556%{opacity:1}100%{opacity:1}}
+.a6{animation:k6 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0}18.889%{opacity:0}22.222%{opacity:1}100%{opacity:1}}
+.a7{animation:k7 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{stroke-dashoffset:1}23.333%{stroke-dashoffset:1}28.333%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a8{animation:k8 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{opacity:0}27.222%{opacity:0}29.444%{opacity:1}100%{opacity:1}}
+.a9{animation:k9 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{stroke-dashoffset:1}43.333%{stroke-dashoffset:1}48.333%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a10{animation:k10 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{opacity:0}47.222%{opacity:0}49.444%{opacity:1}100%{opacity:1}}
+.a11{animation:k11 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{opacity:0;transform:scale(0.85)}18.889%{opacity:0;transform:scale(0.85)}22.778%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a12{animation:k12 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:0;transform:scale(0.85)}21.111%{opacity:0;transform:scale(0.85)}25%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a13{animation:k13 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{opacity:0;transform:scale(0.85)}45.556%{opacity:0;transform:scale(0.85)}49.444%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a14{animation:k14 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:0}38.889%{opacity:0}41.667%{opacity:1}100%{opacity:1}}
+.a15{animation:k15 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:0;transform:translateY(8px)}35.556%{opacity:0;transform:translateY(8px)}39.444%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a16{animation:k16 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{opacity:1}94.444%{opacity:1}98.889%{opacity:0}100%{opacity:0}}
+.a17{animation:k17 9000ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="600" height="340" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a17 tb">
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Connect a cluster</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Read-only snapshot and watch. No writes, no Secrets.</text><g class="a1 tb"><rect x="28" y="104" width="116" height="120" rx="10" fill="#111318" stroke="#242830"/><text x="86" y="156" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f4f5f7">Kubernetes</text><text x="86" y="174" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f4f5f7">API</text><text x="86" y="198" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#9aa2af">get·list·watch</text></g><g class="a2 tb"><rect x="190" y="104" width="116" height="120" rx="10" fill="#111318" stroke="#7c83db"/><text x="248" y="156" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f4f5f7">Cluster</text><text x="248" y="174" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f4f5f7">helper</text><text x="248" y="198" font-size="11" font-weight="400" text-anchor="middle" class="m " style="fill:#9aa2af">127.0.0.1</text></g><g><path d="M144 164 H190" fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a3 tb"/><g class="a4 tb"><path d="M184 160 L190 164 L184 168" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M306 164 H396" fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a5 tb"/><g class="a6 tb"><path d="M390 160 L396 164 L390 168" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a7 tb"><text x="351" y="154" font-size="10.5" font-weight="400" text-anchor="middle" class="" style="fill:#9aa2af">snapshot + watch</text></g><text x="424" y="90" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#9aa2af">Observed from the cluster</text><g><path d="M424 124 C408 124 408 184 424 184" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a8 tb"/><g class="a9 tb"><path d="M418 180 L424 184 L418 188" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M424 124 C404 124 404 244 424 244" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a10 tb"/><g class="a11 tb"><path d="M418 240 L424 244 L418 248" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a12 tb"><g>
+<rect x="424" y="102" width="148" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="435" y="111.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="448" y="119.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">DEPLOYMENT</text>
+<text x="435" y="136.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g></g><g class="a13 tb"><g>
+<rect x="424" y="162" width="148" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="435" y="171.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="448" y="179.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="435" y="196.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f-a1</text>
+</g></g><g class="a14 tb"><g>
+<rect x="424" y="222" width="148" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<rect x="435" y="231.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="448" y="239.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="435" y="256.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-7d9f-b2</text>
+</g></g><g class="a15 tb"><rect x="420" y="98" width="156" height="52" rx="11" fill="none" stroke="#7c83db" stroke-width="2"/></g><g class="a16 tb"><rect x="28" y="276" width="544" height="40" rx="10" fill="#111318" stroke="#7c83db"/><rect x="42" y="292" width="7" height="7" rx="2" fill="#6f9ff8"/><text x="58" y="301" font-size="11" font-weight="700" text-anchor="start" class="" style="fill:#7c83db">MODIFIED</text><text x="122" y="301" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">Deployment/web   replicas: 2 → 3</text></g>
+</g>
+</svg>

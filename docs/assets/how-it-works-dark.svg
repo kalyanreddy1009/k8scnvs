@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">How k8scnvs works: import, analyze, visualize, act</title>
+<desc id="d">Animation: four steps light up in sequence along a progress line. Import YAML, folders, ZIP archives or Helm charts. Analyze relationships and diagnostics. Visualize on a canvas with several views. Act by fixing, exporting, learning or connecting a cluster.</desc>
+<defs>
+
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:0.45}0.61%{opacity:0.45}4.878%{opacity:1}100%{opacity:1}}
+.a1{animation:k1 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0}4.878%{opacity:0}9.146%{opacity:1}100%{opacity:1}}
+.a2{animation:k2 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{opacity:0.45}14.024%{opacity:0.45}18.293%{opacity:1}100%{opacity:1}}
+.a3{animation:k3 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{opacity:0}18.293%{opacity:0}22.561%{opacity:1}100%{opacity:1}}
+.a4{animation:k4 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{opacity:0.45}27.439%{opacity:0.45}31.707%{opacity:1}100%{opacity:1}}
+.a5{animation:k5 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0}31.707%{opacity:0}35.976%{opacity:1}100%{opacity:1}}
+.a6{animation:k6 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0.45}40.854%{opacity:0.45}45.122%{opacity:1}100%{opacity:1}}
+.a7{animation:k7 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{opacity:0}45.122%{opacity:0}49.39%{opacity:1}100%{opacity:1}}
+.a8{animation:k8 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{stroke-dashoffset:1}10.976%{stroke-dashoffset:1}17.683%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a9{animation:k9 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{stroke-dashoffset:1}24.39%{stroke-dashoffset:1}31.098%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a10{animation:k10 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{stroke-dashoffset:1}37.805%{stroke-dashoffset:1}44.512%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a11{animation:k11 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{opacity:0}4.878%{opacity:0}7.927%{opacity:1}100%{opacity:1}}
+.a12{animation:k12 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:0}18.293%{opacity:0}21.341%{opacity:1}100%{opacity:1}}
+.a13{animation:k13 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{opacity:0}31.707%{opacity:0}34.756%{opacity:1}100%{opacity:1}}
+.a14{animation:k14 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:0}45.122%{opacity:0}48.171%{opacity:1}100%{opacity:1}}
+.a15{animation:k15 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:1}93.902%{opacity:1}98.78%{opacity:0}100%{opacity:0}}
+.a16{animation:k16 8200ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="1280" height="360" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="1279" height="359" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a16 tb">
+<text x="48" y="56" font-size="26" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">How it works</text><text x="1232" y="54" font-size="13" font-weight="400" text-anchor="end" class="" style="fill:#9aa2af">Steps 1 to 3 run in your browser.</text><path d="M332 192 l8 8 l-8 8" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M636 192 l8 8 l-8 8" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M940 192 l8 8 l-8 8" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="48" y="96" width="272" height="208" rx="10" fill="#111318" stroke="#242830"/><g class="a1 tb"><circle cx="88" cy="136" r="16" fill="none" stroke="#3a3f4a"/><text x="88" y="141" font-size="14" font-weight="600" text-anchor="middle" class="" style="fill:#9aa2af">1</text><g fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M278 123 v15 M272 132 l6 6 l6 -6 M268 144 h20" /></g><text x="72" y="190" font-size="22" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Import</text><text x="72" y="214" font-size="11" font-weight="500" text-anchor="start" class="m " style="fill:#7c83db">YAML · folder · ZIP · Helm</text><text x="72" y="244" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Drop manifests, a folder, an</text><text x="72" y="262" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">archive or a Helm chart. Parsing</text><text x="72" y="280" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">runs locally in your browser.</text></g><g class="a2 tb"><rect x="48" y="96" width="272" height="208" rx="10" fill="none" stroke="#7c83db" stroke-width="1.6"/>
+<circle cx="88" cy="136" r="16" fill="#7c83db"/><text x="88" y="141" font-size="14" font-weight="700" text-anchor="middle" class="" style="fill:#08090a">1</text></g><rect x="352" y="96" width="272" height="208" rx="10" fill="#111318" stroke="#242830"/><g class="a3 tb"><circle cx="392" cy="136" r="16" fill="none" stroke="#3a3f4a"/><text x="392" y="141" font-size="14" font-weight="600" text-anchor="middle" class="" style="fill:#9aa2af">2</text><g fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="574" cy="128" r="3"/><circle cx="590" cy="128" r="3"/><circle cx="582" cy="142" r="3"/><path d="M577 128 h10 M576 131 l4 8 M588 131 l-4 8"/></g><text x="376" y="190" font-size="22" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Analyze</text><text x="376" y="214" font-size="11" font-weight="500" text-anchor="start" class="m " style="fill:#7c83db">relationships · diagnostics</text><text x="376" y="244" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Selectors, references and owners</text><text x="376" y="262" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">become a graph. Problems are</text><text x="376" y="280" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">flagged with their location.</text></g><g class="a4 tb"><rect x="352" y="96" width="272" height="208" rx="10" fill="none" stroke="#7c83db" stroke-width="1.6"/>
+<circle cx="392" cy="136" r="16" fill="#7c83db"/><text x="392" y="141" font-size="14" font-weight="700" text-anchor="middle" class="" style="fill:#08090a">2</text></g><rect x="656" y="96" width="272" height="208" rx="10" fill="#111318" stroke="#242830"/><g class="a5 tb"><circle cx="696" cy="136" r="16" fill="none" stroke="#3a3f4a"/><text x="696" y="141" font-size="14" font-weight="600" text-anchor="middle" class="" style="fill:#9aa2af">3</text><g fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="875" y="123" width="9" height="9" rx="2"/><rect x="888" y="123" width="9" height="9" rx="2"/><rect x="875" y="136" width="9" height="9" rx="2"/><rect x="888" y="136" width="9" height="9" rx="2"/></g><text x="680" y="190" font-size="22" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Visualize</text><text x="680" y="214" font-size="11" font-weight="500" text-anchor="start" class="m " style="fill:#7c83db">canvas · views</text><text x="680" y="244" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Explore the graph through seven</text><text x="680" y="262" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">views: network, workload,</text><text x="680" y="280" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">storage, security and more.</text></g><g class="a6 tb"><rect x="656" y="96" width="272" height="208" rx="10" fill="none" stroke="#7c83db" stroke-width="1.6"/>
+<circle cx="696" cy="136" r="16" fill="#7c83db"/><text x="696" y="141" font-size="14" font-weight="700" text-anchor="middle" class="" style="fill:#08090a">3</text></g><rect x="960" y="96" width="272" height="208" rx="10" fill="#111318" stroke="#242830"/><g class="a7 tb"><circle cx="1000" cy="136" r="16" fill="none" stroke="#3a3f4a"/><text x="1000" y="141" font-size="14" font-weight="600" text-anchor="middle" class="" style="fill:#9aa2af">4</text><g fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1180 135 l7 7 l13 -15"/></g><text x="984" y="190" font-size="22" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Act</text><text x="984" y="214" font-size="11" font-weight="500" text-anchor="start" class="m " style="fill:#7c83db">fix · export · learn · connect</text><text x="984" y="244" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Edit YAML and watch issues clear,</text><text x="984" y="262" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">export SVG, PNG or PDF, learn in</text><text x="984" y="280" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">the lab, or connect a cluster.</text></g><g class="a8 tb"><rect x="960" y="96" width="272" height="208" rx="10" fill="none" stroke="#7c83db" stroke-width="1.6"/>
+<circle cx="1000" cy="136" r="16" fill="#7c83db"/><text x="1000" y="141" font-size="14" font-weight="700" text-anchor="middle" class="" style="fill:#08090a">4</text></g><path d="M184 332 H1096" stroke="#242830" stroke-width="3" stroke-linecap="round"/><path d="M184 332 H488" stroke="#7c83db" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a9 tb"/><path d="M488 332 H792" stroke="#7c83db" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a10 tb"/><path d="M792 332 H1096" stroke="#7c83db" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a11 tb"/><circle cx="184" cy="332" r="5.5" fill="#08090a" stroke="#7c83db" stroke-width="2"/><circle cx="184" cy="332" r="5.5" fill="#7c83db" class="a12 tb"/><circle cx="488" cy="332" r="5.5" fill="#08090a" stroke="#7c83db" stroke-width="2"/><circle cx="488" cy="332" r="5.5" fill="#7c83db" class="a13 tb"/><circle cx="792" cy="332" r="5.5" fill="#08090a" stroke="#7c83db" stroke-width="2"/><circle cx="792" cy="332" r="5.5" fill="#7c83db" class="a14 tb"/><circle cx="1096" cy="332" r="5.5" fill="#08090a" stroke="#7c83db" stroke-width="2"/><circle cx="1096" cy="332" r="5.5" fill="#7c83db" class="a15 tb"/>
+</g>
+</svg>

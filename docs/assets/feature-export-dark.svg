@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" aria-labelledby="t d" preserveAspectRatio="xMidYMid meet">
+<title id="t">Export: diagrams and reports</title>
+<desc id="d">Animation: a graph on the left, an export menu opens in the middle listing SVG, PNG and PDF diagrams plus JSON reports, and each choice produces a file on the right.</desc>
+<defs>
+
+<style>
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+.m{font-family:"JetBrains Mono", ui-monospace, monospace}
+.tb{transform-box:fill-box;transform-origin:center}
+@keyframes k1{0%{opacity:0;transform:translateY(8px)}5.814%{opacity:0;transform:translateY(8px)}9.884%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a1{animation:k1 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k2{0%{opacity:0;transform:translateY(8px)}8.14%{opacity:0;transform:translateY(8px)}11.628%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a2{animation:k2 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k3{0%{opacity:0}12.791%{opacity:0}14.535%{opacity:0.22}19.186%{opacity:0.22}20.93%{opacity:0}100%{opacity:0}}
+.a3{animation:k3 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k4{0%{stroke-dashoffset:1}15.698%{stroke-dashoffset:1}19.186%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a4{animation:k4 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k5{0%{opacity:0}18.023%{opacity:0}20.349%{opacity:1}100%{opacity:1}}
+.a5{animation:k5 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k6{0%{opacity:0;transform:scale(0.85)}18.023%{opacity:0;transform:scale(0.85)}21.512%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a6{animation:k6 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k7{0%{opacity:0;transform:translateY(8px)}9.07%{opacity:0;transform:translateY(8px)}12.558%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a7{animation:k7 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k8{0%{opacity:0}22.093%{opacity:0}23.837%{opacity:0.22}28.488%{opacity:0.22}30.233%{opacity:0}100%{opacity:0}}
+.a8{animation:k8 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k9{0%{stroke-dashoffset:1}25%{stroke-dashoffset:1}28.488%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a9{animation:k9 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k10{0%{opacity:0}27.326%{opacity:0}29.651%{opacity:1}100%{opacity:1}}
+.a10{animation:k10 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k11{0%{opacity:0;transform:scale(0.85)}27.326%{opacity:0;transform:scale(0.85)}30.814%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a11{animation:k11 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k12{0%{opacity:0;transform:translateY(8px)}10%{opacity:0;transform:translateY(8px)}13.488%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a12{animation:k12 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k13{0%{opacity:0}31.395%{opacity:0}33.14%{opacity:0.22}37.791%{opacity:0.22}39.535%{opacity:0}100%{opacity:0}}
+.a13{animation:k13 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k14{0%{stroke-dashoffset:1}34.302%{stroke-dashoffset:1}37.791%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a14{animation:k14 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k15{0%{opacity:0}36.628%{opacity:0}38.953%{opacity:1}100%{opacity:1}}
+.a15{animation:k15 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k16{0%{opacity:0;transform:scale(0.85)}36.628%{opacity:0;transform:scale(0.85)}40.116%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a16{animation:k16 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k17{0%{opacity:0;transform:translateY(8px)}10.93%{opacity:0;transform:translateY(8px)}14.419%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a17{animation:k17 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k18{0%{opacity:0}40.698%{opacity:0}42.442%{opacity:0.22}47.093%{opacity:0.22}48.837%{opacity:0}100%{opacity:0}}
+.a18{animation:k18 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k19{0%{stroke-dashoffset:1}43.605%{stroke-dashoffset:1}47.093%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a19{animation:k19 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k20{0%{opacity:0}45.93%{opacity:0}48.256%{opacity:1}100%{opacity:1}}
+.a20{animation:k20 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k21{0%{opacity:0;transform:scale(0.85)}45.93%{opacity:0;transform:scale(0.85)}49.419%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a21{animation:k21 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k22{0%{opacity:0;transform:translateY(8px)}11.86%{opacity:0;transform:translateY(8px)}15.349%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.a22{animation:k22 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k23{0%{opacity:0}50%{opacity:0}51.744%{opacity:0.22}56.395%{opacity:0.22}58.14%{opacity:0}100%{opacity:0}}
+.a23{animation:k23 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k24{0%{stroke-dashoffset:1}52.907%{stroke-dashoffset:1}56.395%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
+.a24{animation:k24 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k25{0%{opacity:0}55.233%{opacity:0}57.558%{opacity:1}100%{opacity:1}}
+.a25{animation:k25 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k26{0%{opacity:0;transform:scale(0.85)}55.233%{opacity:0;transform:scale(0.85)}58.721%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.a26{animation:k26 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@keyframes k27{0%{opacity:1}94.186%{opacity:1}98.837%{opacity:0}100%{opacity:0}}
+.a27{animation:k27 8600ms cubic-bezier(0.2,0,0,1) infinite}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</defs>
+<rect width="600" height="340" rx="16" fill="#08090a"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<g class="a27 tb">
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Export</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Share the diagram as SVG, PNG or PDF, or take the data as JSON.</text><rect x="28" y="96" width="214" height="220" rx="10" fill="#111318" stroke="#242830"/><path d="M135 156 V182 M135 226 V252" stroke="#9aa2af" stroke-width="1.6"/><path d="M131 176 L135 182 L139 176" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M131 246 L135 252 L139 246" fill="none" stroke="#9aa2af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><g>
+<rect x="77" y="112" width="116" height="44" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="88" y="121.7" width="7" height="7" rx="2" fill="#55c4d8"/>
+<text x="101" y="129.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
+<text x="88" y="146.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+</g><g>
+<rect x="77" y="182" width="116" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="88" y="191.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
+<text x="101" y="199.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">POD</text>
+<text x="88" y="216.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-a1</text>
+</g><g>
+<rect x="77" y="252" width="116" height="44" rx="8" fill="#111318" stroke="#d89b5b" stroke-width="1.5"/>
+<rect x="88" y="261.7" width="7" height="7" rx="2" fill="#d89b5b"/>
+<text x="101" y="269.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#d89b5b">PVC</text>
+<text x="88" y="286.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">data</text>
+</g><g class="a1 tb"><rect x="262" y="96" width="170" height="196" rx="10" fill="#191c22" stroke="#3a3f4a"/></g><g class="a2 tb"><text x="278" y="128" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#f4f5f7">SVG diagram</text></g><rect x="270" y="106" width="154" height="30" rx="6" fill="#7c83db" opacity="0" class="a3 tb"/><g><path d="M432 121 H462" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a4 tb"/><g class="a5 tb"><path d="M456 117 L462 121 L456 125" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a6 tb"><rect x="470" y="106" width="102" height="30" rx="6" fill="#111318" stroke="#242830"/><text x="521" y="125.5" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#f4f5f7">diagram.svg</text></g><g class="a7 tb"><text x="278" y="164" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#f4f5f7">PNG diagram</text></g><rect x="270" y="142" width="154" height="30" rx="6" fill="#7c83db" opacity="0" class="a8 tb"/><g><path d="M432 157 H462" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a9 tb"/><g class="a10 tb"><path d="M456 153 L462 157 L456 161" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a11 tb"><rect x="470" y="142" width="102" height="30" rx="6" fill="#111318" stroke="#242830"/><text x="521" y="161.5" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#f4f5f7">diagram.png</text></g><g class="a12 tb"><text x="278" y="200" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#f4f5f7">PDF diagram</text></g><rect x="270" y="178" width="154" height="30" rx="6" fill="#7c83db" opacity="0" class="a13 tb"/><g><path d="M432 193 H462" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a14 tb"/><g class="a15 tb"><path d="M456 189 L462 193 L456 197" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a16 tb"><rect x="470" y="178" width="102" height="30" rx="6" fill="#111318" stroke="#242830"/><text x="521" y="197.5" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#f4f5f7">diagram.pdf</text></g><g class="a17 tb"><text x="278" y="236" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#f4f5f7">Inventory JSON</text></g><rect x="270" y="214" width="154" height="30" rx="6" fill="#7c83db" opacity="0" class="a18 tb"/><g><path d="M432 229 H462" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a19 tb"/><g class="a20 tb"><path d="M456 225 L462 229 L456 233" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a21 tb"><rect x="470" y="214" width="102" height="30" rx="6" fill="#111318" stroke="#242830"/><text x="521" y="233.5" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#f4f5f7">inventory.json</text></g><g class="a22 tb"><text x="278" y="272" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#f4f5f7">Relationships JSON</text></g><rect x="270" y="250" width="154" height="30" rx="6" fill="#7c83db" opacity="0" class="a23 tb"/><g><path d="M432 265 H462" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a24 tb"/><g class="a25 tb"><path d="M456 261 L462 265 L456 269" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a26 tb"><rect x="470" y="250" width="102" height="30" rx="6" fill="#111318" stroke="#242830"/><text x="521" y="269.5" font-size="10.5" font-weight="400" text-anchor="middle" class="m " style="fill:#f4f5f7">edges.json</text></g><text x="28" y="330" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Secrets are redacted in exported data.</text>
+</g>
+</svg>
