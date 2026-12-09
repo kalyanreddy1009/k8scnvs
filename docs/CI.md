@@ -89,7 +89,7 @@ These commands were executed during the initial workflow-only task on the Window
 | `node scripts/check-workflow.mjs` | Exit 0; `Workflow static checks passed: triggers, permissions, official SHA-pinned actions, Windows M1-M7 gates, five performance runs, artifact retention, Ubuntu kind/container gates, and cleanup.` |
 | `node scripts/install-m6-tools.mjs --self-check` | Exit 0; `M6 tool installer self-check passed` |
 | `go mod download` in `helper/` | Exit 0; no output |
-| `setup-envtest use --verify -p path 1.37.0` | Exit 0; resolved `C:\Users\Masan\AppData\Local\kubebuilder-envtest\k8s\1.37.0-windows-amd64` |
+| `setup-envtest use --verify -p path 1.37.0` | Exit 0; resolved `%USERPROFILE%\AppData\Local\kubebuilder-envtest\k8s\1.37.0-windows-amd64` |
 | `npm run typecheck` | Exit 0 |
 | `npm run fmt:go` | Exit 0; `gofmt check passed` |
 | `npm run vet:go` | Exit 0 |

@@ -1,6 +1,6 @@
 # M6 design, implementation and threat model — live cluster, telemetry and optional AI
 
-**Status: M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance remains in progress.** Both final M6 integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted. AI evidence includes the historical 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and the reviewer's fresh **5/5** browser acceptance run with Ollama paused and then restarted. No live AI provider was called or verified.
+**Status: M6 is accepted at `1c76ca9`; M7 implementation is committed and final acceptance remains in progress.** Both final M6 integrated reviews approved their scopes with no remaining critical, high, or other findings. Envtest and kind real-Pod/RBAC/watch/reconnect checks passed after the user-approved `%USERPROFILE%\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted. AI evidence includes the historical 4/4 result at `d3e0c5e`, the independently approved label fix `d6fd483`, and the reviewer's fresh **5/5** browser acceptance run with Ollama paused and then restarted. No live AI provider was called or verified.
 
 ## Scope and hard boundary
 
@@ -83,7 +83,7 @@ Executed evidence for the current implementation:
 Still required before any M6 acceptance claim:
 
 - Complete the **final integrated security reviews**; component approval is not integrated acceptance.
-- Kind workload/RBAC/watch/reconnect checks passed after the user-approved `C:\Users\Masan\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
+- Kind workload/RBAC/watch/reconnect checks passed after the user-approved `%USERPROFILE%\.wslconfig` change to `kernelCommandLine = cgroup_no_v1=all` and Docker restart. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used and every test cluster was deleted.
 - Live AI provider behavior remains unverified because no live provider was called. Fixture success must not be presented as live-provider verification.
 
 **M6 is accepted at `1c76ca9`. M7 implementation is committed; its final acceptance is in progress and no M8 is authorized.**

@@ -10,7 +10,7 @@ Deliverable: a local-first application where a developer or learner can edit a D
 
 | Fact | Observed value |
 | --- | --- |
-| Working directory | `C:\Users\Masan\Downloads\k8s` |
+| Working directory | `<repository root>` |
 | Initial workspace | Empty; no existing files or Git repository |
 | Platform | Windows x64 |
 | Node / npm | `v26.13.1` / `11.20.0` |
@@ -555,7 +555,7 @@ M4 is approved; M5 is not approved. `agent-status.local` is `WORKING`.
 - Reruns confirmed **81/81 original browser**, **10/10 M5 helper**, **16/16 cluster**, and **4/4 real telemetry** tests. Full unit/static/Go/module/Linux compilation checks also passed. The complete pre-reboot AI matrix passed **4/4**.
 - The user's real `ollama.exe` still listens on `127.0.0.1:11434` and was not stopped or taken over. The reviewer will arrange the fresh browser fixture rerun; this is not a standalone M6 blocker. AI evidence includes the pre-reboot 4/4 run plus subsequent route/unit/full-suite hardening and final independent approval.
 
-**Current status: WAITING for final review.** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above. A live AI provider was not called or verified. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer will rerun the browser suite. M7 remains plan-only and not approved.
+**Current status: WAITING for final review.** M6 cluster/watch/drift, real telemetry, and consented AI are implemented with the evidence above. A live AI provider was not called or verified. With user approval, the reviewer created `%USERPROFILE%\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer will rerun the browser suite. M7 remains plan-only and not approved.
 
 ## M7 implementation and final acceptance chronology
 

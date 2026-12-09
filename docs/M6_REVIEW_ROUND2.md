@@ -18,7 +18,7 @@ The older statement that `git diff d3e0c5e..HEAD` outside documentation was empt
 
 ## Kind runtime approval and real checks
 
-With user approval, the reviewer created `C:\Users\Masan\.wslconfig` containing:
+With user approval, the reviewer created `%USERPROFILE%\.wslconfig` containing:
 
 ```ini
 kernelCommandLine = cgroup_no_v1=all

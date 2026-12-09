@@ -454,7 +454,7 @@ Executed against the current implementation:
 
 Kind acceptance evidence:
 
-- With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. `docker info` now reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used.
+- With user approval, the reviewer created `%USERPROFILE%\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. `docker info` now reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used.
 - The main session independently created the pinned v1.37.0 kind cluster and ran `npm run test:kind`: real Running Pod and owner/EndpointSlice UID links, **7 observed resources**, **5 RBAC denials**, ConfigMap ADDED/MODIFIED/DELETED, reconnect, cancellation, and cleanup all passed. `kind get clusters` reports **No kind clusters found**. See `docs/M6_REVIEW_ROUND2.md`.
 - AI E2E evidence includes the historical **4/4** run at `d3e0c5e`, subsequent route/unit/full-suite hardening, and the reviewer's final **5/5** acceptance run. Commits including `7caceb7` changed production AI code afterward; the earlier result is historical evidence, not an empty-diff claim. The user's real Ollama listener was paused by approval for the fixture and then restarted.
 - Both final integrated reviews now **APPROVE with no remaining critical, high, or other findings**. Earlier HTTP 429/overload attempts were retried rather than treated as approvals. Watch concurrency/backpressure and AI payload/cancellation/Unicode findings were fixed and independently verified; `docs/SECURITY_REVIEW.md` records the complete verdict.

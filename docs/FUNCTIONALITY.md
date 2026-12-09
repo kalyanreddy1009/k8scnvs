@@ -139,7 +139,7 @@ The preceding watch/drift section is retained as stage history. This append-only
 
 ## Inventory difference at current M6 implementation
 
-No earlier functionality entry or evidence was removed. M6 now includes the real telemetry and consented AI capabilities above in addition to cluster/watch/drift. With user approval, the reviewer created `C:\Users\Masan\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer completed the fresh **5/5** browser acceptance run. M6 is accepted at `1c76ca9`.
+No earlier functionality entry or evidence was removed. M6 now includes the real telemetry and consented AI capabilities above in addition to cluster/watch/drift. With user approval, the reviewer created `%USERPROFILE%\.wslconfig` with `kernelCommandLine = cgroup_no_v1=all`, ran `wsl --shutdown`, and restarted Docker Desktop. Docker reports **CgroupVersion 2**; no `failCgroupV1: false` workaround was used. The main session's kind real-Pod/RBAC/watch/reconnect checks passed, including **7 observed resources**, **5 RBAC denials**, watch lifecycle and reconnect; every test cluster was deleted. AI label regression `d6fd483` is independently approved, and the reviewer completed the fresh **5/5** browser acceptance run. M6 is accepted at `1c76ca9`.
 
 ## M7 implementation inventory and current acceptance boundary
 
