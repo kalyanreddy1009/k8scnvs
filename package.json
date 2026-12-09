@@ -25,7 +25,11 @@
     "helper:dev": "node scripts/helper-dev.mjs",
     "cluster:dev": "node scripts/cluster-dev.mjs",
     "typecheck": "tsc -b --pretty false",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "check:docs": "node scripts/check-docs.mjs",
+    "release:next-version": "node scripts/release/next-version.mjs",
+    "release:render": "node scripts/release/render-release-docs.mjs",
+    "media:capture": "node scripts/media/capture-demo.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
