@@ -1,0 +1,51 @@
+name: Commercial licence enquiry
+description: Ask about a commercial licence for k8scnvs
+title: "Commercial licence enquiry: "
+labels: ["commercial-licence"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us how you want to use k8scnvs. We reply through this issue to negotiate terms.
+        See COMMERCIAL-LICENSE.md for what a commercial licence covers.
+
+        **Do not include confidential information here.** This issue is public.
+  - type: input
+    id: organisation
+    attributes:
+      label: Company or organisation
+      description: The name of the company or organisation that would hold the licence.
+    validations:
+      required: true
+  - type: dropdown
+    id: intended-use
+    attributes:
+      label: Intended use
+      options:
+        - Embed in a product
+        - Hosted service
+        - Internal modified use
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: deployment-scale
+    attributes:
+      label: Deployment scale
+      description: Roughly how many clusters, users or instances would run k8scnvs.
+    validations:
+      required: true
+  - type: input
+    id: timeline
+    attributes:
+      label: Timeline
+      description: When do you need the licence in place?
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Anything else we should know about your use. Do not include confidential information here.
+    validations:
+      required: false

@@ -2714,3 +2714,42 @@ pre {
     animation-iteration-count: 1 !important;
   }
 }
+
+.about-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 20px 70px rgb(0 0 0 / 45%);
+}
+
+.about-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.about-dialog p {
+  margin: 0 0 12px;
+  color: var(--text-soft);
+}
+
+.about-dialog .about-version {
+  color: var(--muted);
+}
+
+.about-links {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-links a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
