@@ -253,7 +253,9 @@ func regularCloudBinary(path string, runtimeOptions *cloudExecRuntime) bool {
 		return false
 	}
 	resolved, err := filepath.EvalSymlinks(path)
-	return err == nil && canonicalCloudPath(resolved) == canonicalCloudPath(path)
+	// EvalSymlinks also expands Windows 8.3 short names, so compare against the long form of the
+	// original path; a symlink or junction still resolves elsewhere and is rejected.
+	return err == nil && canonicalCloudPath(resolved) == canonicalCloudPath(expandShortPath(path))
 }
 
 func resolveCloudExecPlan(config *clientcmdapi.ExecConfig, contextName, server string, runtimeOptions *cloudExecRuntime) (CloudExecPlan, *Error) {
