@@ -56,9 +56,10 @@ export async function run(argv) {
   ]
   const releasesText = `${JSON.stringify(data, null, 2)}\n`
   if (options.check) {
-    const stale = outputs.filter(([, next, current]) => next !== current).map(([path]) => path)
-    if ((await readOptional(options.releases)) === null) stale.push(options.releases)
-    else if ((await readOptional(options.releases)) !== releasesText) stale.push(options.releases)
+    // Windows checkouts may convert LF to CRLF; line endings are not content, so compare without them.
+    const sameText = (left, right) => left !== null && right !== null && left.replaceAll('\r\n', '\n') === right.replaceAll('\r\n', '\n')
+    const stale = outputs.filter(([, next, current]) => !sameText(next, current)).map(([path]) => path)
+    if (!sameText(await readOptional(options.releases), releasesText)) stale.push(options.releases)
     if (stale.length > 0) {
       console.error(`Stale generated release docs: ${stale.join(', ')}. Run: npm run release:render -- --write`)
       return 1
