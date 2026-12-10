@@ -365,7 +365,7 @@ Release pending: v1.0.0 will be the first published image.
 ## ⚠️ Known limitations
 
 - **Not verified against real clouds or live AI.** Real GKE/EKS authentication and live OpenAI/Ollama calls have fixture coverage only and are labelled **NOT VERIFIED** in the app. The container ships no cloud CLIs.
-- **Helpers need one trusted OS user.** Optional helpers must not run on shared multi-user hosts. Loopback binding and fetch metadata do not authenticate another local account.
+- **Helpers need one trusted OS principal per network namespace.** Optional helpers must not run on shared multi-user hosts. Loopback binding and fetch metadata do not authenticate another local account.
 - **Remote content is never fetched.** Remote Helm dependencies and Kustomize bases fail explicitly, by design.
 - **Custom resources** stay editable and graphable but report `schema unavailable`.
 - **Performance figures are machine-specific.** On the reference laptop the 500-Pod import and layout stays at or under about 80 ms per task on a quiet machine. See [M7 performance](docs/M7_PERFORMANCE.md) for every run, misses included.
