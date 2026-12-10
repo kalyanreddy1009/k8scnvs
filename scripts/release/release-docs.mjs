@@ -61,6 +61,11 @@ export function addRelease(data, { version, date, digest, commits }) {
 }
 
 const countHighlights = (release) => GROUPS.reduce((total, [key]) => total + release.highlights[key].length, 0)
+// "43 features · 61 fixes · 5 performance": readable in a table cell, empty groups omitted.
+export const summarizeHighlights = (release) =>
+  GROUPS.filter(([key]) => release.highlights[key].length > 0)
+    .map(([key, title]) => `${release.highlights[key].length} ${title.toLowerCase()}`)
+    .join(' · ') || 'Maintenance'
 const shortDigest = (digest) => (digest === 'unknown' ? 'unknown' : digest.slice(0, 19))
 const pull = (version) => `docker pull ${IMAGE}:${version}`
 
@@ -122,7 +127,7 @@ function imageVersions(data) {
   if (data.releases.length === 0) return [PENDING]
   const rows = data.releases.slice(0, VERSION_TABLE_ROWS).map((release, index) => {
     const label = index === 0 ? `**v${release.version}** (latest)` : `v${release.version}`
-    return `| ${label} | ${release.date} | \`${shortDigest(release.digest)}\` | \`${pull(release.version)}\` | ${countHighlights(release)} |`
+    return `| ${label} | ${release.date} | \`${shortDigest(release.digest)}\` | \`${pull(release.version)}\` | ${summarizeHighlights(release)} |`
   })
   return ['| Version | Date | Digest | Pull command | Highlights |', '| --- | --- | --- | --- | --- |', ...rows]
 }

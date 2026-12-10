@@ -18,7 +18,7 @@ Publish the port only to `127.0.0.1`, as shown above. Do not expose k8scnvs on a
 
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.0.0** (latest) | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 109 |
+| **v1.0.0** (latest) | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 43 features · 61 fixes · 5 performance |
 
 ### What's new in v1.0.0
 

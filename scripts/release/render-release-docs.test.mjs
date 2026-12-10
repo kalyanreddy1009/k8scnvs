@@ -77,3 +77,11 @@ describe('commit subject sanitizing', () => {
     expect(sanitizeHighlight('a   <b>c</b>')).toBe('a bc/b')
   })
 })
+
+describe('image version highlights', () => {
+  it('summarizes highlight groups in words and omits empty groups', async () => {
+    const { summarizeHighlights } = await import('./release-docs.mjs')
+    expect(summarizeHighlights({ highlights: { breaking: [], features: ['a', 'b'], fixes: ['c'], performance: [] } })).toBe('2 features · 1 fixes')
+    expect(summarizeHighlights({ highlights: { breaking: [], features: [], fixes: [], performance: [] } })).toBe('Maintenance')
+  })
+})

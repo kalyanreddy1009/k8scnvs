@@ -522,7 +522,7 @@ The latest published image and the eight before it. This table updates automatic
 <!-- IMAGE-VERSIONS:START -->
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.0.0** (latest) | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 109 |
+| **v1.0.0** (latest) | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 43 features · 61 fixes · 5 performance |
 <!-- IMAGE-VERSIONS:END -->
 
 <div align="center">
