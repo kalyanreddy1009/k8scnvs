@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Shared helpers for the media capture: build, servers, deterministic pages, recorder.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
@@ -131,16 +132,19 @@ export async function record(page, name, action, { holdMs = 2000 } = {}) {
   const loop = (async () => {
     while (running) {
       const started = performance.now()
-      shots.push({ t: started, png: await page.screenshot({ type: 'png' }) })
+      try { shots.push({ t: started, png: await page.screenshot({ type: 'png' }) }) } catch { if (running) throw new Error('screenshot failed while recording') }
       const wait = MIN_FRAME_INTERVAL_MS - (performance.now() - started)
       if (wait > 0) await sleep(wait)
     }
   })()
-  await sleep(MIN_FRAME_INTERVAL_MS)
-  await action()
-  await sleep(holdMs)
-  running = false
-  await loop
+  try {
+    await sleep(MIN_FRAME_INTERVAL_MS)
+    await action()
+    await sleep(holdMs)
+  } finally {
+    running = false
+    await loop.catch(() => {})
+  }
   shots.push({ t: performance.now(), png: shots[shots.length - 1].png })
   let frames = shots.slice(0, -1).map((s, i) => {
     const scaled = downscale(decodePng(s.png).rgba, VIEWPORT.width, VIEWPORT.height, RECORD_WIDTH)

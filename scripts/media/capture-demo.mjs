@@ -1,5 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Records the real k8scnvs app into APNG demos and PNG screenshots under docs/media.
-// Usage: node scripts/media/capture-demo.mjs [--no-build] [--only=name,name]
+// Usage: node scripts/media/capture-demo.mjs [--no-build] [--cluster] [--only=name,name]
+// --cluster also records the cluster, watch and AI-consent media against a temporary kind cluster (needs Docker).
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -11,6 +13,7 @@ const MISMATCH = 'testdata/selector-mismatch.yaml'
 const FOLDER = 'testdata/folder'
 const HELM_CHART = 'testdata/m5/helm/storefront'
 const only = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean)
+const withCluster = process.argv.includes('--cluster')
 const wanted = (name) => only.length === 0 || only.includes(name)
 
 async function withApp(browser, theme, body) {
@@ -160,8 +163,8 @@ const statics = {
 }
 
 const helperStatics = {
+  ...(withCluster ? {} : { 'cluster-explorer': async (page) => { await nav(page, 'Cluster Explorer'); await sleep(800) } }),
   'helm-explorer': openHelmRender,
-  'cluster-explorer': async (page) => { await nav(page, 'Cluster Explorer'); await sleep(800) },
 }
 
 async function captureStatics(browser, table) {
@@ -191,12 +194,16 @@ try {
   } finally { await stop() }
 
   // Helm and Cluster Explorer need the local helper, which only the dev launcher pairs.
-  if (['demo-helm', 'helm-explorer', 'cluster-explorer'].some(wanted)) {
+  if (['demo-helm', 'helm-explorer', ...(withCluster ? [] : ['cluster-explorer'])].some(wanted)) {
     stop = await startHelperDev()
     try {
       if (wanted('demo-helm')) await recordHelm(browser)
       await captureStatics(browser, helperStatics)
     } finally { await stop() }
+  }
+  if (withCluster) {
+    const { runClusterScenes } = await import('./capture-cluster.mjs')
+    await runClusterScenes(browser, wanted)
   }
 } finally {
   await browser.close()

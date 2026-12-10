@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { deflateSync, inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { crc32, decodePng, dedupeFrames, downscale, encodeApng, parseChunks } from './apng.mjs'

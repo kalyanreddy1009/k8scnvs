@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Dependency-free PNG decoder and APNG encoder built on node:zlib.
 import { deflateSync, inflateSync } from 'node:zlib'
 
