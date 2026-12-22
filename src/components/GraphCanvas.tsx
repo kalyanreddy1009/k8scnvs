@@ -674,7 +674,14 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
-  }, [])
+    // Finished moves only: a drop and an arrow-key press both report `dragging: false`.
+    const moved = changes.getByType('position').flatMap((change) => (
+      change.dragging === false && change.position ? [[change.id, { ...change.position }] as const] : []
+    ))
+    if (moved.length === 0) return
+    draggedSinceLayoutRef.current = new Map([...draggedSinceLayoutRef.current, ...moved])
+    saveLayout({ ...useWorkspaceStore.getState().layout, ...Object.fromEntries(moved) })
+  }, [saveLayout])
 
   const handleFit = useCallback(() => {
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -764,11 +771,6 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
-          onNodeDragStop={(_, _node, draggedNodes) => {
-            const dropped = draggedNodes.map((node) => [node.id, { ...node.position }] as const)
-            draggedSinceLayoutRef.current = new Map([...draggedSinceLayoutRef.current, ...dropped])
-            saveLayout({ ...useWorkspaceStore.getState().layout, ...Object.fromEntries(dropped) })
-          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return
             const nodeElement = event.target instanceof HTMLElement

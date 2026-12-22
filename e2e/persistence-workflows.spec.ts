@@ -226,6 +226,27 @@ test('a drag is kept when resources change while Auto layout is pending', async 
   await expectDragKept(page, drag)
 })
 
+test('arrow-key moves are saved and survive a reload', async ({ page }) => {
+  await freshProject(page)
+  const node = page.locator('.react-flow__node').first()
+  await expect(node).toBeVisible()
+  await page.waitForTimeout(1_000)
+  const nodeId = (await node.getAttribute('data-id'))!
+  const startX = await nodeX(page, nodeId)
+
+  await node.focus()
+  await page.keyboard.press('Enter')
+  await expect(node).toHaveClass(/selected/)
+  for (let press = 0; press < 6; press += 1) await page.keyboard.press('Shift+ArrowRight')
+
+  await expectDragKept(page, { nodeId, startX })
+  const movedX = await nodeX(page, nodeId)
+  await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
+  await page.reload()
+  await expect(page.locator('.react-flow__node').first()).toBeVisible()
+  await expect.poll(() => nodeX(page, nodeId)).toBeCloseTo(movedX, 2)
+})
+
 test('Secret files stay not saved, other files persist, and revocation deletes stored source', async ({ page }) => {
   await freshProject(page)
   const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'
