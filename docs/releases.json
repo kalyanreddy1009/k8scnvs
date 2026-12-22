@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.0.1",
+      "date": "2026-12-22",
+      "digest": "sha256:16bd226f3b422d48b825306090e9c78bb0e44a4c9db06b317090e41e55060096",
+      "tags": [
+        "1.0.1",
+        "1.0",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [],
+        "fixes": [
+          "keep dragged positions when a pending layout finishes"
+        ],
+        "performance": []
+      },
+      "commitCount": 2
+    },
+    {
       "version": "1.0.0",
       "date": "2026-12-10",
       "digest": "sha256:46d020b45ea440e52af2746da1deca53c550f899e82be0de06374e6437daf7e2",
