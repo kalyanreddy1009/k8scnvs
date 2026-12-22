@@ -106,6 +106,126 @@ test('projects, variants, reload, reopen, delete, and saved layouts persist', as
   await expect(page.getByRole('button', { name: 'Open Second', exact: true })).toHaveCount(0)
 })
 
+interface HeldLayoutWindow extends Window {
+  holdLayout?: boolean
+  heldLayouts?: (() => void)[]
+  layoutReplies?: number
+}
+
+// Holds layout worker requests so a drag can overlap a pending layout without relying on timing.
+async function installLayoutHold(page: Page) {
+  await page.addInitScript(() => {
+    const target = window as HeldLayoutWindow
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      private readonly isLayout: boolean
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        this.isLayout = String(url).includes('layout.worker')
+        if (this.isLayout) this.addEventListener('message', () => { target.layoutReplies = (target.layoutReplies ?? 0) + 1 })
+      }
+      postMessage(message: unknown) {
+        if (!this.isLayout || !target.holdLayout) return super.postMessage(message)
+        target.heldLayouts = [...(target.heldLayouts ?? []), () => super.postMessage(message)]
+      }
+    }
+  })
+}
+
+async function holdLayouts(page: Page) {
+  await page.evaluate(() => { (window as HeldLayoutWindow).holdLayout = true })
+}
+
+const heldLayoutCount = (page: Page) => page.evaluate(() => (window as HeldLayoutWindow).heldLayouts?.length ?? 0)
+
+// Resolves once the worker has replied; the app saves the layout in the same task as that reply.
+async function releaseLayout(page: Page) {
+  const repliesBefore = await page.evaluate(() => {
+    const target = window as HeldLayoutWindow
+    const replies = target.layoutReplies ?? 0
+    target.holdLayout = false
+    for (const release of target.heldLayouts ?? []) release()
+    target.heldLayouts = []
+    return replies
+  })
+  await expect.poll(() => page.evaluate(() => (window as HeldLayoutWindow).layoutReplies ?? 0)).toBeGreaterThan(repliesBefore)
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  }))
+}
+
+async function nodeX(page: Page, nodeId: string) {
+  const transform = await page.locator(`.react-flow__node[data-id="${nodeId}"]`)
+    .evaluate((element) => (element as HTMLElement).style.transform)
+  return Number(/translate\(([-\d.]+)px/.exec(transform)?.[1])
+}
+
+async function startDrag(page: Page) {
+  const node = page.locator('.react-flow__node').first()
+  const nodeId = (await node.getAttribute('data-id'))!
+  const startX = await nodeX(page, nodeId)
+  const box = (await node.boundingBox())!
+  await page.mouse.move(box.x + 80, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 160, box.y + 90, { steps: 6 })
+  await expect.poll(() => nodeX(page, nodeId)).toBeGreaterThan(startX + 20)
+  return { nodeId, startX }
+}
+
+async function expectDragKept(page: Page, { nodeId, startX }: { nodeId: string; startX: number }) {
+  const finalX = await nodeX(page, nodeId)
+  expect(finalX).toBeGreaterThan(startX + 20)
+  await expect.poll(async () => {
+    const stored = await storedProject(page)
+    return stored?.variants.find((variant) => variant.id === stored.activeVariantId)?.layout[nodeId]?.x
+  }).toBeCloseTo(finalX, 2)
+}
+
+for (const timing of ['after the drop', 'during the drag'] as const) {
+  test(`a drag is kept when a pending layout finishes ${timing}`, async ({ page }) => {
+    await installLayoutHold(page)
+    await freshProject(page)
+    await openProjects(page)
+    await page.getByLabel('New variant name').fill('Experiment')
+    await page.getByRole('button', { name: 'Create variant' }).click()
+    await closeProjects(page)
+    await expect(page.locator('.react-flow__node').first()).toBeVisible()
+    await page.waitForTimeout(1_000)
+
+    await holdLayouts(page)
+    await openProjects(page)
+    await page.getByRole('button', { name: 'Base', exact: true }).click()
+    await closeProjects(page)
+    await expect.poll(() => heldLayoutCount(page)).toBeGreaterThan(0)
+
+    const drag = await startDrag(page)
+    if (timing === 'during the drag') await releaseLayout(page)
+    await page.mouse.up()
+    if (timing === 'after the drop') await releaseLayout(page)
+    await expectDragKept(page, drag)
+  })
+}
+
+test('a drag is kept when resources change while Auto layout is pending', async ({ page }) => {
+  await installLayoutHold(page)
+  await freshProject(page)
+  await expect(page.locator('.react-flow__node').first()).toBeVisible()
+  await page.waitForTimeout(1_000)
+
+  await holdLayouts(page)
+  await page.getByRole('button', { name: 'Auto layout' }).click()
+  await expect.poll(() => heldLayoutCount(page)).toBeGreaterThan(0)
+  const drag = await startDrag(page)
+  await page.mouse.up()
+
+  const pending = await heldLayoutCount(page)
+  await replaceInEditor(page, 'replicas: 3', 'replicas: 1')
+  await expect(page.locator('.resource-counts')).toContainText('2 expected')
+  await expect.poll(() => heldLayoutCount(page)).toBeGreaterThan(pending)
+  await releaseLayout(page)
+  await expectDragKept(page, drag)
+})
+
 test('Secret files stay not saved, other files persist, and revocation deletes stored source', async ({ page }) => {
   await freshProject(page)
   const secret = 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'

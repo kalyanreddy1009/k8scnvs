@@ -49,6 +49,7 @@ import {
   useWorkspaceStore,
 } from '../store/workspace'
 import {
+  applyDraggedPositions,
   edgeLabelOffsets,
   initialLayoutCommitEnds,
   mergeGraphLayouts,
@@ -373,6 +374,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const nodesRef = useRef(nodes)
   const selectedNodeRef = useRef(selectedNodeId)
   const layoutVersionRef = useRef(0)
+  const draggedSinceLayoutRef = useRef<ReadonlyMap<string, { x: number; y: number }>>(new Map())
   const previousResetSequenceRef = useRef(layoutResetSequence)
   const fullLayoutRef = useRef(true)
   const layoutIsAutomaticRef = useRef(true)
@@ -532,6 +534,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     if (resetLayout) {
       fullLayoutRef.current = true
       previousResetSequenceRef.current = layoutResetSequence
+      draggedSinceLayoutRef.current = new Map()
     }
 
     const requestVersion = ++layoutVersionRef.current
@@ -618,7 +621,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         const commitEnds = fullLayout ? initialLayoutCommitEnds(laidOutNodes.length) : []
         for (const end of commitEnds) {
           if (cancelled || requestVersion !== layoutVersionRef.current) return
-          const chunk = laidOutNodes.slice(0, end)
+          const chunk = applyDraggedPositions(laidOutNodes.slice(0, end), draggedSinceLayoutRef.current)
           startTransition(() => {
             setNodes(chunk)
             setLayoutStatus('ready')
@@ -628,16 +631,17 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           })
         }
         if (cancelled || requestVersion !== layoutVersionRef.current) return
+        const committedNodes = applyDraggedPositions(laidOutNodes, draggedSinceLayoutRef.current)
         if (commitEnds.length === 0) {
           startTransition(() => {
-            setNodes(laidOutNodes)
+            setNodes(committedNodes)
             setLayoutStatus('ready')
           })
         }
         saveLayout(
           mergeGraphLayouts(
             useWorkspaceStore.getState().layout,
-            Object.fromEntries(laidOutNodes.map((node) => [node.id, { ...node.position }])),
+            Object.fromEntries(committedNodes.map((node) => [node.id, { ...node.position }])),
           ),
           { automatic: layoutIsAutomaticRef.current },
         )
@@ -742,6 +746,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               onClick={() => {
                 fullLayoutRef.current = true
                 layoutIsAutomaticRef.current = false
+                draggedSinceLayoutRef.current = new Map()
                 setLayoutNonce((value) => value + 1)
               }}
               disabled={graph.nodes.length === 0}
@@ -760,10 +765,9 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onNodeDragStop={(_, _node, draggedNodes) => {
-            saveLayout({
-              ...useWorkspaceStore.getState().layout,
-              ...Object.fromEntries(draggedNodes.map((node) => [node.id, { ...node.position }])),
-            })
+            const dropped = draggedNodes.map((node) => [node.id, { ...node.position }] as const)
+            draggedSinceLayoutRef.current = new Map([...draggedSinceLayoutRef.current, ...dropped])
+            saveLayout({ ...useWorkspaceStore.getState().layout, ...Object.fromEntries(dropped) })
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return
@@ -855,6 +859,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               onClick={() => {
                 fullLayoutRef.current = true
                 layoutIsAutomaticRef.current = false
+                draggedSinceLayoutRef.current = new Map()
                 setLayoutNonce((value) => value + 1)
               }}
             >

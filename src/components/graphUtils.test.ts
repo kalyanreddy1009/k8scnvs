@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ResourceNode, ResourceRelationship } from '../core'
 import {
+  applyDraggedPositions,
   edgeLabelOffsets,
   orderResourceNodes,
   mergeGraphLayouts,
@@ -60,6 +61,15 @@ describe('M5 large layout commit scheduling', () => {
     expect(initialLayoutCommitEnds(500)).toEqual([50, 100, 150, 200, 250, 300, 350, 400, 450, 500])
     expect(initialLayoutCommitEnds(201)).toEqual([50, 100, 150, 200, 201])
     expect(initialLayoutCommitEnds(200)).toEqual([])
+  })
+})
+
+describe('drags during a pending layout', () => {
+  it('keeps dragged positions and leaves other laid-out nodes unchanged', () => {
+    const nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 5, y: 5 } }]
+    const result = applyDraggedPositions(nodes, new Map([['a', { x: 90, y: 40 }], ['gone', { x: 1, y: 1 }]]))
+    expect(result).toEqual([{ id: 'a', position: { x: 90, y: 40 } }, { id: 'b', position: { x: 5, y: 5 } }])
+    expect(nodes[0]!.position).toEqual({ x: 0, y: 0 })
   })
 })
 

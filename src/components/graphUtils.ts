@@ -45,6 +45,17 @@ export function mergeGraphLayouts(
   return { ...saved, ...laidOut }
 }
 
+/** Positions the user dragged while a layout was pending win over that layout's result. */
+export function applyDraggedPositions<T extends { id: string; position: { x: number; y: number } }>(
+  nodes: T[],
+  dragged: ReadonlyMap<string, { x: number; y: number }>,
+): T[] {
+  return nodes.map((node) => {
+    const position = dragged.get(node.id)
+    return position ? { ...node, position: { ...position } } : node
+  })
+}
+
 export function orderResourceNodes(resources: ResourceNode[]): ResourceNode[] {
   return resources
     .map((resource, index) => ({ resource, index }))
