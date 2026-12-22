@@ -22,7 +22,7 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 </p>
 
 <!-- RELEASE-BANNER:START -->
-**Latest release: v1.0.1** (2026-12-22)
+**Latest release: v1.0.2** (2026-12-22)
 
 [![Docker image version](https://img.shields.io/docker/v/kalyanreddy1009/k8scnvs?sort=semver&label=image)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker image size](https://img.shields.io/docker/image-size/kalyanreddy1009/k8scnvs/latest)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker pulls](https://img.shields.io/docker/pulls/kalyanreddy1009/k8scnvs)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs)
 <!-- RELEASE-BANNER:END -->
@@ -292,17 +292,17 @@ Read the full model in **[Security review](docs/SECURITY_REVIEW.md)** and **[Clu
 ## 🐳 Docker image
 
 <!-- DOCKER-IMAGE:START -->
-Current version: **v1.0.1**
+Current version: **v1.0.2**
 
 ```sh
 docker pull docker.io/kalyanreddy1009/k8scnvs:latest
-docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1
-docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.0.1
+docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.2
+docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.0.2
 ```
 
-- Digest: `sha256:16bd226f3b422d48b825306090e9c78bb0e44a4c9db06b317090e41e55060096`
+- Digest: `sha256:5f0ec6213dfd4b5c8a0abbcadd17ab4931392eb7f5bfa88eda9ff162f80bed17`
 - Platforms: linux/amd64, linux/arm64
-- Tags: `1.0.1`, `1.0`, `1`, `latest`
+- Tags: `1.0.2`, `1.0`, `1`, `latest`
 
 Publish the port only to `127.0.0.1`. See [docs/CONTAINER.md](docs/CONTAINER.md) for details.
 <!-- DOCKER-IMAGE:END -->
@@ -310,11 +310,11 @@ Publish the port only to `127.0.0.1`. See [docs/CONTAINER.md](docs/CONTAINER.md)
 ## 🆕 What's new
 
 <!-- WHATS-NEW:START -->
-### What's new in v1.0.1
+### What's new in v1.0.2
 
 #### Fixes
 
-- keep dragged positions when a pending layout finishes
+- save resources moved with the arrow keys
 <!-- WHATS-NEW:END -->
 
 ## 📚 Documentation
@@ -373,6 +373,7 @@ Every merge to `main` is released automatically. The version comes from the [Con
 Each release publishes a multi-architecture image (amd64 and arm64) with provenance and an SBOM to Docker Hub as `X.Y.Z`, `X.Y`, `X` and `latest`. It also refreshes the sections of this README marked as generated, the [changelog](CHANGELOG.md) and the Docker Hub description. See [Releasing](docs/RELEASING.md).
 
 <!-- RELEASE-HISTORY:START -->
+- **v1.0.2** (2026-12-22): 1 highlights, 1 commits
 - **v1.0.1** (2026-12-22): 1 highlights, 2 commits
 - **v1.0.0** (2026-12-10): 109 highlights, 191 commits
 
@@ -409,7 +410,8 @@ The latest published image and the eight before it. This table updates automatic
 <!-- IMAGE-VERSIONS:START -->
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.0.1** (latest) | 2026-12-22 | `sha256:16bd226f3b42` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1` | 1 fixes |
+| **v1.0.2** (latest) | 2026-12-22 | `sha256:5f0ec6213dfd` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.2` | 1 fixes |
+| v1.0.1 | 2026-12-22 | `sha256:16bd226f3b42` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1` | 1 fixes |
 | v1.0.0 | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 43 features · 61 fixes · 5 performance |
 <!-- IMAGE-VERSIONS:END -->
 

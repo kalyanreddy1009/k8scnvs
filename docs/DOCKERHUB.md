@@ -5,7 +5,7 @@ k8scnvs is a visual Kubernetes canvas: design, inspect and understand manifests,
 ## Quick start
 
 ```sh
-docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.0.1
+docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.0.2
 ```
 
 Then open <http://127.0.0.1:8080>.
@@ -18,14 +18,15 @@ Publish the port only to `127.0.0.1`, as shown above. Do not expose k8scnvs on a
 
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.0.1** (latest) | 2026-12-22 | `sha256:16bd226f3b42` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1` | 1 fixes |
+| **v1.0.2** (latest) | 2026-12-22 | `sha256:5f0ec6213dfd` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.2` | 1 fixes |
+| v1.0.1 | 2026-12-22 | `sha256:16bd226f3b42` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1` | 1 fixes |
 | v1.0.0 | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 43 features · 61 fixes · 5 performance |
 
-### What's new in v1.0.1
+### What's new in v1.0.2
 
 #### Fixes
 
-- keep dragged positions when a pending layout finishes
+- save resources moved with the arrow keys
 
 ## Licence
 
