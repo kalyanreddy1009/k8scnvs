@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- rename, delete and drop files, undo imports, and easier editing
+
+### Fixed
+
+- accept spaces typed in the YAML editor
+
 ## [1.0.2] - 2026-12-22
 
 ### Fixed

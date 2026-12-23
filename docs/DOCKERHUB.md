@@ -5,7 +5,7 @@ k8scnvs is a visual Kubernetes canvas: design, inspect and understand manifests,
 ## Quick start
 
 ```sh
-docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.0.2
+docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.1.0
 ```
 
 Then open <http://127.0.0.1:8080>.
@@ -18,15 +18,20 @@ Publish the port only to `127.0.0.1`, as shown above. Do not expose k8scnvs on a
 
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.0.2** (latest) | 2026-12-22 | `sha256:5f0ec6213dfd` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.2` | 1 fixes |
+| **v1.1.0** (latest) | 2026-12-23 | `sha256:ef5f9b5b15ac` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.1.0` | 1 features · 1 fixes |
+| v1.0.2 | 2026-12-22 | `sha256:5f0ec6213dfd` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.2` | 1 fixes |
 | v1.0.1 | 2026-12-22 | `sha256:16bd226f3b42` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.1` | 1 fixes |
 | v1.0.0 | 2026-12-10 | `sha256:46d020b45ea4` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.0.0` | 43 features · 61 fixes · 5 performance |
 
-### What's new in v1.0.2
+### What's new in v1.1.0
+
+#### Features
+
+- rename, delete and drop files, undo imports, and easier editing
 
 #### Fixes
 
-- save resources moved with the arrow keys
+- accept spaces typed in the YAML editor
 
 ## Licence
 

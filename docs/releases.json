@@ -3,6 +3,28 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.1.0",
+      "date": "2026-12-23",
+      "digest": "sha256:ef5f9b5b15ac33f77783607a6d69b2b244741fad555328111f91f94d4a1fe5c3",
+      "tags": [
+        "1.1.0",
+        "1.1",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [
+          "rename, delete and drop files, undo imports, and easier editing"
+        ],
+        "fixes": [
+          "accept spaces typed in the YAML editor"
+        ],
+        "performance": []
+      },
+      "commitCount": 3
+    },
+    {
       "version": "1.0.2",
       "date": "2026-12-22",
       "digest": "sha256:5f0ec6213dfd4b5c8a0abbcadd17ab4931392eb7f5bfa88eda9ff162f80bed17",
