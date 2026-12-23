@@ -98,6 +98,8 @@ input {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--selection);
@@ -139,6 +141,26 @@ pre {
   clip: rect(0, 0, 0, 0) !important;
   white-space: nowrap !important;
   border: 0 !important;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 120;
+  top: 8px;
+  left: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--canvas);
+  background: var(--text);
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.skip-link:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .app-shell {
@@ -374,9 +396,12 @@ pre {
 }
 
 .topbar-notice {
-  position: absolute;
-  top: 52px;
-  right: 12px;
+  position: fixed;
+  z-index: 60;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
   max-width: min(520px, calc(100vw - 24px));
   display: flex;
   align-items: center;
@@ -384,9 +409,40 @@ pre {
   padding: 6px 6px 6px 12px;
   color: var(--text-soft);
   background: var(--surface-raised);
-  border: 1px solid var(--error);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   font-size: 12px;
+}
+
+.topbar-notice .button {
+  flex: none;
+}
+
+.file-drop-zone {
+  position: fixed;
+  z-index: 100;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  border: 2px dashed var(--selection);
+  border-radius: var(--radius-panel);
+  pointer-events: none;
+}
+
+.file-drop-zone > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.file-drop-zone strong {
+  font-size: 16px;
+}
+
+.file-drop-zone span {
+  color: var(--secondary);
 }
 
 .app-body {
@@ -467,6 +523,11 @@ pre {
   transform: translate(0, -50%);
 }
 
+/* The open page already names itself, so its tooltip would only cover the page. */
+.rail-button.active:hover .rail-tooltip {
+  opacity: 0;
+}
+
 .workbench {
   flex: 1;
   min-width: 0;
@@ -488,11 +549,41 @@ pre {
   border-bottom: 1px solid var(--warning);
 }
 
+.stale-banner > .button {
+  flex: none;
+}
+
 .stale-banner > div {
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: baseline;
   gap: 12px;
+}
+
+.stale-banner .helper-setup {
+  display: grid;
+  gap: 4px;
+}
+
+.helper-setup p {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.helper-setup code {
+  padding: 1px 5px;
+  color: var(--text-soft);
+  background: var(--canvas);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.current-project {
+  color: var(--secondary);
+  font-size: 12px;
 }
 
 .stale-banner strong {
@@ -521,6 +612,15 @@ pre {
 .change-summary strong,
 .change-summary p {
   margin: 0;
+}
+
+/* One line, so the diagram below keeps its size from one edit to the next. */
+.change-summary > p {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .change-summary strong {
@@ -618,8 +718,11 @@ pre {
 }
 
 .project-files {
+  flex: none;
   display: grid;
-  padding-top: 8px;
+  max-height: 30vh;
+  padding: 8px 0 4px;
+  overflow-y: auto;
 }
 
 .project-file-row {
@@ -844,6 +947,22 @@ pre {
   margin-top: 2px;
   font-size: 16px;
   letter-spacing: -0.01em;
+}
+
+.workspace.inspector-open .graph-source-label {
+  display: none;
+}
+
+.workspace.inspector-open .graph-heading-actions {
+  gap: 8px;
+}
+
+.workspace.inspector-open .graph-view-controls input {
+  width: 112px;
+}
+
+.graph-heading h1 {
+  white-space: nowrap;
 }
 
 .graph-source-label {
@@ -1199,7 +1318,11 @@ pre {
   width: 16px;
   height: 0;
   display: inline-block;
-  border-top: 2px solid var(--selector-color);
+  border-top: 2px solid var(--muted);
+}
+
+.legend-edge.selector {
+  border-top-color: var(--selector-color);
 }
 
 .graph-legend .legend-hint {
@@ -1280,8 +1403,7 @@ pre {
   min-height: 40px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 2px;
   padding-right: 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -1295,7 +1417,8 @@ pre {
 }
 
 .editor-tab {
-  min-width: 0;
+  flex: none;
+  max-width: 260px;
   height: 40px;
   display: flex;
   align-items: center;
@@ -1324,10 +1447,72 @@ pre {
   white-space: nowrap;
 }
 
+.file-rename {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.file-rename input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+  height: 32px;
+  padding: 0 8px;
+  color: var(--text);
+  background: var(--editor);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.file-rename input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.file-rename-error {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 8px;
+  padding: 6px 8px;
+  color: var(--error);
+  background: var(--surface-raised);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+}
+
 .editor-mode {
   flex: none;
+  margin-left: auto;
   color: var(--muted);
   font-size: 11px;
+}
+
+.editor-tab-hint {
+  display: none;
+  flex: none;
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.editor-tab-hint kbd {
+  font-family: var(--font-mono);
+}
+
+.source-editor:has(.monaco-host :focus) .editor-mode {
+  display: none;
+}
+
+.source-editor:has(.monaco-host :focus) .editor-tab-hint {
+  display: inline;
 }
 
 .monaco-host {
@@ -1396,15 +1581,15 @@ pre {
 
 .inspector-tabs {
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
   border-bottom: 1px solid var(--border);
 }
 
 .inspector-tabs button {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 40px;
-  padding: 0 3px;
+  padding: 0 4px;
   color: var(--muted);
   background: transparent;
   border: 0;
@@ -2023,7 +2208,7 @@ pre {
 
 .lesson-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   gap: 6px;
 }
 
@@ -2178,6 +2363,7 @@ pre {
 .lesson-placeholder {
   flex: 1;
   display: grid;
+  justify-items: center;
   place-content: center;
   gap: 8px;
   padding: 24px;
@@ -2271,7 +2457,7 @@ pre {
   font-weight: 700;
 }
 
-.simulation-steps li {
+.simulation-steps > li {
   margin-bottom: 14px;
   padding: 10px;
   background: var(--surface);
@@ -2279,11 +2465,11 @@ pre {
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 
-.simulation-steps li.blocked {
+.simulation-steps > li.blocked {
   border-left-color: var(--error);
 }
 
-.simulation-steps li.expected {
+.simulation-steps > li.expected {
   border-left-color: var(--selection);
 }
 
@@ -2298,12 +2484,28 @@ pre {
   margin: 4px 0;
 }
 
+.simulation-steps li ul,
+.simulation-graph ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.simulation-graph h3,
+.simulation-graph h4 {
+  margin: 0 0 10px;
+}
+
+.simulation-graph h4 {
+  margin-top: 20px;
+}
+
 .simulation-steps p,
 .simulation-steps li li,
 .simulation-graph li,
 .simulation-nodes span {
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .simulation-graph {
@@ -2365,6 +2567,26 @@ pre {
   }
 }
 
+/* Icon-only below the width where every labelled button fits. */
+@media (max-width: 1080px) {
+  .import-button span,
+  .folder-import-button span,
+  .zip-import-button span,
+  .download-button span,
+  .export-menu summary span {
+    display: none;
+  }
+
+  .import-button,
+  .folder-import-button,
+  .zip-import-button,
+  .download-button,
+  .export-menu summary {
+    width: 40px;
+    padding: 0;
+  }
+}
+
 @media (max-width: 900px) {
   .learning-lab,
   .simulation-lab {
@@ -2379,6 +2601,7 @@ pre {
   }
 
   .curriculum {
+    flex: none;
     max-height: 220px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
@@ -2405,6 +2628,33 @@ pre {
   .project-identity,
   .topbar-divider {
     display: none;
+  }
+
+  .graph-heading,
+  .workspace.inspector-open .graph-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .graph-heading-actions,
+  .workspace.inspector-open .graph-heading-actions {
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+
+  /* Lets the filters and buttons share rows instead of stacking as two groups. */
+  .graph-view-controls {
+    display: contents;
+  }
+
+  .graph-view-controls label {
+    flex: 1 1 96px;
+  }
+
+  .graph-view-controls label > *,
+  .workspace.inspector-open .graph-view-controls input {
+    width: 100%;
+    max-width: none;
   }
 
   .workspace,
@@ -2463,8 +2713,24 @@ pre {
   .brand-name,
   .mode-badge,
   .editor-mode,
+  .source-editor:has(.monaco-host :focus) .editor-tab-hint,
+  .persistence-status.saved,
+  .graph-legend > .legend-hint,
+  .resource-counts,
   .graph-source-label {
     display: none;
+  }
+
+  .graph-heading > div:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .diagnostics-toggle span {
+    white-space: nowrap;
   }
 
   .topbar {
@@ -2473,23 +2739,6 @@ pre {
 
   .topbar-actions {
     gap: 4px;
-  }
-
-  .import-button span,
-  .folder-import-button span,
-  .zip-import-button span,
-  .download-button span,
-  .export-menu summary span {
-    display: none;
-  }
-
-  .import-button,
-  .folder-import-button,
-  .zip-import-button,
-  .download-button,
-  .export-menu summary {
-    width: 40px;
-    padding: 0;
   }
 
   .workspace,
@@ -2504,16 +2753,17 @@ pre {
     display: none;
   }
 
+  .mobile-explorer-dialog .project-explorer {
+    height: 100%;
+    display: flex;
+  }
+
   .graph-legend {
     max-width: calc(100% - 24px);
   }
 
   .graph-minimap {
     display: none;
-  }
-
-  .graph-controls {
-    flex-direction: column;
   }
 
   .compact-button {
@@ -2752,4 +3002,23 @@ pre {
   color: var(--text);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Buttons and a save warning do not fit on one line here, so the bar may take a second one. */
+@media (max-width: 480px) {
+  .topbar {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    min-height: 56px;
+    padding-block: 7px;
+  }
+
+  .topbar-actions {
+    margin-left: auto;
+  }
+
+  .topbar-statuses {
+    margin-left: 0;
+  }
 }

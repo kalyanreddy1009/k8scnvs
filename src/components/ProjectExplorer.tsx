@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileCode2, PanelLeftClose, Search } from 'lucide-react'
 import type { ResourceNode } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
@@ -7,9 +7,11 @@ import { selectDisplayedGraph } from '../store/workspace'
 
 interface ProjectExplorerProps {
   onCollapse: () => void
+  /** Called after a file or resource is chosen, so an explorer shown on top of the page can close. */
+  onChoose?: () => void
 }
 
-export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
+export function ProjectExplorer({ onCollapse, onChoose }: ProjectExplorerProps) {
   const [query, setQuery] = useState('')
   const files = useWorkspaceStore((state) => state.files)
   const activeFileId = useWorkspaceStore((state) => state.activeFileId)
@@ -19,6 +21,11 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
   const graph = useWorkspaceStore(selectDisplayedGraph)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
+
+  const filesRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    filesRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeFileId])
 
   const groups = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase()
@@ -55,13 +62,13 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
         </button>
       </div>
 
-      <div className="project-files" aria-label="Project files">
+      <div ref={filesRef} className="project-files" role="group" aria-label="Project files">
         {files.map((file) => (
           <button
             className={`project-file-row${file.id === activeFileId ? ' active' : ''}`}
             key={file.id}
             type="button"
-            onClick={() => activateFile(file.id)}
+            onClick={() => { activateFile(file.id); onChoose?.() }}
             aria-current={file.id === activeFileId ? 'page' : undefined}
           >
             <FileCode2 size={16} aria-hidden="true" />
@@ -108,7 +115,7 @@ export function ProjectExplorer({ onCollapse }: ProjectExplorerProps) {
                     className={`resource-row${selectedNodeId === node.id ? ' selected' : ''}`}
                     type="button"
                     key={node.id}
-                    onClick={() => selectNode(node.id)}
+                    onClick={() => { selectNode(node.id); onChoose?.() }}
                     aria-pressed={selectedNodeId === node.id}
                     title={`${node.name} · ${node.provenance}`}
                   >

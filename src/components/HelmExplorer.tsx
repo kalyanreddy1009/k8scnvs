@@ -300,7 +300,10 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
       {helperState === 'unavailable' && (
         <div className="stale-banner" role="status">
           <AlertTriangle size={17} aria-hidden="true" />
-          <span>Local rendering helper is unavailable. Start k8scnvs with the helper enabled.</span>
+          <div className="helper-setup">
+            <span>Local rendering helper is unavailable. Start k8scnvs with the helper enabled.</span>
+            <p>With Docker, add <code>-e K8SCNVS_ENABLE_M5_HELPER=1</code> to your <code>docker run</code> command. From source, run <code>npm run helper:dev</code>.</p>
+          </div>
         </div>
       )}
       <div className="render-tabs" role="tablist" aria-label="Renderer">
@@ -313,11 +316,11 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
             <button className="button secondary" type="button" disabled={busy} onClick={() => document.getElementById('render-folder-input')?.click()}>
               <FolderUp size={15} aria-hidden="true" /> Import folder
             </button>
-            <input id="render-folder-input" className="visually-hidden" type="file" aria-label={folderLabel} webkitdirectory="" multiple onChange={(event) => void importFolder(event)} />
+            <input id="render-folder-input" className="visually-hidden" tabIndex={-1} type="file" aria-label={folderLabel} webkitdirectory="" multiple onChange={(event) => void importFolder(event)} />
             <button className="button secondary" type="button" disabled={busy} onClick={() => document.getElementById('render-archive-input')?.click()}>
               <FileArchive size={15} aria-hidden="true" /> Import archive
             </button>
-            <input id="render-archive-input" className="visually-hidden" type="file" accept=".zip,.tgz,.tar,.tar.gz" aria-label={archiveLabel} onChange={(event) => void importArchive(event)} />
+            <input id="render-archive-input" className="visually-hidden" tabIndex={-1} type="file" accept=".zip,.tgz,.tar,.tar.gz" aria-label={archiveLabel} onChange={(event) => void importArchive(event)} />
           </div>
           {files.length > 0 && (
             <>

@@ -38,7 +38,7 @@ metadata:
     name: 'references.yaml', mimeType: 'application/yaml', buffer: Buffer.from(source),
   })
   await expect(page.locator('.resource-edge.explicit')).toHaveCount(3)
-  await page.getByRole('button', { name: 'Edge from /Pod/default/app to /ConfigMap/default/settings' }).click()
+  await page.getByRole('button', { name: 'Pod app to ConfigMap settings, explicit relationship' }).click()
   await expect(page.getByText('Why this relationship exists')).toBeVisible()
   await expect(page.locator('.edge-inspector')).toContainText('references ConfigMap')
 

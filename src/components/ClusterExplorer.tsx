@@ -511,7 +511,10 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       {helperState === 'unavailable' && (
         <div className="stale-banner" role="status">
           <AlertTriangle size={17} aria-hidden="true" />
-          <span>Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.</span>
+          <div className="helper-setup">
+            <span>Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.</span>
+            <p>With Docker, add <code>-e K8SCNVS_ENABLE_CLUSTER_HELPER=1</code> to your <code>docker run</code> command. From source, run <code>npm run cluster:dev</code>.</p>
+          </div>
         </div>
       )}
       <section className="cluster-connection" aria-label="Cluster connection">
@@ -527,6 +530,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
             <input
               ref={fileRef}
               className="visually-hidden"
+              tabIndex={-1}
               type="file"
               disabled={busy}
               accept=".yaml,.yml,.conf,.config"

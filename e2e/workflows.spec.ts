@@ -18,7 +18,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('breaks and repairs a Service selector', async ({ page }) => {
       await importManifest(page, 'testdata/selector-mismatch.yaml')
-      await expect(page.locator('.diagnostics-summary')).toContainText('1 warnings')
+      await expect(page.locator('.diagnostics-summary')).toContainText('1 warning')
       await expect(page.locator('.resource-edge.selector')).toHaveCount(0)
 
       await replaceInEditor(page, 'app: missing', 'app: storefront')

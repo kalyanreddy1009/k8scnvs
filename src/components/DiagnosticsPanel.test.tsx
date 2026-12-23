@@ -86,7 +86,7 @@ describe('DiagnosticsPanel', () => {
     const { panel, toggle } = renderExpandedPanel()
 
     expect(toggle).toHaveTextContent('0 errors')
-    expect(toggle).toHaveTextContent('1 warnings')
+    expect(toggle).toHaveTextContent('1 warning')
     expect(within(panel).getByText('warning', { exact: true })).toBeVisible()
     expect(within(panel).getByText(warning.message)).toBeVisible()
 

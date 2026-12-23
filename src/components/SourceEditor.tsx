@@ -8,12 +8,15 @@ import './monacoSetup'
 import { Code2, Plus } from 'lucide-react'
 import type { Diagnostic } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
+import { FileActions } from './FileActions'
+import { canTypeKey } from './keyPosition'
 import { defineThemes } from './monacoThemes'
 
 const EMPTY_DIAGNOSTICS: Diagnostic[] = []
+const TAB_KEY_SHORTCUT = /Mac/.test(navigator.platform) ? 'Ctrl+Shift+M' : 'Ctrl+M'
 
 const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
-  ariaLabel: 'Kubernetes YAML manifest editor',
+  ariaLabel: `Kubernetes YAML manifest editor. Press ${TAB_KEY_SHORTCUT} to let Tab leave the editor.`,
   automaticLayout: true,
   folding: true,
   foldingHighlight: true,
@@ -30,6 +33,9 @@ const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
   insertSpaces: true,
   wordWrap: 'off',
   fixedOverflowWidgets: true,
+  // Monaco sees plain YAML words as strings. Only schema keys are offered, never other words from the file.
+  quickSuggestions: { other: true, comments: false, strings: true },
+  wordBasedSuggestions: 'off',
   scrollbar: {
     verticalScrollbarSize: 10,
     horizontalScrollbarSize: 10,
@@ -41,8 +47,16 @@ function registerLanguageFeatures(instance: Monaco) {
   if (languageProvidersRegistered) return
   languageProvidersRegistered = true
   instance.languages.registerCompletionItemProvider('yaml', {
-    triggerCharacters: [' ', ':', '-'],
-    provideCompletionItems: async (model: monaco.editor.ITextModel, position: monaco.Position) => {
+    triggerCharacters: [' '],
+    provideCompletionItems: async (
+      model: monaco.editor.ITextModel,
+      position: monaco.Position,
+      context: monaco.languages.CompletionContext,
+    ) => {
+      const typed = model.getLineContent(position.lineNumber).slice(0, position.column - 1)
+      const spaceOnBlankLine = context.triggerKind === instance.languages.CompletionTriggerKind.TriggerCharacter && typed.trim() === ''
+      const linesAbove = model.getLinesContent().slice(0, position.lineNumber - 1)
+      if (spaceOnBlankLine || !canTypeKey(linesAbove, typed)) return { suggestions: [] }
       try {
         const { schemaCompletions } = await import('../schema/schema')
         const completions = await schemaCompletions(model.getValue(), model.getOffsetAt(position))
@@ -117,6 +131,10 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
     activateFile(nextId)
     document.getElementById(`file-tab-${nextId}`)?.focus()
   }
+
+  useEffect(() => {
+    document.getElementById(`file-tab-${activeFileId}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeFileId])
 
   const beforeMount = useCallback((instance: Monaco) => {
     defineThemes(instance)
@@ -219,7 +237,9 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         <button className="icon-button compact" type="button" onClick={newFile} aria-label="New YAML file" title="New YAML file">
           <Plus size={15} aria-hidden="true" />
         </button>
-        <span className="editor-mode">YAML · structural diagnostics</span>
+        <FileActions key={activeFileId} />
+        <span className="editor-mode">Checked as you type</span>
+        <span className="editor-tab-hint" aria-hidden="true"><kbd>{TAB_KEY_SHORTCUT}</kbd> lets Tab leave the editor</span>
       </div>
       <div
         className="monaco-host"
@@ -228,7 +248,8 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
         aria-labelledby={`file-tab-${activeFileId}`}
       >
         <Editor
-          path={`inmemory://k8scnvs-workspace/${activeFileId}/${fileName}`}
+          // Without the file name: a renamed file must keep its editor contents and undo history.
+          path={`inmemory://k8scnvs-workspace/${activeFileId}.yaml`}
           language="yaml"
           value={source}
           theme={theme === 'dark' ? 'k8scnvs-dark' : 'k8scnvs-light'}

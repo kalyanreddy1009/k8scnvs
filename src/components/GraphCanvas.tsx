@@ -14,6 +14,7 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
   ViewportPortal,
 } from '@xyflow/react'
@@ -45,6 +46,8 @@ import type {
   RelationshipType,
 } from '../core'
 import {
+  DEFAULT_SOURCE,
+  isBlankYaml,
   selectDisplayedGraph,
   useWorkspaceStore,
 } from '../store/workspace'
@@ -63,6 +66,15 @@ import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import '@xyflow/react/dist/style.css'
 
 const FIT_VIEW_PADDING = { top: 24, right: 24, bottom: 80, left: 24 }
+// Below this zoom, resource names are too small to read.
+const READABLE_ZOOM = 0.6
+const REVEAL_ZOOM = 0.9
+
+/** The minimap moves the canvas without a move event, so it is recognised by where the input lands. */
+function isInMinimap(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('.graph-minimap') !== null
+}
+
 const nodeTypes = { resource: ResourceNodeView }
 const edgeTypes = { resource: ResourceEdgeView }
 const categoryIcons: Record<ResourceCategory, LucideIcon> = {
@@ -330,6 +342,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
+  const nodesInitialized = useNodesInitialized()
+  const selectionSequence = useWorkspaceStore((state) => state.selectionSequence)
   const selectEdge = useWorkspaceStore((state) => state.selectEdge)
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
@@ -339,6 +353,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const [layoutError, setLayoutError] = useState<string | null>(null)
   const [layoutNonce, setLayoutNonce] = useState(0)
   const [query, setQuery] = useState('')
+  const blankProject = useWorkspaceStore((state) => state.files.length === 1 && isBlankYaml(state.source))
   const [highlightType, setHighlightType] = useState<RelationshipType | 'all'>('all')
   const [collapsedBoundaries, setCollapsedBoundaries] = useState<ReadonlySet<string>>(new Set())
   const viewGraph = useMemo(() => {
@@ -379,6 +394,14 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
   const fullLayoutRef = useRef(true)
   const layoutIsAutomaticRef = useRef(true)
   const canvasRef = useRef<HTMLDivElement | null>(null)
+  // Set once someone pans or zooms, so a resized canvas keeps their place instead of refitting.
+  const keepViewportRef = useRef(false)
+  const chosenInCanvasRef = useRef(false)
+  // A resize during a layout waits for it, or the canvas would fit the diagram without its new resources.
+  const layoutRunningRef = useRef(false)
+  const resizedDuringLayoutRef = useRef(false)
+  // The resource last chosen elsewhere on the page. It stays in view through resizes and layouts until someone moves the canvas.
+  const revealedNodeRef = useRef<string | null>(null)
   const topologyKey = useMemo(
     () => topologyFor(viewGraph.nodes, viewGraph.edges),
     [viewGraph],
@@ -391,6 +414,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     [viewGraph.nodes, viewMode, collapsedBoundaries],
   )
   const edges = useMemo<CanvasEdge[]>(() => {
+    const names = new Map(viewGraph.nodes.map((node) => [node.id, `${node.kind} ${node.name}`]))
     return viewGraph.edges.flatMap((relationship) => {
       if (collapsedIds.has(relationship.source) || collapsedIds.has(relationship.target)) return []
       return [{
@@ -401,6 +425,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         data: { relationship, labelOffset: labelOffsets.get(relationship.id) ?? 0, highlightType: highlightType === 'all' ? undefined : highlightType },
         selected: relationship.id === selectedEdgeId,
         interactionWidth: 24,
+        ariaLabel: `${names.get(relationship.source) ?? relationship.source} to ${names.get(relationship.target) ?? relationship.target}, ${relationship.type} relationship`,
         ariaRole: 'button',
         domAttributes: {
           tabIndex: 0,
@@ -422,7 +447,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         },
       }]
     })
-  }, [viewGraph.edges, collapsedIds, selectedEdgeId, labelOffsets, selectEdge, theme, highlightType])
+  }, [viewGraph, collapsedIds, selectedEdgeId, labelOffsets, selectEdge, theme, highlightType])
 
   useEffect(() => {
     graphRef.current = viewGraph
@@ -529,6 +554,24 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     [],
   )
 
+  /** Brings a resource chosen elsewhere on the page into view, at a size that can be read. */
+  const revealNode = useCallback((nodeId: string) => {
+    const node = reactFlow.getNode(nodeId)
+    const canvas = canvasRef.current?.getBoundingClientRect()
+    if (!node || !canvas) return
+    const zoom = reactFlow.getZoom()
+    const height = nodeHeight(node.data.resource)
+    const start = reactFlow.flowToScreenPosition(node.position)
+    const end = reactFlow.flowToScreenPosition({ x: node.position.x + NODE_WIDTH, y: node.position.y + height })
+    const inView = start.x >= canvas.left && start.y >= canvas.top && end.x <= canvas.right && end.y <= canvas.bottom
+    keepViewportRef.current = true
+    if (inView && zoom >= READABLE_ZOOM) return
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+    void reactFlow.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + height / 2, {
+      zoom: zoom >= READABLE_ZOOM ? zoom : REVEAL_ZOOM, duration,
+    })
+  }, [reactFlow])
+
   useEffect(() => {
     const resetLayout = previousResetSequenceRef.current !== layoutResetSequence
     if (resetLayout) {
@@ -578,6 +621,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     const resourcesToLayout = fullLayout
       ? currentGraph.nodes
       : currentGraph.nodes.filter((resource) => newIds.has(resource.id))
+    layoutRunningRef.current = true
     setLayoutStatus('loading')
     setLayoutError(null)
     const layoutJob = runLayout({
@@ -650,6 +694,11 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
         if (fullLayout || resetLayout) {
           frame = window.requestAnimationFrame(() => {
             if (cancelled || requestVersion !== layoutVersionRef.current) return
+            if (revealedNodeRef.current) {
+              revealNode(revealedNodeRef.current)
+              return
+            }
+            keepViewportRef.current = false
             const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
             void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
           })
@@ -670,7 +719,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       layoutJob.cancel()
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout, graph.nodes.length])
+  }, [topologyKey, layoutNonce, reactFlow, layoutResetSequence, saveLayout, graph.nodes.length, revealNode])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
@@ -683,12 +732,56 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     saveLayout({ ...useWorkspaceStore.getState().layout, ...Object.fromEntries(moved) })
   }, [saveLayout])
 
+  useEffect(() => {
+    const chosenInCanvas = chosenInCanvasRef.current
+    chosenInCanvasRef.current = false
+    revealedNodeRef.current = chosenInCanvas ? null : selectedNodeId
+    if (revealedNodeRef.current) revealNode(revealedNodeRef.current)
+  }, [selectedNodeId, selectionSequence, revealNode])
+
+  // A new project's nodes arrive after its layout, and React Flow fits them once by itself. Reveal after that.
+  useEffect(() => {
+    if (!nodesInitialized) return
+    const frame = window.requestAnimationFrame(() => {
+      if (revealedNodeRef.current) revealNode(revealedNodeRef.current)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [nodesInitialized, revealNode])
+
+  const keepPlace = useCallback(() => {
+    keepViewportRef.current = true
+    revealedNodeRef.current = null
+  }, [])
+
   const handleFit = useCallback(() => {
+    keepViewportRef.current = false
+    revealedNodeRef.current = null
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 0
       : 150
     void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
   }, [reactFlow])
+
+  const fitAfterResize = useCallback(() => {
+    if (revealedNodeRef.current) {
+      revealNode(revealedNodeRef.current)
+      return
+    }
+    if (keepViewportRef.current) return
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
+    void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
+  }, [reactFlow, revealNode])
+
+  useEffect(() => {
+    if (layoutStatus === 'loading') return
+    layoutRunningRef.current = false
+    if (!resizedDuringLayoutRef.current) return
+    const frame = window.requestAnimationFrame(() => {
+      resizedDuringLayoutRef.current = false
+      fitAfterResize()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [layoutStatus, fitAfterResize])
 
   useEffect(() => {
     const element = canvasRef.current
@@ -697,8 +790,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
     const observer = new ResizeObserver(() => {
       window.cancelAnimationFrame(frame)
       frame = window.requestAnimationFrame(() => {
-        const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
-        void reactFlow.fitView({ padding: FIT_VIEW_PADDING, duration, maxZoom: 1.1 })
+        if (layoutRunningRef.current) resizedDuringLayoutRef.current = true
+        else fitAfterResize()
       })
     })
     observer.observe(element)
@@ -706,7 +799,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       observer.disconnect()
       window.cancelAnimationFrame(frame)
     }
-  }, [reactFlow])
+  }, [fitAfterResize])
 
   return (
     <section className="graph-panel" aria-label="Architecture graph">
@@ -752,6 +845,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               type="button"
               onClick={() => {
                 fullLayoutRef.current = true
+                revealedNodeRef.current = null
                 layoutIsAutomaticRef.current = false
                 draggedSinceLayoutRef.current = new Map()
                 setLayoutNonce((value) => value + 1)
@@ -764,7 +858,12 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           </div>
         </div>
       </div>
-      <div className="graph-canvas" ref={canvasRef}>
+      <div
+        className="graph-canvas"
+        ref={canvasRef}
+        onPointerDownCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
+        onWheelCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
+      >
         <ReactFlow<CanvasNode, CanvasEdge>
           // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
           panActivationKeyCode={null}
@@ -773,6 +872,10 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
+          onMoveStart={(event) => {
+            // Moves made by code arrive without an event.
+            if (event) keepPlace()
+          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return
             const nodeElement = event.target instanceof HTMLElement
@@ -781,11 +884,14 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
             const nodeId = nodeElement?.getAttribute('data-id')
             if (nodeId) {
               event.preventDefault()
+              chosenInCanvasRef.current = true
               selectNode(nodeId)
             }
           }}
           onNodeClick={(event, node) => {
-            if (!event.ctrlKey && !event.metaKey) selectNode(node.id)
+            if (event.ctrlKey || event.metaKey) return
+            chosenInCanvasRef.current = true
+            selectNode(node.id)
           }}
           onEdgeClick={(_, edge) => selectEdge(edge.id)}
           onPaneClick={clearSelection}
@@ -849,7 +955,25 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
           <div className="graph-state explicit-state">
             <Network size={24} aria-hidden="true" />
             <strong>{graph.nodes.length > 0 ? 'No resources match this view or filter' : 'No resources to display'}</strong>
-            <span>{graph.nodes.length > 0 ? 'Clear the filter or choose another view.' : 'Add valid Kubernetes YAML to build the architecture.'}</span>
+            {graph.nodes.length > 0 ? (
+              <>
+                <span>Clear the filter or choose another view.</span>
+                <button className="button secondary" type="button" onClick={() => { setQuery(''); setViewMode('application') }}>
+                  Show all resources
+                </button>
+              </>
+            ) : (
+              <>
+                <span>{blankProject
+                  ? 'Write YAML in the editor, import your files, or start from a working example.'
+                  : 'Add valid Kubernetes YAML to build the architecture.'}</span>
+                {blankProject && (
+                  <button className="button primary" type="button" onClick={() => useWorkspaceStore.getState().setSource(DEFAULT_SOURCE)}>
+                    Start with an example
+                  </button>
+                )}
+              </>
+            )}
           </div>
         )}
         {layoutStatus === 'error' && (
@@ -862,6 +986,7 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
               type="button"
               onClick={() => {
                 fullLayoutRef.current = true
+                revealedNodeRef.current = null
                 layoutIsAutomaticRef.current = false
                 draggedSinceLayoutRef.current = new Map()
                 setLayoutNonce((value) => value + 1)

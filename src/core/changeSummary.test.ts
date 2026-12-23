@@ -72,7 +72,7 @@ describe('configuration change summaries', () => {
   it('distinguishes no semantic change and validation changes', () => {
     const before = analyzeManifest(source())
     const same = summarizeConfigurationChange(before, analyzeManifest(source()))
-    expect(same.headline).toContain('No graph semantics changed')
+    expect(same.headline).toContain('No changes to the graph')
     expect(same.modifiedNodeIds).toEqual([])
     const invalid = summarizeConfigurationChange(before, analyzeManifest('kind: Pod\nmetadata: [broken'))
     expect(invalid.headline).toContain('validation')

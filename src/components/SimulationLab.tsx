@@ -17,6 +17,7 @@ const scenarios: Array<{ id: SimulationScenario; label: string }> = [
 ]
 
 function SimulationGraph({ result }: { result: SimulationResult }) {
+  const labels = new Map(result.graph.nodes.map((node) => [node.id, `${node.kind} ${node.name}`]))
   return (
     <section className="simulation-graph" aria-label={`${result.label} graph`} tabIndex={0}>
       <h3>{result.label} graph</h3>
@@ -30,7 +31,7 @@ function SimulationGraph({ result }: { result: SimulationResult }) {
       </div>
       <h4>Relationships</h4>
       <ul>
-        {result.graph.edges.map((edge) => <li key={edge.id}>{edge.type}: {edge.source} → {edge.target}</li>)}
+        {result.graph.edges.map((edge) => <li key={edge.id}>{labels.get(edge.source) ?? edge.source} → {labels.get(edge.target) ?? edge.target} <span>({edge.type})</span></li>)}
       </ul>
     </section>
   )
@@ -40,7 +41,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
   const analysis = useWorkspaceStore((state) => state.currentAnalysis ?? state.lastValidAnalysis)
   const [scenario, setScenario] = useState<SimulationScenario>('scaling')
   const [resourceId, setResourceId] = useState('')
-  const [replicas, setReplicas] = useState(2)
+  const [replicasText, setReplicasText] = useState('2')
   const [showEditor, setShowEditor] = useState(false)
   const resources = useMemo(() => {
     if (!analysis) return []
@@ -58,7 +59,13 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
     if (!isCurrentAnalysis(analysis)) return { error: 'Current YAML is invalid or stale. Repair it before running a simulation.' }
     try {
       let input: SimulationInput
-      if (scenario === 'scaling') input = { scenario, resourceId: selectedResourceId, replicas }
+      if (scenario === 'scaling') {
+        const replicas = replicasText.trim() === '' ? Number.NaN : Number(replicasText)
+        if (!Number.isInteger(replicas) || replicas < 0 || replicas > 100) {
+          return { error: 'Enter a whole number of replicas from 0 to 100.' }
+        }
+        input = { scenario, resourceId: selectedResourceId, replicas }
+      }
       else if (scenario === 'pod-failure') input = { scenario, resourceId: selectedResourceId }
       else if (scenario === 'configuration-errors') input = { scenario }
       else input = { scenario, resourceId: selectedResourceId || undefined }
@@ -66,14 +73,14 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Simulation could not run.' }
     }
-  }, [analysis, scenario, selectedResourceId, replicas])
+  }, [analysis, scenario, selectedResourceId, replicasText])
   const result = outcome.result
 
   return (
     <main className="simulation-lab" aria-label="Simulation Lab">
       <header className="lab-heading">
         <div>
-          <span className="eyebrow">Pure functions · read-only source</span>
+          <span className="eyebrow">What-if scenarios · your YAML stays unchanged</span>
           <h1><Activity size={24} aria-hidden="true" /> Simulation Lab</h1>
         </div>
         <button className="button secondary compact-button" type="button" onClick={() => setShowEditor((current) => !current)}>
@@ -86,7 +93,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
           <select value={scenario} onChange={(event) => {
             setScenario(event.target.value as SimulationScenario)
             setResourceId('')
-            setReplicas(2)
+            setReplicasText('2')
           }}>
             {scenarios.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
           </select>
@@ -101,7 +108,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
         )}
         {scenario === 'scaling' && (
           <label>Desired replicas
-            <input type="number" min={0} max={100} value={replicas} onChange={(event) => setReplicas(event.target.valueAsNumber)} />
+            <input type="number" min={0} max={100} value={replicasText} onChange={(event) => setReplicasText(event.target.value)} />
           </label>
         )}
       </div>

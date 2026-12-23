@@ -8,6 +8,7 @@ import {
   Info,
 } from 'lucide-react'
 import type { Diagnostic } from '../core'
+import { focusYamlEditor } from './focusYamlEditor'
 import {
   selectDisplayedGraph,
   useWorkspaceStore,
@@ -19,8 +20,14 @@ function DiagnosticIcon({ severity }: { severity: Diagnostic['severity'] }) {
   return <Info size={15} aria-hidden="true" />
 }
 
-export function DiagnosticsPanel() {
+/** `openRequest` goes up by one each time something else on the page asks to show the list. */
+export function DiagnosticsPanel({ openRequest = 0 }: { openRequest?: number }) {
   const [expanded, setExpanded] = useState(false)
+  const [handledRequest, setHandledRequest] = useState(openRequest)
+  if (openRequest !== handledRequest) {
+    setHandledRequest(openRequest)
+    setExpanded(true)
+  }
   const analysis = useWorkspaceStore((state) => state.currentAnalysis)
   const schemaDiagnostics = useWorkspaceStore((state) => state.schemaDiagnostics)
   const graph = useWorkspaceStore(selectDisplayedGraph)
@@ -64,10 +71,10 @@ export function DiagnosticsPanel() {
           )}
           <strong>Diagnostics</strong>
           <span className={errors > 0 ? 'error-copy' : ''}>
-            {errors} errors
+            {errors} {errors === 1 ? 'error' : 'errors'}
           </span>
           <span className={warnings > 0 ? 'warning-copy' : ''}>
-            {warnings} warnings
+            {warnings} {warnings === 1 ? 'warning' : 'warnings'}
           </span>
         </button>
         <div className="resource-counts" aria-live="polite">
@@ -96,14 +103,15 @@ export function DiagnosticsPanel() {
                   <button
                     className="source-location-button"
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       revealLocation(
                         diagnostic.line!,
                         diagnostic.column,
                         diagnostic.resourceId,
                         diagnostic.file,
                       )
-                    }
+                      focusYamlEditor()
+                    }}
                   >
                     {`${diagnostic.file ?? 'manifest'}:${diagnostic.line}`}
                   </button>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftOpen } from 'lucide-react'
+import { focusYamlEditor } from './components/focusYamlEditor'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
 import { ChangeSummaryNotice } from './components/ChangeSummaryNotice'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -10,10 +11,9 @@ import { NavigationRail } from './components/NavigationRail'
 import type { ProductDestination } from './components/NavigationRail'
 import { ProjectExplorer } from './components/ProjectExplorer'
 import { TopBar } from './components/TopBar'
+import { WorkbenchBanner } from './components/WorkbenchBanner'
 import {
-  selectDisplayedGraph,
   selectNotSavedSecretFiles,
-  selectShowingLastValid,
   useWorkspaceStore,
 } from './store/workspace'
 
@@ -42,13 +42,6 @@ export default function App() {
   const activeVariantId = useWorkspaceStore((state) => state.activeVariantId)
   const projectId = useWorkspaceStore((state) => state.projectId)
   const analyzeNow = useWorkspaceStore((state) => state.analyzeNow)
-  const showingLastValid = useWorkspaceStore(selectShowingLastValid)
-  const diagnosticCount = useWorkspaceStore(
-    (state) => state.currentAnalysis?.diagnostics.length ?? 0,
-  )
-  const noValidConfiguration = useWorkspaceStore(
-    (state) => state.currentAnalysis !== null && !state.currentAnalysis.valid && selectDisplayedGraph(state).nodes.length === 0,
-  )
   const clearSelection = useWorkspaceStore((state) => state.clearSelection)
   const dirty = useWorkspaceStore((state) => state.dirty)
   const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
@@ -69,6 +62,7 @@ export default function App() {
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectionKey = `${selectedNodeId ?? ''}|${selectedEdgeId ?? ''}`
   const [destination, setDestination] = useState<ProductDestination>('architecture')
+  const [problemsRequest, setProblemsRequest] = useState(0)
   const [helmVisited, setHelmVisited] = useState(false)
   const returnVariantId = useRef<string | null>(null)
 
@@ -146,6 +140,12 @@ export default function App() {
   }, [hasInspector, clearSelection, selectionKey])
 
   useEffect(() => {
+    // Narrow layouts stack the inspector under the editor, where a new selection would go unseen.
+    if (!hasInspector || !window.matchMedia?.('(max-width: 900px)').matches) return
+    document.querySelector('.workspace > .inspector')?.scrollIntoView?.({ block: 'nearest' })
+  }, [hasInspector, selectionKey])
+
+  useEffect(() => {
     const dialog = explorerDialogRef.current
     if (!dialog) return
     if (mobileExplorerOpen) {
@@ -191,11 +191,17 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {destination === 'architecture' && (
+        <button className="skip-link" type="button" onClick={focusYamlEditor}>
+          Skip to YAML editor
+        </button>
+      )}
       <TopBar
         theme={theme}
         onToggleTheme={() =>
           setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
         }
+        acceptsDrops={destination === 'architecture'}
         onOpenExplorer={() => setMobileExplorerOpen(true)}
         explorerTriggerRef={explorerTriggerRef}
       />
@@ -204,28 +210,11 @@ export default function App() {
         {destination === 'architecture' ? (
         <main className="workbench" aria-label="k8scnvs architecture workbench">
           <ErrorBoundary>
-            {showingLastValid && (
-              <div className="stale-banner" role="alert">
-                <AlertTriangle size={17} aria-hidden="true" />
-                <div>
-                  <strong>Showing last valid configuration</strong>
-                  <span>
-                    The current YAML has {diagnosticCount}{' '}
-                    {diagnosticCount === 1 ? 'diagnostic' : 'diagnostics'}. The graph and inspector are retained while you fix it.
-                  </span>
-                </div>
-              </div>
-            )}
-            {noValidConfiguration && (
-              <div className="stale-banner" role="alert">
-                <AlertTriangle size={17} aria-hidden="true" />
-                <div>
-                  <strong>No valid configuration yet</strong>
-                  <span>The imported file has no valid Kubernetes documents. Fix the current YAML to build a graph.</span>
-                </div>
-              </div>
-            )}
-            <ChangeSummaryNotice />
+            <WorkbenchBanner
+              onShowProblems={() => setProblemsRequest((count) => count + 1)}
+              onOpenHelm={() => navigate('helm')}
+            />
+            <ChangeSummaryNotice listRemoved={false} />
             <div
               className={`workspace${explorerCollapsed ? ' explorer-collapsed' : ''}${hasInspector ? ' inspector-open' : ''}`}
             >
@@ -257,9 +246,11 @@ export default function App() {
               className="mobile-explorer-dialog"
               aria-label="Project and resource explorer"
             >
-              <ProjectExplorer onCollapse={() => setMobileExplorerOpen(false)} />
+              {mobileExplorerOpen && (
+                <ProjectExplorer onCollapse={() => setMobileExplorerOpen(false)} onChoose={() => setMobileExplorerOpen(false)} />
+              )}
             </dialog>
-            <DiagnosticsPanel />
+            <DiagnosticsPanel openRequest={problemsRequest} />
           </ErrorBoundary>
         </main>
         ) : destination === 'helm' ? null : destination === 'cluster' ? (

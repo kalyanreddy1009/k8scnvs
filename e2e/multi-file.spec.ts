@@ -55,7 +55,7 @@ test('multi-file tabs connect resources and preserve the graph viewport', async 
   await page.getByRole('tab', { name: /untitled-1\.yaml/ }).click()
   await replaceInEditor(page, 'app: storefront', 'app: missing')
   await expect(page.locator('.resource-edge.selector')).toHaveCount(0)
-  await expect(page.locator('.diagnostics-summary')).toContainText('1 warnings')
+  await expect(page.locator('.diagnostics-summary')).toContainText('1 warning')
   await analyzeAccessibility(page)
 })
 

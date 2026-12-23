@@ -114,6 +114,8 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
   }
 
   function resetProgress(lessonToReset?: string) {
+    const hasProgress = Object.values(progress.lessons).some((entry) => entry.completedParts.length > 0)
+    if (!lessonToReset && hasProgress && !window.confirm('Reset progress in every lesson? This cannot be undone.')) return
     try {
       resetLearningProgress(projectId, lessonToReset, lessonCatalog)
       setProgress(loadLearningProgress(projectId, lessonCatalog))
@@ -144,7 +146,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
     <main className="learning-lab" aria-label="Learning Lab">
       <header className="lab-heading">
         <div>
-          <span className="eyebrow">Guided by the real resource engine</span>
+          <span className="eyebrow">Lessons with live diagrams</span>
           <h1><GraduationCap size={24} aria-hidden="true" /> Learning Lab</h1>
         </div>
         <button className="button secondary compact-button" type="button" onClick={() => resetProgress()}>
@@ -277,7 +279,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
             <button className="button secondary" type="button" onClick={() => markComplete(activePart)} disabled={completedParts.includes(activePart)}>
               {completedParts.includes(activePart) ? 'Part complete' : 'Mark part complete'}
             </button>
-            <span>Progress saves only lesson, part, and answer IDs.</span>
+            <span>Progress is saved only in this browser.</span>
           </div>
         </section>
 
@@ -288,8 +290,8 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
           {!showDiagram && !showEditor && !(activeLessonId === lesson.id && activePart === 'resources') && (
             <div className="lesson-placeholder">
               <GraduationCap size={28} aria-hidden="true" />
-              <h3>{activeLessonId === lesson.id ? 'Lesson ready' : 'Start with the real engine'}</h3>
-              <p>{activeLessonId === lesson.id ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'Start or resume this lesson to load its dedicated YAML variant. Your Architecture Studio variant is preserved.'}</p>
+              <h3>{activeLessonId === lesson.id ? 'Lesson ready' : 'Start the lesson to try it yourself'}</h3>
+              <p>{activeLessonId === lesson.id ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'The lesson opens its own example YAML and live diagram. Your project stays as you left it.'}</p>
             </div>
           )}
         </section>

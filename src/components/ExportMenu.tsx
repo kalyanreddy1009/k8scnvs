@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { FileOutput } from 'lucide-react'
 import { downloadBlob, downloadJson } from '../exporters/download'
 import { createInventoryReport, createLearningProgressReport, createRelationshipReport, projectContainsSecrets } from '../exporters/reports'
 import { lessonCatalog } from '../learning/catalog'
@@ -19,12 +19,34 @@ export function ExportMenu({ theme, onNotice }: {
   onNotice: (notice: string | null) => void
 }) {
   const detailsRef = useRef<HTMLDetailsElement>(null)
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const hasGraph = useWorkspaceStore((state) => (state.lastValidAnalysis?.graph.nodes.length ?? 0) > 0)
 
   function close() {
     detailsRef.current?.removeAttribute('open')
   }
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !detailsRef.current?.contains(event.target)) close()
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // Capture and stop: Escape closes the menu first, and only then the inspector.
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      detailsRef.current?.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', closeOutside, true)
+    document.addEventListener('keydown', closeOnEscape, true)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true)
+      document.removeEventListener('keydown', closeOnEscape, true)
+    }
+  }, [open])
 
   function exportReport(kind: 'inventory' | 'relationships' | 'project' | 'learning') {
     close()
@@ -89,9 +111,9 @@ export function ExportMenu({ theme, onNotice }: {
   }
 
   return (
-    <details ref={detailsRef} className="export-menu">
-      <summary className="button secondary" aria-label="Export project and diagram" aria-busy={busy}>
-        <Download size={15} aria-hidden="true" />
+    <details ref={detailsRef} className="export-menu" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="button secondary" aria-label="Export project and diagram" title="Export" aria-busy={busy}>
+        <FileOutput size={15} aria-hidden="true" />
         <span>{busy ? 'Exporting…' : 'Export'}</span>
       </summary>
       <div className="export-menu-items" aria-label="Export formats">

@@ -50,6 +50,10 @@ This is the reference for every area of k8scnvs. If you are new, start with the 
 
 Multi-document YAML and `List` kinds are supported. If you have unsaved changes, or a Secret file that is not saved, k8scnvs asks before replacing them. If the workspace changes while a file is being read, the import is cancelled and your newer edits are kept.
 
+You can also drop `.yaml`, `.yml` or `.zip` files anywhere on the Architecture page. kubeconfig files are refused, because they hold cluster credentials.
+
+After an import replaces your own work, the message offers **Undo import**. It stays available until you edit the imported files or close the message.
+
 Failed imports keep your current graph.
 
 Limits for folders and ZIP files (from `src/ingestion/archives.ts`):
@@ -116,6 +120,7 @@ The editor is Monaco with YAML support: syntax highlighting, folding, find and r
 - Analysis re-runs shortly after you stop typing.
 - Invalid YAML keeps the last valid graph with the banner "Showing last valid configuration". Valid files stay current next to invalid ones.
 - When the document changes the graph, a "what changed" summary compares the previous and next graph. It lists field paths, never scalar values.
+- The buttons beside the tabs add, rename and delete files. Deleting asks first and cannot be undone; a project always keeps at least one file.
 - Tabs along the top of the editor switch files. A "Not saved" label marks a Secret file that will not persist.
 
 ![Validation in the editor](media/editor-validation.png)
@@ -328,7 +333,9 @@ k8scnvs defines a small set. The editor also has Monaco's standard keys.
 
 | Keys | Where | Action |
 | --- | --- | --- |
-| Tab / Shift+Tab | everywhere | Move focus. Nodes and edges are focusable. |
+| Tab / Shift+Tab | everywhere | Move focus. Nodes and edges are focusable. The first stop on the Architecture page is **Skip to YAML editor**. |
+| Ctrl+Space | editor | Suggest field names. They also appear as you type. Enter or Tab accepts one; Escape closes the list. |
+| Ctrl+M (Ctrl+Shift+M on Mac) | editor | Switch Tab between indenting and leaving the editor. |
 | Enter or Space | focused node or edge | Select it and open the inspector. |
 | Escape | inspector open | Close the inspector and return focus. |
 | Escape | mobile explorer open | Close the explorer. |

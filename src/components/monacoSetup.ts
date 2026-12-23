@@ -8,6 +8,7 @@ import 'monaco-editor/editor/contrib/find/browser/findController.js'
 import 'monaco-editor/editor/contrib/folding/browser/folding.js'
 import 'monaco-editor/editor/contrib/format/browser/formatActions.js'
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js'
+import 'monaco-editor/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.js'
 import 'monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js'
 // shortcut: Vite 8 cannot resolve Monaco's package-export worker path; revisit the package import when fixed upstream.
 import EditorWorker from '../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker'

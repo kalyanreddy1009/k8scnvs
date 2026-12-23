@@ -93,7 +93,7 @@ export function simulateScaling(analysis: AnalysisResult, resourceId: string, re
     },
     {
       id: 'service-selection', title: 'Service selection', status: 'expected',
-      explanation: `Selector relationships are recomputed from the simulated Pod templates. ${deltaText(afterSelectorEdges - beforeSelectorEdges, 'selector relationship', 'selector relationships')}.`,
+      explanation: `Selector relationships are recomputed from the simulated Pod templates. This change ${deltaText(afterSelectorEdges - beforeSelectorEdges, 'selector relationship', 'selector relationships')}.`,
       evidence: [`Service selector edges: ${beforeSelectorEdges} → ${afterSelectorEdges}`],
     },
     {

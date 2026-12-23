@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
+import { availableName } from './projectNames'
 import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 
 export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const projectId = useWorkspaceStore((state) => state.projectId)
   const projectName = useWorkspaceStore((state) => state.projectName)
   const availableProjects = useWorkspaceStore((state) => state.availableProjects)
   const variants = useWorkspaceStore((state) => state.variants)
@@ -52,6 +54,8 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
     }
   }
 
+  const otherProjectNames = availableProjects.filter((project) => project.id !== projectId).map((project) => project.name)
+
   return (
     <dialog
       className="project-dialog"
@@ -75,10 +79,10 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
         <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy} />
       </label>
       <div className="dialog-actions">
-        <button className="button secondary" type="button" disabled={busy || !name.trim()} onClick={() => renameProject(name)}>
+        <button className="button secondary" type="button" disabled={busy || !name.trim()} onClick={() => renameProject(availableName(name, otherProjectNames))}>
           Rename current project
         </button>
-        <button className="button primary" type="button" disabled={busy || !name.trim()} onClick={() => { if (confirmProjectLeave()) void run(() => createProject(name), true) }}>
+        <button className="button primary" type="button" disabled={busy || !name.trim()} onClick={() => { if (confirmProjectLeave()) void run(() => createProject(availableName(name, [projectName, ...otherProjectNames])), true) }}>
           <Plus size={15} aria-hidden="true" /> Create new project
         </button>
       </div>
@@ -90,9 +94,11 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
             {availableProjects.map((project) => (
               <div className="saved-project-row" key={project.id}>
                 <span>{project.name}</span>
-                <button className="button secondary compact-button" type="button" disabled={busy} onClick={() => { if (confirmProjectLeave()) void run(() => openProject(project.id), true) }}>
-                  Open {project.name}
-                </button>
+                {project.id === projectId ? <span className="current-project">Open now</span> : (
+                  <button className="button secondary compact-button" type="button" disabled={busy} onClick={() => { if (confirmProjectLeave()) void run(() => openProject(project.id), true) }}>
+                    Open {project.name}
+                  </button>
+                )}
                 <button
                   className="icon-button compact"
                   type="button"

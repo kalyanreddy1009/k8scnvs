@@ -43,7 +43,6 @@ export function NavigationRail({ destination, onNavigate }: {
                 type="button"
                 aria-label={label}
                 aria-current={active ? 'page' : undefined}
-                title={label}
                 onClick={() => onNavigate(id)}
               >
                 <Icon size={19} strokeWidth={1.7} aria-hidden="true" />
@@ -58,7 +57,6 @@ export function NavigationRail({ destination, onNavigate }: {
           className="rail-button settings-button"
           type="button"
           aria-label="About k8scnvs"
-          title="About k8scnvs"
           onClick={() => setAboutOpen(true)}
         >
           <Info size={19} strokeWidth={1.7} aria-hidden="true" />

@@ -262,7 +262,7 @@ export function summarizeConfigurationChange(
     ? capitalize(changes.join('; '))
     : totalsChanged
       ? 'Expected workload totals changed'
-      : 'No graph semantics changed'
+      : 'No changes to the graph'
   const headline = `${changeHeadline}${next.valid ? '' : '; validation failed'}`
 
   return {

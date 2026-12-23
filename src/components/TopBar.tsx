@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { startTransition, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { ChangeEvent, RefObject } from 'react'
 import {
   Box,
@@ -13,132 +13,58 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
+import { useWorkspaceStore } from '../store/workspace'
+import type { FilesSnapshot } from '../store/workspace'
 import { ProjectDialog } from './ProjectDialog'
 import { ExportMenu } from './ExportMenu'
+import { FileDropZone } from './FileDropZone'
+import { filesKey, useManifestImport } from './useManifestImport'
+import type { ImportUndo, TopBarNotice } from './useManifestImport'
 import { downloadBlob } from '../exporters/download'
 import { sourceMayContainSecret } from '../persistence/secrets'
-
-const MAX_FILE_SIZE = 1024 * 1024
 
 interface TopBarProps {
   theme: 'dark' | 'light'
   onToggleTheme: () => void
+  /** Only true where dropped files belong in the project: never on pages that take credentials. */
+  acceptsDrops?: boolean
   onOpenExplorer?: () => void
   explorerTriggerRef?: RefObject<HTMLButtonElement | null>
 }
 
-export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRef }: TopBarProps) {
+export function TopBar({ theme, onToggleTheme, acceptsDrops = false, onOpenExplorer, explorerTriggerRef }: TopBarProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
   const zipInputRef = useRef<HTMLInputElement>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState<TopBarNotice | null>(null)
+  // Kept apart from the notice, so a later message about something else does not take Undo away.
+  const [undo, setUndo] = useState<ImportUndo | null>(null)
   const [projectsOpen, setProjectsOpen] = useState(false)
   const fileName = useWorkspaceStore((state) => state.fileName)
   const projectName = useWorkspaceStore((state) => state.projectName)
-  const workspaceRevision = useWorkspaceStore((state) => state.workspaceRevision)
   const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
-  const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
-  const importSource = useWorkspaceStore((state) => state.importSource)
-  const importFiles = useWorkspaceStore((state) => state.importFiles)
   const source = useWorkspaceStore((state) => state.source)
-  const dirty = useWorkspaceStore((state) => state.dirty)
   const markSaved = useWorkspaceStore((state) => state.markSaved)
 
-  function workspaceChangedSince(revision: number): boolean {
-    if (useWorkspaceStore.getState().workspaceRevision === revision) return false
-    setNotice('Import cancelled because the workspace changed while reading. Your newer edits were preserved; retry the import.')
-    return true
+  const showNotice = useCallback((next: TopBarNotice | null) => {
+    setNotice(next)
+    if (next?.undo) setUndo(next.undo)
+  }, [])
+  const { importing, importYaml, importFiles, importZip, importDropped } = useManifestImport(showNotice)
+  const setNoticeText = useCallback((text: string | null) => setNotice(text === null ? null : { text }), [])
+  const canUndo = useWorkspaceStore((state) => undo !== null && filesKey(state) === undo.importedKey)
+
+  function chooseFiles(event: ChangeEvent<HTMLInputElement>, importChosen: (files: File[]) => Promise<void>) {
+    const chosen = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (chosen.length > 0) void importChosen(chosen)
   }
 
-  async function handleImport(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    const revision = workspaceRevision
-
-    if (!/\.ya?ml$/i.test(file.name)) {
-      setNotice('Choose a .yaml or .yml file.')
-      return
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      setNotice('Import is limited to YAML files of 1 MiB or less.')
-      return
-    }
-    if ((dirty || secretNotSaved) && !window.confirm(`Replace unsaved changes with ${file.name}?`)) {
-      return
-    }
-
-    setImporting(true)
-    setNotice(null)
-    try {
-      const text = await file.text()
-      if (workspaceChangedSince(revision)) return
-      startTransition(() => importSource(file.name, text))
-    } catch (error) {
-      setNotice(
-        error instanceof Error
-          ? `Could not read ${file.name}: ${error.message}`
-          : `Could not read ${file.name}.`,
-      )
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  async function handleFolderImport(event: ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    if (selected.length === 0) return
-    const revision = workspaceRevision
-    if ((dirty || secretNotSaved) && !window.confirm('Replace unsaved changes with this folder?')) return
-    setImporting(true)
-    setNotice(null)
-    try {
-      const { readFolderFiles } = await import('../ingestion/archives')
-      const files = await readFolderFiles(selected)
-      if (workspaceChangedSince(revision)) return
-      startTransition(() => importFiles(files))
-      setNotice(`Imported ${files.length} YAML files from the folder.`)
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not import the folder.')
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  async function handleZipImport(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    const revision = workspaceRevision
-    if (!/\.zip$/i.test(file.name)) {
-      setNotice('Choose a .zip archive.')
-      return
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setNotice('ZIP archive: compressed input exceeds 10 MiB.')
-      return
-    }
-    if ((dirty || secretNotSaved) && !window.confirm(`Replace unsaved changes with ${file.name}?`)) return
-    setImporting(true)
-    setNotice(null)
-    try {
-      const [{ readZipArchive }, bytes] = await Promise.all([
-        import('../ingestion/archives'),
-        file.arrayBuffer(),
-      ])
-      const files = await readZipArchive(new Uint8Array(bytes))
-      if (workspaceChangedSince(revision)) return
-      startTransition(() => importFiles(files))
-      setNotice(`Imported ${files.length} YAML files from ${file.name}.`)
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : `Could not import ${file.name}.`)
-    } finally {
-      setImporting(false)
-    }
+  function undoImport(snapshot: FilesSnapshot) {
+    useWorkspaceStore.getState().restoreFiles(snapshot)
+    setUndo(null)
+    setNotice({ text: 'Import undone. Your previous files are back.' })
   }
 
   function handleDownload() {
@@ -153,11 +79,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
       )
       markSaved()
     } catch (error) {
-      setNotice(
-        error instanceof Error
-          ? `Download failed: ${error.message}`
-          : 'Download failed.',
-      )
+      setNotice({ text: error instanceof Error ? `Download failed: ${error.message}` : 'Download failed.' })
     }
   }
 
@@ -201,7 +123,7 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         <button
           className="button secondary import-button"
           type="button"
-          aria-label="Import YAML manifest"
+          aria-label="Import YAML manifest" title="Import YAML"
           onClick={() => inputRef.current?.click()}
           disabled={importing}
         >
@@ -211,47 +133,50 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
         <input
           ref={inputRef}
           className="visually-hidden"
+          tabIndex={-1}
           type="file"
           accept=".yaml,.yml"
           aria-label="Choose a YAML manifest to import"
-          onChange={(event) => void handleImport(event)}
+          onChange={(event) => chooseFiles(event, ([file]) => importYaml(file!))}
         />
-        <button className="button secondary folder-import-button" type="button" aria-label="Import folder" onClick={() => folderInputRef.current?.click()} disabled={importing}>
+        <button className="button secondary folder-import-button" type="button" aria-label="Import folder" title="Import folder" onClick={() => folderInputRef.current?.click()} disabled={importing}>
           <FolderUp size={15} aria-hidden="true" />
           <span>Import folder</span>
         </button>
         <input
           ref={folderInputRef}
           className="visually-hidden"
+          tabIndex={-1}
           type="file"
           accept=".yaml,.yml"
           aria-label="Choose a folder to import"
           webkitdirectory=""
           multiple
-          onChange={(event) => void handleFolderImport(event)}
+          onChange={(event) => chooseFiles(event, (files) => importFiles(files, 'folder'))}
         />
-        <button className="button secondary zip-import-button" type="button" aria-label="Import ZIP" onClick={() => zipInputRef.current?.click()} disabled={importing}>
+        <button className="button secondary zip-import-button" type="button" aria-label="Import ZIP" title="Import ZIP" onClick={() => zipInputRef.current?.click()} disabled={importing}>
           <FileArchive size={15} aria-hidden="true" />
           <span>Import ZIP</span>
         </button>
         <input
           ref={zipInputRef}
           className="visually-hidden"
+          tabIndex={-1}
           type="file"
           accept=".zip,application/zip"
           aria-label="Choose a ZIP archive to import"
-          onChange={(event) => void handleZipImport(event)}
+          onChange={(event) => chooseFiles(event, ([file]) => importZip(file!))}
         />
         <button
           className="button secondary download-button"
           type="button"
-          aria-label="Download YAML (current manifest)"
+          aria-label="Download YAML (current manifest)" title="Download YAML"
           onClick={handleDownload}
         >
           <Download size={15} aria-hidden="true" />
           <span>Download YAML</span>
         </button>
-        <ExportMenu theme={theme} onNotice={setNotice} />
+        <ExportMenu theme={theme} onNotice={setNoticeText} />
         <button
           className="icon-button"
           type="button"
@@ -266,14 +191,18 @@ export function TopBar({ theme, onToggleTheme, onOpenExplorer, explorerTriggerRe
           )}
         </button>
       </div>
+      <FileDropZone enabled={acceptsDrops} onDrop={(files, hasFolder) => void importDropped(files, hasFolder)} />
       <ProjectDialog open={projectsOpen} onClose={() => setProjectsOpen(false)} />
-      {notice && (
+      {(notice || canUndo) && (
         <div className="topbar-notice" role="alert">
-          <span>{notice}</span>
+          <span>{notice?.text ?? 'Your previous files were replaced.'}</span>
+          {undo && canUndo && (
+            <button className="button secondary compact-button" type="button" onClick={() => undoImport(undo.snapshot)}>Undo import</button>
+          )}
           <button
             className="icon-button compact"
             type="button"
-            onClick={() => setNotice(null)}
+            onClick={() => { setNotice(null); setUndo(null) }}
             aria-label="Dismiss notification"
           >
             <X size={15} aria-hidden="true" />

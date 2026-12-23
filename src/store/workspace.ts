@@ -99,6 +99,15 @@ export interface WorkspaceVariant {
   layoutRevision: number
 }
 
+/** One variant's files as they were before an import, kept in memory only. */
+export interface FilesSnapshot {
+  projectId: string
+  variantId: string
+  files: WorkspaceFile[]
+  activeFileId: string
+  layout: LayoutPositions
+}
+
 interface WorkspaceState {
   projectId: string
   projectName: string
@@ -124,14 +133,22 @@ interface WorkspaceState {
   selectedNodeId: string | null
   selectedEdgeId: string | null
   revealRequest: RevealRequest
+  /** Goes up each time a resource is chosen, including one that is already selected. */
+  selectionSequence: number
   persistenceStatus: PersistenceStatus
   persistenceError: string | null
   availableProjects: ProjectSummary[]
   setSource: (source: string) => void
   addFile: (fileName: string, source?: string) => void
+  /** Deletes a file and its resources. The last remaining file is kept. */
+  removeFile: (fileId: string) => void
+  /** Returns a message to show when the name is refused, or null when the file was renamed. */
+  renameFile: (fileId: string, name: string) => string | null
   activateFile: (fileId: string) => void
   importSource: (fileName: string, source: string) => void
   importFiles: (files: ManifestSource[]) => void
+  /** Puts back the files an import replaced. Does nothing if that variant is no longer open. */
+  restoreFiles: (snapshot: FilesSnapshot) => void
   commitRenderedFiles: (input: { variantId?: string; name: string; files: ManifestSource[]; allowEmpty?: boolean }) => string | null
   analyzeNow: () => void
   markSaved: () => void
@@ -169,6 +186,26 @@ function createFile(name: string, source: string): WorkspaceFile {
     id: createId('file'), name, source, savedSource: source, revision: 0,
     containsSecret: sourceMayContainSecret(source),
   }
+}
+
+const MAX_FILE_NAME_LENGTH = 200
+
+const NEW_FILE_SOURCE = '# New manifest\n'
+
+/** True for an empty file or an untouched new one. Commented-out YAML counts as someone's work. */
+export function isBlankYaml(source: string): boolean {
+  const text = source.trim()
+  return text === '' || text === NEW_FILE_SOURCE.trim()
+}
+
+function fileNameProblem(name: string, otherNames: string[]): string | null {
+  if (!name) return 'Enter a file name.'
+  if (name.length > MAX_FILE_NAME_LENGTH) return `Use a file name of ${MAX_FILE_NAME_LENGTH} characters or fewer.`
+  if (!/\.ya?ml$/i.test(name)) return 'End the file name with .yaml or .yml.'
+  const unsafe = /[\\\p{Cc}]/u.test(name) || name.split('/').some((segment) => ['', '.', '..'].includes(segment))
+  if (unsafe) return 'Use a simple path such as manifests/app.yaml.'
+  const taken = otherNames.some((other) => other.toLowerCase() === name.toLowerCase())
+  return taken ? 'Another file already has that name.' : null
 }
 
 function activeFields(files: WorkspaceFile[], activeFileId: string, variants?: WorkspaceVariant[]) {
@@ -414,7 +451,7 @@ export function createWorkspaceStore(
     }
 
     const freshProject = (name: string) => {
-      const file = createFile(DEFAULT_FILE_NAME, '# New manifest\n')
+      const file = createFile(DEFAULT_FILE_NAME, NEW_FILE_SOURCE)
       const variant: WorkspaceVariant = { id: 'base', name: 'Base', activeFileId: file.id, files: [file], layout: {}, layoutRevision: 0 }
       const analysis = analysisForVariant(variant)
       set((state) => ({
@@ -448,6 +485,7 @@ export function createWorkspaceStore(
       selectedNodeId: null,
       selectedEdgeId: null,
       revealRequest: { line: 1, column: 1, sequence: 0 },
+      selectionSequence: 0,
       persistenceStatus: options.persistence ? 'loading' : 'disabled',
       persistenceError: null,
       availableProjects: [],
@@ -464,7 +502,7 @@ export function createWorkspaceStore(
         })
       },
 
-      addFile: (fileName, source = '# New manifest\n') => set((state) => {
+      addFile: (fileName, source = NEW_FILE_SOURCE) => set((state) => {
         const existing = state.files.find((file) => file.name === fileName)
         if (existing) return { ...activeFields(state.files, existing.id, state.variants), workspaceRevision: state.workspaceRevision + 1 }
         const files = [...state.files, createFile(fileName, source)]
@@ -473,6 +511,41 @@ export function createWorkspaceStore(
           ? { ...variant, files, activeFileId } : variant)
         return { files, variants, ...activeFields(files, activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
       }),
+
+      removeFile: (fileId) => {
+        const { files: current } = get()
+        const index = current.findIndex((file) => file.id === fileId)
+        if (index === -1 || current.length === 1) return
+        preserveRenderedSummary = false
+        set((state) => {
+          const files = state.files.filter((file) => file.id !== fileId)
+          const activeFileId = state.activeFileId === fileId ? files[Math.max(0, index - 1)]!.id : state.activeFileId
+          const variants = state.variants.map((variant) => variant.id === state.activeVariantId
+            ? { ...variant, files, activeFileId } : variant)
+          return {
+            files, variants, ...activeFields(files, activeFileId, variants),
+            selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
+          }
+        })
+        get().analyzeNow()
+      },
+
+      renameFile: (fileId, requestedName) => {
+        const name = requestedName.trim()
+        const { files: current } = get()
+        const file = current.find((candidate) => candidate.id === fileId)
+        if (!file || file.name === name) return null
+        const problem = fileNameProblem(name, current.filter((other) => other.id !== fileId).map((other) => other.name))
+        if (problem) return problem
+        set((state) => {
+          const files = state.files.map((candidate) => candidate.id === fileId
+            ? { ...candidate, name, revision: candidate.revision + 1 } : candidate)
+          const variants = state.variants.map((variant) => variant.id === state.activeVariantId ? { ...variant, files } : variant)
+          return { files, variants, ...activeFields(files, state.activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
+        })
+        get().analyzeNow()
+        return null
+      },
 
       activateFile: (fileId) => set((state) => {
         if (!state.files.some((file) => file.id === fileId)) return {}
@@ -500,6 +573,26 @@ export function createWorkspaceStore(
             schemaDiagnostics: [], schemaStatus: 'idle' as const,
           }
         })
+      },
+
+      restoreFiles: (snapshot) => {
+        const { projectId, activeVariantId } = get()
+        if (projectId !== snapshot.projectId || activeVariantId !== snapshot.variantId) return
+        preserveRenderedSummary = false
+        analysisWorker.cancel()
+        schemaSequence += 1
+        set((state) => {
+          const { files, activeFileId, layout } = snapshot
+          const variants = state.variants.map((variant) => variant.id === snapshot.variantId
+            ? { ...variant, files, activeFileId, layout, layoutRevision: (variant.layoutRevision ?? 0) + 1 } : variant)
+          return {
+            files, variants, layout, ...activeFields(files, activeFileId, variants),
+            layoutResetSequence: state.layoutResetSequence + 1, workspaceRevision: state.workspaceRevision + 1,
+            currentAnalysis: null, lastValidAnalysis: null, changeSummary: null, selectedNodeId: null, selectedEdgeId: null,
+            schemaDiagnostics: [], schemaStatus: 'idle' as const,
+          }
+        })
+        get().analyzeNow()
       },
 
       commitRenderedFiles: (input) => {
@@ -596,7 +689,7 @@ export function createWorkspaceStore(
         const sourceFile = node?.source ? state.files.find((file) => file.name === node.source?.file) : undefined
         return {
           ...(sourceFile ? activeFields(state.files, sourceFile.id, state.variants) : {}),
-          selectedNodeId: nodeId, selectedEdgeId: null,
+          selectedNodeId: nodeId, selectedEdgeId: null, selectionSequence: state.selectionSequence + 1,
           revealRequest: node?.source ? {
             line: node.source.line, column: node.source.column, sequence: state.revealRequest.sequence + 1,
           } : state.revealRequest,
@@ -614,6 +707,7 @@ export function createWorkspaceStore(
           ...(sourceFile ? activeFields(state.files, sourceFile.id, state.variants) : {}),
           selectedNodeId: node?.id ?? state.selectedNodeId,
           selectedEdgeId: node ? null : state.selectedEdgeId,
+          selectionSequence: node ? state.selectionSequence + 1 : state.selectionSequence,
           revealRequest: { line: Math.max(1, line), column: Math.max(1, column), sequence: state.revealRequest.sequence + 1 },
         }
       }),
