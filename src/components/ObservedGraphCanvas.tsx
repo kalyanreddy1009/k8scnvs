@@ -90,6 +90,8 @@ export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges
   return (
     <div className={`observed-graph-canvas ${theme}`} aria-label="Observed cluster architecture">
       <ReactFlow
+        // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
+        panActivationKeyCode={null}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}

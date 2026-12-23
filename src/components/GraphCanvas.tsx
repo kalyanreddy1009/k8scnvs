@@ -766,6 +766,8 @@ function GraphCanvasInner({ theme }: { theme: 'dark' | 'light' }) {
       </div>
       <div className="graph-canvas" ref={canvasRef}>
         <ReactFlow<CanvasNode, CanvasEdge>
+          // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
+          panActivationKeyCode={null}
           nodes={displayNodes}
           edges={edges}
           nodeTypes={nodeTypes}
