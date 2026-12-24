@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
+### Fixed
+
+- match simulations to Kubernetes and keep saved work clear
+
 ## [1.1.0] - 2026-12-23
 
 ### Added

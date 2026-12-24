@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.1.1",
+      "date": "2026-12-24",
+      "digest": "sha256:3a50aa9b6f49c56c44c6cfc946cc816010610f7167540ee9ff984f5e675d7d6f",
+      "tags": [
+        "1.1.1",
+        "1.1",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [],
+        "fixes": [
+          "match simulations to Kubernetes and keep saved work clear"
+        ],
+        "performance": []
+      },
+      "commitCount": 1
+    },
+    {
       "version": "1.1.0",
       "date": "2026-12-23",
       "digest": "sha256:ef5f9b5b15ac33f77783607a6d69b2b244741fad555328111f91f94d4a1fe5c3",
