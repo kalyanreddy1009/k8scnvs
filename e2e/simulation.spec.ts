@@ -19,9 +19,9 @@ for (const theme of ['dark', 'light'] as const) {
 
     const scenarios = [
       { label: 'Pod failure', text: 'expected replacement' },
-      { label: 'Scheduling', text: 'no eligible Nodes' },
-      { label: 'Networking', text: 'blocked' },
-      { label: 'Storage', text: 'blocked' },
+      { label: 'Scheduling', text: 'no Nodes are declared' },
+      { label: 'Networking', text: 'intended request path' },
+      { label: 'Storage', text: 'has no PersistentVolumeClaim' },
       { label: 'Configuration errors', text: 'configuration review finds' },
     ] as const
     for (const scenario of scenarios) {
@@ -35,8 +35,8 @@ for (const theme of ['dark', 'light'] as const) {
     }
 
     await page.getByRole('button', { name: 'Architecture Studio', exact: true }).click()
-    await page.locator('.monaco-editor .native-edit-context').focus()
-    await page.locator('.monaco-editor .native-edit-context').press('Control+f')
+    await page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)').focus()
+    await page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)').press('Control+f')
     await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 5')
     await expect(page.locator('.view-line').filter({ hasText: 'replicas: 5' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')

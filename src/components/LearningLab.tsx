@@ -69,8 +69,11 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
     const state = useWorkspaceStore.getState()
     const variantName = `lesson:${lesson.id}`
     const existing = state.variants.find((variant) => variant.name === variantName)
-    if (existing) state.activateVariant(existing.id)
-    else {
+    if (existing) {
+      state.activateVariant(existing.id)
+      // It compares your project with the lesson, which says nothing useful and briefly pushes the tabs down.
+      useWorkspaceStore.setState({ changeSummary: null })
+    } else {
       state.createVariant(variantName)
       useWorkspaceStore.getState().importSource(`${lesson.id}.yaml`, lesson.source)
     }
@@ -153,7 +156,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
           <RotateCcw size={14} aria-hidden="true" /> Reset all progress
         </button>
       </header>
-      <ChangeSummaryNotice />
+      <div className="change-summary-slot"><ChangeSummaryNotice /></div>
       <div className="learning-layout">
         <aside className="curriculum" aria-label="Curriculum" tabIndex={0}>
           {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (

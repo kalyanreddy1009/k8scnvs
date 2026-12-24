@@ -72,6 +72,9 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const watchStateRef = useRef<ClusterWatchState | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const cloudExecDialogRef = useRef<HTMLDialogElement | null>(null)
+  const readButtonRef = useRef<HTMLButtonElement | null>(null)
+  const watchButtonRef = useRef<HTMLButtonElement | null>(null)
+  const cloudExecFromWatchRef = useRef(false)
   const staleCloudExecRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -188,6 +191,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         setWatchStatus('error')
         setWatchMessage('The cloud command plan must be refreshed. Use Refresh snapshot to prepare it again.')
       } else {
+        cloudExecFromWatchRef.current = true
         setPendingCloudExec(selectedCloudExecPlan)
       }
       return
@@ -497,7 +501,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   }
 
   return (
-    <main className="cluster-workbench" aria-label="Cluster Explorer">
+    <main className="cluster-workbench" data-helper={helperState} aria-label="Cluster Explorer">
       <header className="cluster-heading">
         <div>
           <span className="eyebrow">Read-only observed state</span>
@@ -577,7 +581,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
               setWatchMessage('Watch stopped. Read a snapshot for the new selection.')
             }} placeholder="All namespaces" /></label>
             <div className="cluster-action-buttons">
-              <button className="button primary" type="button" disabled={!selectedContext || busy} onClick={() => void readSnapshot()}>
+              <button ref={readButtonRef} className="button primary" type="button" disabled={!selectedContext || busy} onClick={() => void readSnapshot()}>
                 <Plug size={15} aria-hidden="true" />{busyOperation === 'snapshot' ? 'Reading…' : snapshot ? 'Refresh snapshot' : 'Read cluster snapshot'}
               </button>
               <button className="button secondary" type="button" disabled={busy} onClick={() => void disconnect()}>
@@ -594,7 +598,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         <section className="cluster-snapshot" aria-label="Observed snapshot">
           <div className="cluster-watch" aria-label="Cluster watch controls">
             <div className="cluster-watch-controls">
-              <button className="button primary" type="button" disabled={!kubeconfig || busy || watchActive} onClick={() => void startWatch()}>Start watch</button>
+              <button ref={watchButtonRef} className="button primary" type="button" disabled={!kubeconfig || busy || watchActive} onClick={() => void startWatch()}>Start watch</button>
               <button className="button secondary" type="button" disabled={busy || !watchActive || watchStatus === 'stopping'} onClick={() => void stopWatch()}>Stop watch</button>
               <span className={`cluster-watch-status ${watchStatus}`} data-watch-status={watchStatus}>Watch status: {watchStatus}</span>
             </div>
@@ -667,7 +671,13 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         className="project-dialog cloud-exec-dialog"
         aria-label="Confirm cloud credential plugin"
         onCancel={(event) => { event.preventDefault(); setPendingCloudExec(null) }}
-        onClose={() => setPendingCloudExec(null)}
+        onClose={() => {
+          setPendingCloudExec(null)
+          // Safari does not focus a clicked button, so it has nowhere to return focus by itself.
+          const opener = cloudExecFromWatchRef.current ? watchButtonRef : readButtonRef
+          cloudExecFromWatchRef.current = false
+          opener.current?.focus()
+        }}
       >
         {pendingCloudExec && (
           <>

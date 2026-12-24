@@ -47,6 +47,8 @@ Node.js is pinned to **26.13.1** and Go to **1.27.4**. Ubuntu downloads kind **0
    | `npm run test:e2e:telemetry` | M6 real local Prometheus/OpenTelemetry providers |
    | `npm run test:e2e:ai` | M6 private AI fixtures, consent, sanitization, and no-tool boundary |
 
+   `npm run test:e2e:browsers` repeats the first suite in Firefox and WebKit. It is run locally, not by this workflow, and needs `npx playwright install firefox webkit` first.
+
 9. Runs the unchanged production performance assertion five consecutive times in one fail-fast loop:
 
    ```pwsh

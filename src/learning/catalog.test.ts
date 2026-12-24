@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
+import { filterGraphByView } from '../components/graphViews'
 import { analyzeManifest, summarizeConfigurationChange } from '../core'
+import { validateManifestSchemas } from '../schema/schema'
 import { lessonCatalog } from './catalog'
 import { LESSON_PARTS } from './types'
 import { applyLessonEdit } from './lessonHelpers'
@@ -44,6 +46,21 @@ describe('complete eight-part lesson catalog', () => {
     expect(lesson.challenge.success({ analysis: challenge, contextAnalyses })).toBe(true)
     const summary = summarizeConfigurationChange(initial, experiment)
     expect(summary.details.length).toBeGreaterThan(0)
+  })
+
+  it.each(lessonCatalog.map((lesson) => [lesson.id, lesson] as const))('%s shows its resources in the view it opens', (_id, lesson) => {
+    const { graph } = analyzeManifest(lesson.source)
+    const shown = new Set(filterGraphByView(graph, lesson.viewMode).nodes.map((node) => node.id))
+    // The network view stands a Deployment in by its Pods, which is what traffic reaches.
+    const standsIn = (kind: string) => lesson.viewMode === 'network' && kind === 'Deployment'
+    const hidden = graph.nodes.filter((node) => node.provenance === 'declared' && !shown.has(node.id) && !standsIn(node.kind))
+    expect(hidden.map((node) => `${node.kind}/${node.name}`)).toEqual([])
+  })
+
+  it.each(lessonCatalog.map((lesson) => [lesson.id, lesson] as const))('%s teaches manifests that match the Kubernetes schemas', async (_id, lesson) => {
+    const sources = [lesson.source, ...(lesson.contexts ?? []).map((context) => context.source)]
+    const diagnostics = await Promise.all(sources.map((source) => validateManifestSchemas(source, 'lesson.yaml')))
+    expect(diagnostics.flat().filter((item) => item.severity === 'error').map((item) => item.message)).toEqual([])
   })
 
   it('scales Deployments through real expected Pods and containers', () => {

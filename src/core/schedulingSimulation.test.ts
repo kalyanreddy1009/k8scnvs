@@ -66,6 +66,14 @@ describe('pure scheduling simulation', () => {
     expect(result.steps.some((step) => step.title === 'Scheduler outcome' && step.status === 'unknown')).toBe(true)
   })
 
+  it('leaves placement unknown when the project declares no Nodes', () => {
+    const podOnly = source.slice(source.lastIndexOf('apiVersion'))
+    const result = simulateScheduling(analyzeManifest(podOnly), '/Pod/default/app')
+    expect(result.summary).toContain('no Nodes are declared')
+    expect(result.steps.find((step) => step.id === 'candidates')?.status).toBe('unknown')
+    expect(result.steps.every((step) => step.status !== 'blocked')).toBe(true)
+  })
+
   it('handles a missing workload explicitly', () => {
     const result = simulateScheduling(analyzeManifest(source), '/Pod/default/missing')
     expect(result.steps[0]?.explanation).toContain('not found in this project')

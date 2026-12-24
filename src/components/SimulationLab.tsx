@@ -87,7 +87,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
           {showEditor ? 'Hide YAML editor' : 'Edit current YAML'}
         </button>
       </header>
-      <ChangeSummaryNotice />
+      <div className="change-summary-slot"><ChangeSummaryNotice /></div>
       <div className="simulation-controls">
         <label>Scenario
           <select value={scenario} onChange={(event) => {

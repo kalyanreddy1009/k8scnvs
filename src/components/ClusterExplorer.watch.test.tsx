@@ -229,6 +229,7 @@ describe('ClusterExplorer cloud exec confirmation', () => {
 
     fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cancel cloud exec' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirm cloud credential plugin' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Read cluster snapshot' })).toHaveFocus()
     expect(snapshotCluster).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Read cluster snapshot' }))

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { deploymentTemplate, displayName, isRecord } from '../model'
-import { relationship } from '../relationships'
+import { matchesLabels, relationship } from '../relationships'
 import { redactResource } from '../redaction'
 import { eligibleNodes } from './scheduling'
 import type { Diagnostic, NormalizedResource, ResourceNode } from '../model'
@@ -141,6 +141,13 @@ export function statefulSetReplicaExpansion(resource: NormalizedResource, _allRe
   const result = statefulSetExpansion(resource, count, remainingBudget)
   result.diagnostics = [...diagnostics, ...(result.diagnostics ?? [])]
   return result
+}
+
+/** A DaemonSet this selector would reach, when no Node is declared to expect its Pods on. */
+export function daemonSetAwaitingNodes(selector: Record<string, string>, namespace: string, resources: NormalizedResource[]): NormalizedResource | undefined {
+  if (resources.some((resource) => resource.kind === 'Node')) return undefined
+  return resources.find((resource) => resource.kind === 'DaemonSet' && resource.namespace === namespace &&
+    matchesLabels(selector, deploymentTemplate(resource).labels))
 }
 
 export function daemonSetExpansion(resource: NormalizedResource, allResources: NormalizedResource[] = [resource]): ResourceExpansion {

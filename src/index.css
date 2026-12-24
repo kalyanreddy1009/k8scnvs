@@ -614,6 +614,23 @@ pre {
   margin: 0;
 }
 
+/* Until the helper answers, the page can still gain or lose a banner. Hidden controls cannot be mis-clicked. */
+[data-helper='checking'] > :not(header) {
+  visibility: hidden;
+}
+
+/* Keeps the controls below still when the notice appears, or a click made at that moment misses. */
+.change-summary-slot {
+  flex: none;
+  min-height: 28px;
+}
+
+@media (max-width: 480px) {
+  .change-summary-slot {
+    min-height: 48px;
+  }
+}
+
 /* One line, so the diagram below keeps its size from one edit to the next. */
 .change-summary > p {
   flex: 1;
@@ -2714,7 +2731,7 @@ pre {
   .mode-badge,
   .editor-mode,
   .source-editor:has(.monaco-host :focus) .editor-tab-hint,
-  .persistence-status.saved,
+  .persistence-status:is(.saved, .saving, .loading),
   .graph-legend > .legend-hint,
   .resource-counts,
   .graph-source-label {

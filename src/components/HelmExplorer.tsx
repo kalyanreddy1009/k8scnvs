@@ -286,7 +286,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
   const folderLabel = renderer === 'helm' ? 'Choose Helm chart folder' : 'Choose Kustomize folder'
   const archiveLabel = renderer === 'helm' ? 'Choose Helm chart archive' : 'Choose Kustomize archive'
   return (
-    <main className="render-workbench" aria-label="Helm and Kustomize rendering workbench">
+    <main className="render-workbench" data-helper={helperState} aria-label="Helm and Kustomize rendering workbench">
       <header className="render-heading">
         <div>
           <span className="eyebrow">Local official renderers</span>

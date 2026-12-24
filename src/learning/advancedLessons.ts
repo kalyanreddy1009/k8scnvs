@@ -478,6 +478,7 @@ kind: VolumeAttachment
 metadata:
   name: data-attachment
 spec:
+  attacher: csi.example.test
   source:
     persistentVolumeName: data-pv
   nodeName: worker

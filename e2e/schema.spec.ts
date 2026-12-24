@@ -4,7 +4,7 @@ import { openApp } from './helpers'
 
 test('Monaco offers schema completion and formats YAML through the real input', async ({ page }) => {
   await openApp(page)
-  const editor = page.locator('.monaco-editor .native-edit-context')
+  const editor = page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')
   await page.locator('.monaco-editor .view-line').first().click()
   await editor.press('Control+f')
   await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 3')
@@ -27,7 +27,7 @@ test('Monaco offers schema completion and formats YAML through the real input', 
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'unformatted.yaml', mimeType: 'application/yaml', buffer: Buffer.from(unformatted),
   })
-  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+  await expect(page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')).toBeAttached()
   await page.locator('.monaco-editor .view-line').first().click()
   await editor.press('Shift+Alt+F')
   await expect.poll(() => page.evaluate(async () => {
@@ -36,7 +36,7 @@ test('Monaco offers schema completion and formats YAML through the real input', 
   })).toBe('# retained\napiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers: []\n')
 })
 
-test('validation, completion, formatting, and unknown resources work offline through the real input', async ({ page }) => {
+test('validation, completion, formatting, and unknown resources work offline through the real input', async ({ browserName, page }) => {
   const externalRequests: string[] = []
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -63,7 +63,8 @@ test('validation, completion, formatting, and unknown resources work offline thr
     const { useWorkspaceStore } = await import('/src/store/workspace.ts')
     return useWorkspaceStore.getState().schemaStatus === 'ready'
   })
-  await page.context().setOffline(true)
+  // Offline WebKit refuses even modules it has already loaded. External requests are still checked below.
+  if (browserName !== 'webkit') await page.context().setOffline(true)
 
   const invalidPod = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers: wrong\n'
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
@@ -84,7 +85,7 @@ test('validation, completion, formatting, and unknown resources work offline thr
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'completion.yaml', mimeType: 'application/yaml', buffer: Buffer.from(completable),
   })
-  const editor = page.locator('.monaco-editor .native-edit-context')
+  const editor = page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')
   await expect(page.locator('.monaco-editor')).toContainText('Deployment')
   await page.locator('.monaco-editor .view-line').last().click()
   await editor.press('Control+End')

@@ -103,6 +103,11 @@ export function ingressReferences(resource: NormalizedResource): ResourceReferen
   return refs
 }
 
+/** Routes may also name other kinds of backend, such as a ServiceImport from another cluster. */
+export function isServiceBackend(backend: Record<string, unknown>): boolean {
+  return (backend.kind === undefined || backend.kind === 'Service') && !backend.group
+}
+
 export function gatewayRouteReferences(resource: NormalizedResource): ResourceReference[] {
   const refs: ResourceReference[] = []
   for (const [index, parent] of (Array.isArray(resource.spec.parentRefs) ? resource.spec.parentRefs : []).entries()) {
@@ -117,7 +122,7 @@ export function gatewayRouteReferences(resource: NormalizedResource): ResourceRe
       : []),
   ]
   for (const entry of backends) {
-    if (!isRecord(entry.backend)) continue
+    if (!isRecord(entry.backend) || !isServiceBackend(entry.backend)) continue
     const backend = entry.backend
     const namespace = typeof backend.namespace === 'string' ? backend.namespace : resource.namespace
     refs.push(...named(entry.path, 'v1', 'Service', backend.name, namespace, false, namespace !== resource.namespace))

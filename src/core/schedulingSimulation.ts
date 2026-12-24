@@ -5,9 +5,11 @@ import { toSimulationGraph } from './workloadSimulation'
 import type { AnalysisResult, NormalizedResource } from './model'
 import type { SimulationResult, SimulationStep } from './simulationTypes'
 
-function workloadPod(resource: NormalizedResource): NormalizedResource {
+export function workloadPod(resource: NormalizedResource): NormalizedResource {
   if (resource.kind === 'Pod') return resource
-  const template = isRecord(resource.spec.template) ? resource.spec.template : undefined
+  const job = isRecord(resource.spec.jobTemplate) && isRecord(resource.spec.jobTemplate.spec) ? resource.spec.jobTemplate.spec : undefined
+  const declared = resource.spec.template ?? job?.template
+  const template = isRecord(declared) ? declared : undefined
   return {
     ...resource,
     kind: 'Pod',
@@ -53,10 +55,12 @@ export function simulateScheduling(analysis: AnalysisResult, resourceId?: string
   const requests = requestEvidence(pod)
   const steps: SimulationStep[] = [
     {
-      id: 'candidates', title: 'Candidate Nodes', status: eligible.length > 0 ? 'expected' : 'blocked',
+      id: 'candidates', title: 'Candidate Nodes', status: eligible.length > 0 ? 'expected' : nodes.length > 0 ? 'blocked' : 'unknown',
       explanation: eligible.length > 0
         ? `${eligible.length} declared Node${eligible.length === 1 ? ' is' : 's are'} eligible under the static nodeSelector, required node-affinity, and NoSchedule rules.`
-        : 'There are no eligible Nodes under the declared static rules; no placement is inferred.',
+        : nodes.length > 0
+          ? 'There are no eligible Nodes under the declared static rules; no placement is inferred.'
+          : 'This project declares no Nodes, which is usual because a cluster provides them. Eligibility cannot be evaluated.',
       evidence: eligible.map((node) => `${node.name} is eligible.`),
     },
     {
@@ -83,7 +87,9 @@ export function simulateScheduling(analysis: AnalysisResult, resourceId?: string
     scenario: 'scheduling', label: 'Simulated',
     summary: eligible.length > 0
       ? `Simulated scheduling for ${resource.kind} "${displayName(resource)}" finds ${eligible.length} eligible Node${eligible.length === 1 ? '' : 's'}; exact placement and live resource availability remain unknown.`
-      : `Simulated scheduling for ${resource.kind} "${displayName(resource)}" finds no eligible Nodes; live capacity and scheduler scoring remain unknown.`,
+      : nodes.length === 0
+        ? `Simulated scheduling for ${resource.kind} "${displayName(resource)}" cannot compare Nodes, because no Nodes are declared in this project; the cluster decides placement.`
+        : `Simulated scheduling for ${resource.kind} "${displayName(resource)}" finds no eligible Nodes; live capacity and scheduler scoring remain unknown.`,
     graph, steps, sourceResourceId: resource.id,
   }
 }

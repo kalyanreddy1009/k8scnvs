@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { deploymentReplicas } from './parser'
 import { getKindModule } from './registry'
+import { daemonSetAwaitingNodes } from './kinds/expansion'
 import { resolveResourceReferences } from './referenceEngine'
 
 import { redactResource } from './redaction'
@@ -390,7 +391,16 @@ export function buildResourceGraph(
       )
     }
 
-    if (matchingPods.length === 0) {
+    const daemonSet = matchingPods.length === 0 ? daemonSetAwaitingNodes(selector, service.namespace, resources) : undefined
+    if (daemonSet) {
+      diagnostics.push({
+        id: `service-daemonset-${service.id}`,
+        severity: 'info',
+        message: `Service "${displayName(service)}" selects the Pods of DaemonSet "${displayName(daemonSet)}"; none are shown because this project declares no Nodes.`,
+        ...service.source,
+        resourceId: service.id,
+      })
+    } else if (matchingPods.length === 0) {
       const scaledToZero = resources.some((workload) =>
         isSelectorWorkload(workload) &&
         workload.kind === 'Deployment' &&

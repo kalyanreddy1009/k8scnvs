@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:browsers": "playwright test --config playwright.browsers.config.ts",
     "test:e2e:helper": "playwright test --config playwright.helper.config.ts",
     "test:e2e:cluster": "playwright test --config playwright.cluster.config.ts",
     "test:e2e:ai": "playwright test --config playwright.ai.config.ts",

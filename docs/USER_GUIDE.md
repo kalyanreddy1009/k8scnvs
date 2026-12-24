@@ -48,7 +48,7 @@ This is the reference for every area of k8scnvs. If you are new, start with the 
 | **Import folder** | a folder, YAML files only | Other files are skipped. Paths keep their folder structure. |
 | **Import ZIP** | one `.zip` | Streamed and checked while decompressing. |
 
-Multi-document YAML and `List` kinds are supported. If you have unsaved changes, or a Secret file that is not saved, k8scnvs asks before replacing them. If the workspace changes while a file is being read, the import is cancelled and your newer edits are kept.
+Multi-document YAML and `List` kinds are supported. If you have unsaved changes, or a Secret file that is not saved, k8scnvs asks before replacing them. If you edit, rename or move something while a file is being read, the import is cancelled and your newer work is kept.
 
 You can also drop `.yaml`, `.yml` or `.zip` files anywhere on the Architecture page. kubeconfig files are refused, because they hold cluster credentials.
 
@@ -186,6 +186,7 @@ Open the **Diagnostics** bar. Each row has a severity (`error`, `warning`, `info
 | `service-target-port-unresolved-...` | warning | Unresolved named targetPort "x" on Service "name": no selected Pod container declares that port name. |
 | `service-no-matching-pods-<id>` | warning | Service "name" selector {...} matched no declared or expected Pods in its namespace. |
 | `service-scaled-zero-<id>` | warning | ... matched no declared or expected Pods because the matching workload is scaled to 0. |
+| `service-daemonset-<id>` | info | Service "name" selects the Pods of DaemonSet "name"; none are shown because this project declares no Nodes. |
 | `service-external-name-<id>` | info | ExternalName Service "name" maps its cluster DNS name to ... using a CNAME record; it does not select Pods. |
 | `service-selectorless-<id>` | info | Service "name" has no selector; EndpointSlice objects are not created automatically and must be managed separately. |
 | `unresolved-<id>-<path>` | warning | not found in this project: ... (path). |

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers'
+import { openApp, replaceInEditor } from './helpers'
 
-const EDITOR_INPUT = '.monaco-editor .native-edit-context'
+const EDITOR_INPUT = '.monaco-editor :is(.native-edit-context, textarea.inputarea)'
 
 function configMap(name: string) {
   return `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${name}\n  namespace: demo\ndata:\n  mode: test\n`
@@ -162,4 +162,113 @@ test('choosing a resource on a phone closes the explorer and shows its details',
   await explorer.locator('.resource-row').first().click()
   await expect(explorer).toHaveCount(0)
   await expect(page.locator('.inspector h2')).toBeInViewport()
+})
+
+test('closing the projects dialog returns focus to the button that opened it', async ({ page }) => {
+  await openApp(page)
+  const trigger = page.locator('.project-button')
+  await trigger.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+/** Clicks a button and returns every height at which `selector` sits in the next 2.5 seconds. A click is lost when its target moves. */
+async function valuesAfterClick(page: Page, button: string, selector: string) {
+  return page.evaluate(async ({ button, selector }) => {
+    [...document.querySelectorAll('button')].find((candidate) => candidate.textContent === button)!.click()
+    const seen = new Set<number>()
+    const end = performance.now() + 2500
+    while (performance.now() < end) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      seen.add(Math.round(document.querySelector(selector)!.getBoundingClientRect().top))
+    }
+    return { values: [...seen], noticeShown: document.querySelector('.change-summary') !== null }
+  }, { button, selector })
+}
+
+for (const width of [375, 1280]) {
+  test(`${width}px: lesson tabs stay still when a lesson starts and resumes`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await openApp(page)
+    const openLesson = async () => {
+      await page.getByRole('button', { name: 'Learning Lab', exact: true }).click()
+      await page.getByRole('button', { name: /Multi-cluster concepts/ }).click()
+    }
+    await openLesson()
+    const started = await valuesAfterClick(page, 'Start lesson', '#lesson-tab-diagram')
+    expect(started.noticeShown).toBe(true)
+    expect(started.values).toHaveLength(1)
+
+    await page.getByRole('button', { name: 'Mark part complete' }).click()
+    await page.evaluate(async () => {
+      const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+      const { activateVariant, variants } = useWorkspaceStore.getState()
+      activateVariant(variants[0]!.id)
+    })
+    await page.getByRole('button', { name: 'Architecture Studio', exact: true }).click()
+    await expect(page.locator('.react-flow__node')).toHaveCount(6)
+    await openLesson()
+    // Let the notice about returning to the project settle first.
+    await page.waitForTimeout(800)
+    expect((await valuesAfterClick(page, 'Resume lesson', '#lesson-tab-diagram')).values).toHaveLength(1)
+  })
+}
+
+test('editing a project with a Secret does not make the phone top bar jump', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 850 })
+  await openApp(page)
+  await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
+    name: 'secret.yaml', mimeType: 'application/yaml',
+    buffer: Buffer.from('apiVersion: v1\nkind: Secret\nmetadata:\n  name: demo\nstringData:\n  key: fake\n'),
+  })
+  await expect(page.locator('.persistence-status')).toHaveText('Not saved')
+  await page.waitForTimeout(1000)
+  await page.locator('.monaco-editor .view-line').first().click()
+  const heights = page.evaluate(async () => {
+    const seen = new Set<number>()
+    const end = performance.now() + 2500
+    while (performance.now() < end) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      seen.add(Math.round(document.querySelector('.topbar')!.getBoundingClientRect().height))
+    }
+    return [...seen]
+  })
+  await page.keyboard.type('# ')
+  expect(await heights).toHaveLength(1)
+})
+
+for (const { name, control } of [
+  { name: 'Helm Explorer', control: '.render-tabs' },
+  { name: 'Cluster Explorer', control: '.cluster-connection' },
+]) {
+  test(`${name} controls stay still once they can be clicked`, async ({ page }) => {
+    await openApp(page)
+    const tops = await page.evaluate(async ({ name, control }) => {
+      document.querySelector<HTMLButtonElement>(`.navigation-rail [aria-label="${name}"]`)!.click()
+      const seen = new Set<number>()
+      const end = performance.now() + 2500
+      while (performance.now() < end) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const element = document.querySelector(control)
+        if (element && getComputedStyle(element).visibility === 'visible') seen.add(Math.round(element.getBoundingClientRect().top))
+      }
+      return [...seen]
+    }, { name, control })
+    expect(tops).toHaveLength(1)
+  })
+}
+
+test('editing YAML in the Simulation Lab does not move its controls', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit current YAML' }).click()
+  await expect(page.locator('.monaco-editor .view-line').first()).toBeVisible()
+  const top = () => page.locator('.simulation-controls').evaluate((element) => Math.round(element.getBoundingClientRect().top))
+  await page.waitForTimeout(500)
+  const before = await top()
+  await replaceInEditor(page, 'replicas: 3', 'replicas: 5')
+  await expect(page.locator('.change-summary')).toContainText('scaled from 3 to 5')
+  expect(await top()).toBe(before)
 })

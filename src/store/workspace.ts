@@ -274,7 +274,6 @@ function editingFingerprint(state: WorkspaceState): string {
     projectName: state.projectName,
     activeVariantId: state.activeVariantId,
     secretPersistenceOptIn: state.secretPersistenceOptIn,
-    viewMode: state.viewMode,
     variants: state.variants.map((variant) => ({
       id: variant.id,
       activeFileId: variant.activeFileId,
@@ -299,7 +298,8 @@ function hydrateProject(project: StoredProject) {
       return {
         ...file,
         source,
-        savedSource: file.savedSource ?? source,
+        // Stored text is saved text. The stored savedSource is from before that save.
+        savedSource: source,
         containsSecret: file.containsSecret || sourceMayContainSecret(source),
       }
     }),
@@ -774,6 +774,7 @@ export function createWorkspaceStore(
       initializePersistence: async () => {
         if (!options.persistence) return
         const initializationFingerprint = editingFingerprint(get())
+        const initialViewMode = get().viewMode
         set({ persistenceStatus: 'loading', persistenceError: null })
         try {
           const projects = await repository.listProjects()
@@ -790,8 +791,11 @@ export function createWorkspaceStore(
             await persistNow()
             return
           }
+          // Choosing a view is not an edit: keep the choice, but still open the saved project.
+          const chosenViewMode = get().viewMode !== initialViewMode ? get().viewMode : null
           set((state) => ({
             ...hydrateProject(project),
+            ...(chosenViewMode ? { viewMode: chosenViewMode } : {}),
             layoutResetSequence: state.layoutResetSequence + 1,
             availableProjects: projects,
             persistenceStatus: 'saved',
@@ -801,6 +805,7 @@ export function createWorkspaceStore(
           set((state) => ({
             persistenceStatus: selectNotSavedSecretFiles(state).length > 0 ? 'not-saved' : 'saved',
           }))
+          if (chosenViewMode) await persistNow()
         } catch (error) {
           set(errorStatus(error))
         }

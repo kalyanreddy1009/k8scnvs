@@ -77,7 +77,7 @@ spec:
       containers:
         - name: agent
           image: fluentd:latest
-`, viewMode: 'cluster', resourceNotes: { DaemonSet: 'The nodeSelector determines eligible declared Nodes.', Node: 'Only worker-a initially matches.' },
+`, viewMode: 'application', resourceNotes: { DaemonSet: 'The nodeSelector determines eligible declared Nodes.', Node: 'Only worker-a initially matches.' },
     flow: ['Read declared Nodes.', 'Evaluate selectors and taints.', 'Create expected Pods only for eligible Nodes.'],
     experiment: { instruction: 'Point the agent at worker-b and inspect the placement diff.', find: 'nodeSelector:\n        zone: a', replacement: 'nodeSelector:\n        zone: b' },
     check: { question: 'Can a DaemonSet Pod count be inferred without Nodes?', options: [{ id: 'no', text: 'No, eligible Nodes are required' }, { id: 'yes', text: 'Yes, always use one' }], answerId: 'no', explanation: 'The actual eligible Node set determines expected DaemonSet Pods.' },
@@ -193,7 +193,7 @@ metadata:
 spec:
   hard:
     requests.memory: 1Gi
-`, viewMode: 'cluster', resourceNotes: { Deployment: 'Requests and limits are explicit template fields.', ResourceQuota: 'The quota supplies a declared memory budget.' },
+`, viewMode: 'application', resourceNotes: { Deployment: 'Requests and limits are explicit template fields.', ResourceQuota: 'The quota supplies a declared memory budget.' },
     flow: ['Read requests and limits.', 'Compare requests with declared quota assumptions.', 'Keep actual usage, throttling, and OOM events unknown.'],
     experiment: { instruction: 'Raise the memory request to 512Mi and inspect the configuration diff.', find: 'memory: 128Mi', replacement: 'memory: 512Mi' },
     check: { question: 'What does a memory request measure?', options: [{ id: 'desired', text: 'Declared scheduling demand, not live usage' }, { id: 'usage', text: 'Current memory consumption' }], answerId: 'desired', explanation: 'Usage requires metrics; a request is desired scheduling input.' },
@@ -238,7 +238,7 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
-`, viewMode: 'workload', resourceNotes: { HorizontalPodAutoscaler: 'The target, bounds, and utilization threshold are real fields.' },
+`, viewMode: 'application', resourceNotes: { HorizontalPodAutoscaler: 'The target, bounds, and utilization threshold are real fields.' },
     flow: ['Resolve scaleTargetRef.', 'Read min/max and metric target.', 'Explain hypothetical recommendations only with supplied metrics.'],
     experiment: { instruction: 'Lower maxReplicas to 3.', find: 'maxReplicas: 5', replacement: 'maxReplicas: 3' },
     check: { question: 'What does missing HPA metrics mean?', options: [{ id: 'unknown', text: 'Recommendation is unknown' }, { id: 'zero', text: 'Usage is zero' }], answerId: 'unknown', explanation: 'Missing data must not be interpreted as zero utilization.' },
@@ -286,7 +286,7 @@ spec:
       containers:
         - name: app
           image: nginx:1.27
-`, viewMode: 'cluster', resourceNotes: { Deployment: 'The required expression matches only zone-a.', Node: 'Declared labels supply topology evidence.' },
+`, viewMode: 'application', resourceNotes: { Deployment: 'The required expression matches only zone-a.', Node: 'Declared labels supply topology evidence.' },
     flow: ['Evaluate required node affinity.', 'List matching and blocked Nodes.', 'Keep preferred scoring and exact placement unknown.'],
     experiment: { instruction: 'Make the required zone impossible to match.', find: 'values: [a]', replacement: 'values: [missing]' },
     check: { question: 'What does required node affinity do?', options: [{ id: 'filter', text: 'Filters eligible Nodes' }, { id: 'proof', text: 'Proves the final Node choice' }], answerId: 'filter', explanation: 'Eligibility does not reveal scheduler scoring or final placement.' },
@@ -414,7 +414,7 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-`, viewMode: 'network', resourceNotes: { NetworkPolicy: 'The policy selects backend and declares frontend/TCP 8080.', Pod: 'Pod labels determine selection.' },
+`, viewMode: 'application', resourceNotes: { NetworkPolicy: 'The policy selects backend and declares frontend/TCP 8080.', Pod: 'Pod labels determine selection.' },
     flow: ['Select target Pods.', 'Evaluate declared peer and port rules.', 'Treat CNI enforcement and live traffic as unknown.'],
     experiment: { instruction: 'Change the allowed port to 9090 and inspect the simulated request consequence.', find: 'port: 8080', replacement: 'port: 9090' },
     check: { question: 'What does a NetworkPolicy manifest prove?', options: [{ id: 'rules', text: 'Declared policy rules, not live packets' }, { id: 'packets', text: 'Actual allowed connections' }], answerId: 'rules', explanation: 'Enforcement and traffic require a cluster and CNI evidence.' },

@@ -57,7 +57,11 @@ export function NavigationRail({ destination, onNavigate }: {
           className="rail-button settings-button"
           type="button"
           aria-label="About k8scnvs"
-          onClick={() => setAboutOpen(true)}
+          onClick={(event) => {
+            // Safari does not focus a clicked button, so the dialog would have nowhere to return focus.
+            event.currentTarget.focus()
+            setAboutOpen(true)
+          }}
         >
           <Info size={19} strokeWidth={1.7} aria-hidden="true" />
           <span className="rail-tooltip" aria-hidden="true">

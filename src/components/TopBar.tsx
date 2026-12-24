@@ -13,7 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { useWorkspaceStore } from '../store/workspace'
+import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 import type { FilesSnapshot } from '../store/workspace'
 import { ProjectDialog } from './ProjectDialog'
 import { ExportMenu } from './ExportMenu'
@@ -42,7 +42,10 @@ export function TopBar({ theme, onToggleTheme, acceptsDrops = false, onOpenExplo
   const [projectsOpen, setProjectsOpen] = useState(false)
   const fileName = useWorkspaceStore((state) => state.fileName)
   const projectName = useWorkspaceStore((state) => state.projectName)
-  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
+  // A withheld Secret stays "Not saved" during a save, or the label would blink on every edit.
+  const persistenceStatus = useWorkspaceStore((state) => (
+    state.persistenceStatus === 'saving' && selectNotSavedSecretFiles(state).length > 0 ? 'not-saved' : state.persistenceStatus
+  ))
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
   const source = useWorkspaceStore((state) => state.source)
   const markSaved = useWorkspaceStore((state) => state.markSaved)
@@ -92,7 +95,15 @@ export function TopBar({ theme, onToggleTheme, acceptsDrops = false, onOpenExplo
         <span className="brand-name">k8scnvs</span>
       </div>
       <div className="topbar-divider" />
-      <button className="project-identity project-button" type="button" onClick={() => setProjectsOpen(true)}>
+      <button
+        className="project-identity project-button"
+        type="button"
+        onClick={(event) => {
+          // Safari does not focus a clicked button, so the dialog would have nowhere to return focus.
+          event.currentTarget.focus()
+          setProjectsOpen(true)
+        }}
+      >
         <span className="project-name">{projectName}</span>
         <span className="project-file">{fileName}</span>
         <span className="visually-hidden">Manage saved projects</span>

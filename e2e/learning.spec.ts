@@ -34,7 +34,7 @@ for (const theme of ['dark', 'light'] as const) {
 
       await markPart(page, 'Concept')
       await page.getByRole('tab', { name: 'Example YAML', exact: true }).click()
-      await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+      await expect(page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')).toBeAttached()
       await page.getByRole('button', { name: 'Mark part complete', exact: true }).click()
 
       await page.getByRole('tab', { name: 'Live diagram', exact: true }).click()
@@ -79,14 +79,20 @@ for (const theme of ['dark', 'light'] as const) {
       if (id === 'services') await expect(page.locator('.disconnected-overlay')).toHaveCount(0)
 
       await page.getByRole('button', { name: 'Architecture Studio', exact: true }).click()
-      await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
-      await page.locator('.monaco-editor .native-edit-context').focus()
-      await page.locator('.monaco-editor .native-edit-context').press('Control+f')
+      await expect(page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')).toBeAttached()
+      await page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)').focus()
+      await page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)').press('Control+f')
       await page.getByRole('textbox', { name: 'Find', exact: true }).fill('replicas: 3')
       await expect(page.locator('.view-line').filter({ hasText: 'replicas: 3' })).toBeVisible()
       await page.getByRole('textbox', { name: 'Find', exact: true }).press('Escape')
       await page.getByRole('button', { name: 'Learning Lab', exact: true }).click()
       await expect(page.locator('.lesson-heading')).toContainText('8/8 parts complete')
+      // Progress belongs to the project, so the project has to be stored before the page goes away.
+      // The status label cannot tell: with a Secret it reads "Not saved" throughout.
+      await expect.poll(() => page.evaluate(async () => {
+        const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+        return (await new ProjectRepository().listProjects()).length
+      }), { timeout: 60000 }).toBe(1)
       await page.reload()
       await page.getByRole('button', { name: 'Learning Lab', exact: true }).click()
       await expect(page.locator('.lesson-heading')).toContainText('8/8 parts complete')

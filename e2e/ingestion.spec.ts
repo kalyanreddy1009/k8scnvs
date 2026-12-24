@@ -72,7 +72,8 @@ test('rejects traversal without replacing the current project graph', async ({ p
   await expect(page.getByRole('tab', { name: /app\.yaml/ })).toBeVisible()
 })
 
-test('bounds fflate allocations while rejecting a 32 MiB bomb', async ({ page }) => {
+test('bounds fflate allocations while rejecting a 32 MiB bomb', async ({ browserName, page }) => {
+  test.skip(browserName !== 'chromium', 'Heap sampling needs the Chromium DevTools protocol.')
   await openApp(page)
   const archive = zipSync({ 'bomb.yaml': new Uint8Array(32 * 1024 * 1024) })
   const cdp = await page.context().newCDPSession(page)

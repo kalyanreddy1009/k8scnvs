@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
-import { analyzeAccessibility, openApp, replaceInEditor } from './helpers'
+import { analyzeAccessibility, openApp, replaceInEditor, settledViewport } from './helpers'
 
 const deployment = `apiVersion: apps/v1
 kind: Deployment
@@ -46,10 +46,10 @@ test('multi-file tabs connect resources and preserve the graph viewport', async 
   await expect(page.locator('.react-flow__node')).toHaveCount(4)
   await expect(page.locator('.resource-edge.selector')).toHaveCount(1)
 
-  const viewport = await page.locator('.react-flow__viewport').getAttribute('style')
+  const viewport = await settledViewport(page)
   await page.getByRole('tab', { name: 'deployment.yaml' }).click()
   await expect(page.getByRole('tab', { name: 'deployment.yaml' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('.react-flow__viewport')).toHaveAttribute('style', viewport!)
+  await expect(page.locator('.react-flow__viewport')).toHaveAttribute('style', viewport)
   await expect(page.locator('.monaco-editor')).toContainText('Deployment')
 
   await page.getByRole('tab', { name: /untitled-1\.yaml/ }).click()

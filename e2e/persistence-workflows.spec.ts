@@ -12,7 +12,7 @@ async function freshProject(page: Page) {
     request.onerror = () => reject(request.error)
   }))
   await page.reload()
-  await expect(page.locator('.monaco-editor .native-edit-context')).toBeAttached()
+  await expect(page.locator('.monaco-editor :is(.native-edit-context, textarea.inputarea)')).toBeAttached()
   await expect(page.locator('.persistence-status')).toHaveText('Saved locally')
 }
 
@@ -334,6 +334,46 @@ test('edits made during initialization are not replaced by the loaded project', 
   expect(result.savedSource).toContain('edited-during-load')
   expect(result.source).not.toContain('Storefront configuration')
   expect(['saved', 'not-saved']).toContain(result.status)
+})
+
+test('a saved edit is not called unsaved after a reload', async ({ page }) => {
+  await freshProject(page)
+  const result = await page.evaluate(async () => {
+    const { createWorkspaceStore } = await import('/src/store/workspace.ts')
+    const editing = createWorkspaceStore('apiVersion: v1\nkind: Pod\nmetadata:\n  name: before\n', 'pod.yaml', { persistence: true })
+    await editing.getState().createProject('Edited once')
+    const edited = 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: after\n'
+    editing.getState().setSource(edited)
+    await editing.getState().persistNow()
+
+    const reloaded = createWorkspaceStore('', 'pod.yaml', { persistence: true })
+    await reloaded.getState().openProject(editing.getState().projectId)
+    const state = reloaded.getState()
+    return { restored: state.source === edited, dirty: state.dirty, status: state.persistenceStatus }
+  })
+
+  expect(result).toEqual({ restored: true, dirty: false, status: 'saved' })
+})
+
+test('choosing a view during initialization still opens the saved project', async ({ page }) => {
+  // An empty page: the app would save a project of its own, which could become the latest one.
+  await page.route('**/blank', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>blank</title>' }))
+  await page.goto('/blank')
+  const result = await page.evaluate(async () => {
+    const { createWorkspaceStore } = await import('/src/store/workspace.ts')
+    const earlier = createWorkspaceStore('', 'initial.yaml', { persistence: true })
+    await earlier.getState().createProject('Mine')
+    const store = createWorkspaceStore('apiVersion: v1\nkind: Pod\nmetadata:\n  name: initial\n', 'initial.yaml', { persistence: true })
+    const pending = store.getState().initializePersistence()
+    store.getState().setViewMode('network')
+    await pending
+    const state = store.getState()
+    const { ProjectRepository } = await import('/src/persistence/projectRepository.ts')
+    const saved = await new ProjectRepository().getProject(state.projectId)
+    return { sameProject: state.projectId === earlier.getState().projectId, viewMode: state.viewMode, savedView: saved.viewMode, status: state.persistenceStatus }
+  })
+
+  expect(result).toEqual({ sameProject: true, viewMode: 'network', savedView: 'network', status: 'saved' })
 })
 
 test('layout edits made during initialization are not replaced by hydration', async ({ page }) => {

@@ -32,6 +32,13 @@ export function filesKey(state: { projectId: string; activeVariantId: string; fi
   return [state.projectId, state.activeVariantId, ...state.files.map((file) => `${file.id}@${file.revision}`)].join('|')
 }
 
+/** Changes only with the person's own work. The diagram arranging itself or a new view must not cancel an import. */
+function ownWorkKey(): string {
+  const state = useWorkspaceStore.getState()
+  const movedByHand = state.variants.find((variant) => variant.id === state.activeVariantId)?.layoutRevision ?? 0
+  return [filesKey(state), movedByHand, ...state.files.map((file) => file.name)].join('|')
+}
+
 const KUBECONFIG_HINT = /\b(?:users|clusters|contexts|current-context)\b/
 
 function hasEntries(list: unknown, detail: string): boolean {
@@ -67,13 +74,14 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
 
   const run = useCallback(async ({ confirmText, read, describe, failure }: ImportRequest) => {
     const before = useWorkspaceStore.getState()
+    const workBefore = ownWorkKey()
     const unsaved = before.dirty || selectNotSavedSecretFiles(before).length > 0
     if (unsaved && !window.confirm(confirmText)) return
     setImporting(true)
     setNotice(null)
     try {
       const files = await read()
-      if (useWorkspaceStore.getState().workspaceRevision !== before.workspaceRevision) {
+      if (ownWorkKey() !== workBefore) {
         setNotice({ text: 'Import cancelled because the workspace changed while reading. Your newer edits were preserved; retry the import.' })
         return
       }
@@ -82,9 +90,10 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
         return
       }
       const snapshot = snapshotWorthKeeping()
+      const replaced = useWorkspaceStore.getState()
       startTransition(() => useWorkspaceStore.getState().importFiles(files))
       // The page re-analyzes when the open file's text or name changes; an identical file changes neither.
-      if (files[0]?.source === before.source && files[0].fileName === before.fileName) useWorkspaceStore.getState().analyzeNow()
+      if (files[0]?.source === replaced.source && files[0].fileName === replaced.fileName) useWorkspaceStore.getState().analyzeNow()
       const importedKey = filesKey(useWorkspaceStore.getState())
       const text = describe(files.length) ?? (snapshot ? `Opened ${files[0]!.fileName} in place of your previous files.` : null)
       if (text) setNotice({ text, ...(snapshot ? { undo: { snapshot, importedKey } } : {}) })

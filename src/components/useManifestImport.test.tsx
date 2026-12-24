@@ -95,6 +95,50 @@ describe('opening files', () => {
     expect(useWorkspaceStore.getState().fileName).toBe('new.yaml')
   })
 
+  describe('while a file is being read', () => {
+    const importDuring = async (change: () => void) => {
+      useWorkspaceStore.getState().importSource('a.yaml', configMap('a'))
+      useWorkspaceStore.getState().markSaved()
+      const { hook, lastNotice } = setup()
+      const file = new File([], 'new.yaml', { type: 'application/yaml' })
+      Object.defineProperty(file, 'text', { value: async () => { change(); return configMap('new') } })
+      await act(() => hook.current.importYaml(file))
+      return { fileName: useWorkspaceStore.getState().fileName, notice: lastNotice()?.text }
+    }
+
+    it.each([
+      ['the diagram arranges itself', () => useWorkspaceStore.getState().saveLayout({ a: { x: 1, y: 2 } }, { automatic: true })],
+      ['the view changes', () => useWorkspaceStore.getState().setViewMode('network')],
+    ])('still imports when %s', async (_, change) => {
+      expect((await importDuring(change)).fileName).toBe('new.yaml')
+    })
+
+    it('analyzes a file identical to one opened meanwhile', async () => {
+      useWorkspaceStore.getState().importFiles([
+        { fileName: 'a.yaml', source: configMap('a') },
+        { fileName: 'b.yaml', source: configMap('b') },
+      ])
+      const { hook } = setup()
+      const file = new File([], 'b.yaml', { type: 'application/yaml' })
+      Object.defineProperty(file, 'text', { value: async () => {
+        useWorkspaceStore.getState().activateFile(useWorkspaceStore.getState().files[1]!.id)
+        return configMap('b')
+      } })
+      await act(() => hook.current.importYaml(file))
+      expect(useWorkspaceStore.getState().currentAnalysis?.graph.nodes.map((node) => node.name)).toEqual(['b'])
+    })
+
+    it.each([
+      ['an edit', () => useWorkspaceStore.getState().setSource(configMap('edited')), 'a.yaml'],
+      ['a renamed file', () => { useWorkspaceStore.getState().renameFile(useWorkspaceStore.getState().activeFileId, 'b.yaml') }, 'b.yaml'],
+      ['a resource moved by hand', () => useWorkspaceStore.getState().saveLayout({ a: { x: 1, y: 2 } }), 'a.yaml'],
+    ])('cancels to protect %s', async (_, change, kept) => {
+      const { fileName, notice } = await importDuring(change)
+      expect(fileName).toBe(kept)
+      expect(notice).toContain('Import cancelled')
+    })
+  })
+
   it('refuses a kubeconfig so its credentials are never saved', async () => {
     const before = useWorkspaceStore.getState().files
     const { hook, lastNotice } = setup()
