@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows-quality:
-    name: Windows quality (M1-M7)
+    name: Windows quality
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -40,9 +40,9 @@ jobs:
         shell: pwsh
         run: go mod download
 
-      - name: Install checksum-verified M6 tools
+      - name: Install checksum-verified test tools
         shell: pwsh
-        run: node scripts/install-m6-tools.mjs
+        run: node scripts/install-test-tools.mjs
 
       - name: Install checksum-verified envtest assets
         shell: pwsh
@@ -60,7 +60,7 @@ jobs:
         shell: pwsh
         run: npx playwright install chromium
 
-      - name: Unit and component tests (M1-M7)
+      - name: Unit and component tests
         shell: pwsh
         run: npm test
 
@@ -108,31 +108,31 @@ jobs:
         shell: pwsh
         run: npm run test:go
 
-      - name: Browser tests (M1-M4)
+      - name: Browser tests
         shell: pwsh
         run: npm run test:e2e
 
-      - name: Helm and Kustomize browser tests (M5)
+      - name: Helm and Kustomize browser tests
         shell: pwsh
         run: npm run test:e2e:helper
 
-      - name: Cluster browser tests with real envtest (M6)
+      - name: Cluster browser tests with real envtest
         shell: pwsh
         run: npm run test:e2e:cluster
 
-      - name: Telemetry browser tests with real providers (M6)
+      - name: Telemetry browser tests with real providers
         shell: pwsh
         run: npm run test:e2e:telemetry
 
-      - name: AI browser tests with private fixtures (M6)
+      - name: AI browser tests with private fixtures
         shell: pwsh
         run: npm run test:e2e:ai
 
-      - name: M2 production performance (five consecutive runs)
+      - name: Production performance (five consecutive runs)
         shell: pwsh
         run: |
           for ($run = 1; $run -le 5; $run++) {
-            node scripts/measure-m2.mjs --production --assert-targets --profile --output "docs/ci-perf-$run.json"
+            node scripts/measure-performance.mjs --production --assert-targets --profile --output "docs/ci-perf-$run.json"
             if ($LASTEXITCODE -ne 0) { throw "Production performance run $run failed" }
           }
 
@@ -149,11 +149,11 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          Remove-Item -Recurse -Force tools/m6, test-results, playwright-report -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force tools/test, test-results, playwright-report -ErrorAction SilentlyContinue
           Remove-Item -Force docs/ci-perf-*.json -ErrorAction SilentlyContinue
 
   linux-integration:
-    name: Ubuntu kind and container (M6-M7)
+    name: Ubuntu kind and container
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -191,12 +191,12 @@ jobs:
         shell: bash
         run: |
           test "$(docker info --format '{{.CgroupVersion}}')" = '2'
-          node scripts/kind-m6.mjs
+          node scripts/kind.mjs
 
       - name: Build container image
         if: hashFiles('Dockerfile') != ''
         shell: bash
-        run: docker build -t k8scnvs:m7 .
+        run: docker build -t k8scnvs:ci .
 
       - name: Smoke test container image
         if: hashFiles('Dockerfile') != ''
@@ -208,7 +208,7 @@ jobs:
         shell: bash
         run: |
           status=0
-          kind delete cluster --name k8scnvs-m6 || status=1
+          kind delete cluster --name k8scnvs-kind || status=1
           container_ids="$(docker ps --all --quiet)"
           if [ -n "$container_ids" ]; then
             docker rm --force $container_ids || status=1

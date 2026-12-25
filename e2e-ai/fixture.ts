@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-export const AI_MODEL = 'm6-sanitized-test'
+export const AI_MODEL = 'sanitized-test'
 export const AI_DESTINATION = 'http://127.0.0.1:11434'
 export const AI_QUESTION = 'What does the supplied observed ConfigMap data show, and what remains uncertain?'
 export const AI_CANONICAL_QUESTION = 'Return the supplied canonicalization fixture without interpreting it.'
@@ -144,7 +144,7 @@ async function readBody(request: IncomingMessage): Promise<{ body?: string; over
 }
 
 export async function startAIFixture(): Promise<AIFixtureLifecycle> {
-  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-ai-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-ai-'))
   const capturePath = join(directory, 'provider-capture.jsonl')
   await writeFile(capturePath, '', { encoding: 'utf8', mode: 0o600 })
   const server = createServer((request, response) => {

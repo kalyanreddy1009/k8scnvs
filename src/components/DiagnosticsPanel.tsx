@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,8 +21,11 @@ function DiagnosticIcon({ severity }: { severity: Diagnostic['severity'] }) {
   return <Info size={15} aria-hidden="true" />
 }
 
-/** `openRequest` goes up by one each time something else on the page asks to show the list. */
-export function DiagnosticsPanel({ openRequest = 0 }: { openRequest?: number }) {
+/**
+ * The status bar. `openRequest` goes up by one each time something else on the page asks to show the list.
+ * Children sit in the middle of the bar.
+ */
+export function DiagnosticsPanel({ openRequest = 0, children }: { openRequest?: number; children?: ReactNode }) {
   const [expanded, setExpanded] = useState(false)
   const [handledRequest, setHandledRequest] = useState(openRequest)
   if (openRequest !== handledRequest) {
@@ -77,6 +81,7 @@ export function DiagnosticsPanel({ openRequest = 0 }: { openRequest?: number }) 
             {warnings} {warnings === 1 ? 'warning' : 'warnings'}
           </span>
         </button>
+        {children}
         <div className="resource-counts" aria-live="polite">
           <span>{declared} declared</span>
           <span>{expected} expected</span>

@@ -17,7 +17,7 @@ export async function calculateElkLayout(input: LayoutJobInput): Promise<Record<
       'elk.algorithm': 'layered',
       'elk.direction': 'DOWN',
       'elk.spacing.nodeNode': '36',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '48',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '76',
       'elk.spacing.edgeNode': '28',
       'elk.layered.crossingMinimization.strategy': 'NONE',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',

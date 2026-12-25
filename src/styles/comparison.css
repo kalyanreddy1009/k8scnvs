@@ -1,0 +1,57 @@
+/* The before and after canvas shared by the Helm comparison and the Simulation Lab. */
+.render-diff-canvas {
+  height: 420px;
+  overflow: hidden;
+  background: var(--editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+:is(.simulation-legend li, .render-diff-legend span) {
+  padding: 2px 8px;
+  text-transform: capitalize;
+}
+
+.render-diff-node:is(.added, .removed, .modified) {
+  background: color-mix(in srgb, var(--status) 9%, var(--surface-raised));
+  border-color: var(--status);
+  box-shadow: inset 0 0 0 1px var(--status);
+}
+
+.render-diff-node.added { --status: var(--added); }
+.render-diff-node.modified { --status: var(--warning); }
+
+.render-diff-node.removed {
+  --status: var(--error);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* Secondary text loses too much contrast on the tints. */
+.render-diff-node:is(.added, .removed, .modified) :is(.resource-kind, .resource-node-meta, .resource-node-detail, .node-container-list span) {
+  color: var(--text-soft);
+}
+
+.render-diff-edge.added {
+  --xy-edge-stroke: var(--added);
+  --xy-edge-stroke-width: 2.4;
+}
+
+.render-diff-edge.removed {
+  --xy-edge-stroke: var(--error);
+}
+
+.render-diff-edge.removed .react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+
+.render-diff-canvas .react-flow__minimap svg {
+  width: 120px;
+  height: 90px;
+}
+
+@media (max-width: 680px) {
+  .render-diff-canvas .react-flow__minimap {
+    display: none;
+  }
+}

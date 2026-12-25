@@ -332,13 +332,13 @@ schemaCompletions(source: string, offset: number): Promise<SchemaCompletion[]>
 formatManifest(source: string): string
 ```
 
-Validation and completion lazily load Ajv plus the pinned v1.34.12 Pod, Service, or Deployment schema. Other resources produce informational `schema unavailable` or no completions and never block core analysis. Formatting uses the existing YAML AST and throws on invalid YAML instead of replacing it. `KUBERNETES_SCHEMA_VERSION` records the active pin.
+Validation and completion load the pinned v1.34.12 schema of a resource when it is first needed. Kinds without a schema produce informational `schema unavailable` or no completions, and a schema that cannot be fetched produces a warning. Neither blocks core analysis. Formatting uses the existing YAML AST and throws on invalid YAML instead of replacing it. `KUBERNETES_SCHEMA_VERSION` records the active pin.
 
 ## Worker clients
 
-`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas)` returns the newest core analysis and schema diagnostics. `cancel()` terminates only an active superseded job; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions. Worker `ErrorEvent`s are consumed after recovery so Vite does not report them as unhandled; Monaco's raw worker event has the same bounded handling.
+`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas, onAnalysis)` hands the core analysis to `onAnalysis` as soon as it is ready and resolves with the schema diagnostics, which may first have to load. `cancel()` drops a superseded job; it terminates the worker only while that job is still being analysed, and keeps one that only waits for schemas; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions. Worker `ErrorEvent`s are consumed after recovery so Vite does not report them as unhandled; Monaco's raw worker event has the same bounded handling.
 
-## M5 rendering client and comparison API
+## Rendering client and comparison API
 
 `src/rendering/client.ts` exports:
 
@@ -361,13 +361,13 @@ The helper binds `127.0.0.1` on an ephemeral port. Actual requests require POST,
 
 Render JSON is `{ version: 1, jobId, operation: 'helm.render' | 'kustomize.render', files, helm? , kustomize? }`. Success is `{ jobId, status: 'complete', documents: [{ fileName, source }], warnings: [], provenance: { tool, version, rendered: true } }`; warnings are always an array, including when empty. Errors are `{ jobId, status: 'failed' | 'cancelled', error: { code, message, retryable } }` with stable safe messages. Status/cancel use `job.status`/`job.cancel` operations. Jobs are limited to two active plus eight queued with a 10-second deadline. Actual SDK work runs in a bounded same-executable worker; the parent owns the isolated directory, caps worker output, terminates/waits for the process tree on timeout/cancel, and cleans up. Windows uses a verified 512 MiB Job Object limit; POSIX uses process groups and rlimits.
 
-## M5 virtual-file ingestion
+## Virtual-file ingestion
 
 `src/ingestion/renderFiles.ts` exports `readRenderFolder`, `readRenderArchive(name, bytes)`, and `readRenderArchiveFile(file)`. They retain chart/overlay text, `.env` and extensionless inputs, and unpack packed vendored chart dependencies. Compressed input is capped before `File.arrayBuffer()` at 10 MiB; actual streamed output is limited to 200 logical entries, 1 MiB per file, 8 MiB source, 200:1 ratio, ten path segments, 16 MiB inflated tar stream, and four packed-chart levels. Traversal, links, duplicates, collisions, invalid UTF-8, remote paths, and malformed `Chart.yaml` errors are rejected without source excerpts. Existing YAML-only `readZipArchive`/`readFolderFiles` behavior is unchanged.
 
-## M6 cluster helper HTTP API
+## Cluster helper HTTP API
 
-The separate cluster helper binds only `127.0.0.1` on an ephemeral port and pairs through `/__k8scnvs/cluster-session`. Its independently generated 256-bit per-start token is cached under `k8scnvs-cluster-session-v1`; M5 pairing and tokens are not shared. Every operation requires an exact Host/Origin, POST `application/json`, `X-K8scnvs-Session`, and the exact two-header preflight. Requests use versioned strict JSON with no unknown fields. Kubeconfig and provider credentials are request/process secrets, never URL parameters or log/persistence fields.
+The separate cluster helper binds only `127.0.0.1` on an ephemeral port and pairs through `/__k8scnvs/cluster-session`. Its independently generated 256-bit per-start token is cached under `k8scnvs-cluster-session-v1`; Rendering-helper pairing and tokens are not shared. Every operation requires an exact Host/Origin, POST `application/json`, `X-K8scnvs-Session`, and the exact two-header preflight. Requests use versioned strict JSON with no unknown fields. Kubeconfig and provider credentials are request/process secrets, never URL parameters or log/persistence fields.
 
 Cluster routes are `/v1/cluster/contexts`, `/v1/cluster/snapshot`, `/v1/cluster/watch`, and `/v1/cluster/disconnect`, plus `/v1/health`. Operations are `cluster.contexts`, `cluster.snapshot`, `cluster.watch`, and `cluster.disconnect`. Context selection uses an explicitly uploaded virtual kubeconfig; no arbitrary host-path, proxy, exec, impersonation, write, log-download, or Secret route exists. API access is discovery/Get/List/Watch only over the documented resource allowlist with optional namespace scoping.
 

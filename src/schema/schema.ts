@@ -144,6 +144,16 @@ function schemaDiagnostic(
   }
 }
 
+/** The kind has a schema, but its file could not be fetched. Saying nothing would look like a clean result. */
+function notLoadedDiagnostic(...args: Parameters<typeof unavailableDiagnostic>): Diagnostic {
+  const [, , , , apiVersion, kind] = args
+  return {
+    ...unavailableDiagnostic(...args),
+    severity: 'warning',
+    message: `The schema for ${apiVersion} ${kind} could not be loaded, so this resource was not checked against it. Reload the page to try again.`,
+  }
+}
+
 function unavailableDiagnostic(
   fileName: string,
   documentIndex: number,
@@ -184,7 +194,7 @@ export async function validateManifestSchemas(
       jobs.push(Promise.resolve([unavailableDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion, record.kind)]))
       return
     }
-    // A failed load only degrades this resource to "unavailable"; other resources still validate.
+    // A failed load only leaves this resource unchecked; other resources still validate.
     jobs.push(loadValidator(key, loadValidatorFn).then((validate) => {
       if (validate(value)) return []
       return (validate.errors ?? []).slice(0, 50).map((error) => {
@@ -192,7 +202,7 @@ export async function validateManifestSchemas(
         const path = `${prefix}${prefix && segments.length ? '.' : ''}${segments.join('.')}`
         return schemaDiagnostic(fileName, documentIndex, document, lineCounter, [...astPrefix, ...segments], path, error)
       })
-    }, () => [unavailableDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion as string, record.kind as string)]))
+    }, () => [notLoadedDiagnostic(fileName, documentIndex, document, lineCounter, record.apiVersion as string, record.kind as string)]))
   }
 
   for (const [documentIndex, document] of documents.entries()) {

@@ -157,7 +157,7 @@ function pinnedTool(name: 'prometheus' | 'otelcol', version: string): string {
   const executable = process.platform === 'win32' ? `${name}.exe` : name
   const architecture = process.arch === 'x64' ? 'amd64' : process.arch
   const platform = process.platform === 'win32' ? 'windows' : process.platform
-  const root = resolve('tools', 'm6')
+  const root = resolve('tools', 'test')
   const candidates = [
     join(root, executable),
     join(root, name, executable),
@@ -172,7 +172,7 @@ function pinnedTool(name: 'prometheus' | 'otelcol', version: string): string {
     }
     return candidate
   }
-  throw new Error(`Pinned ${name} ${version} was not found under tools/m6; run node scripts/install-m6-tools.mjs`)
+  throw new Error(`Pinned ${name} ${version} was not found under tools/test; run node scripts/install-test-tools.mjs`)
 }
 
 interface RealSeriesEvidence {
@@ -245,8 +245,8 @@ async function waitRealSeries(
 export async function startTelemetryLifecycle(): Promise<() => Promise<void>> {
   prepareGoPath()
   const processes: ManagedProcess[] = []
-  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-telemetry-'))
-  const environmentNames = ['K8SCNVS_PROMETHEUS_URL', 'K8SCNVS_OTEL_URL', 'K8SCNVS_M6_PROMETHEUS_ORIGIN'] as const
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-telemetry-'))
+  const environmentNames = ['K8SCNVS_PROMETHEUS_URL', 'K8SCNVS_OTEL_URL', 'K8SCNVS_TEST_PROMETHEUS_ORIGIN'] as const
   const previousEnvironment = new Map<string, string | undefined>(environmentNames.map((name) => [name, process.env[name]]))
   let cleaning: Promise<void> | null = null
 
@@ -325,11 +325,11 @@ service:
   scrape_interval: 500ms
   evaluation_interval: 1s
 scrape_configs:
-  - job_name: m6-direct
+  - job_name: demo-direct
     scrape_interval: 500ms
     static_configs:
       - targets: ['127.0.0.1:${directPort}']
-  - job_name: m6-otel-collector
+  - job_name: demo-otel-collector
     scrape_interval: 500ms
     static_configs:
       - targets: ['127.0.0.1:${collectorPort}']
@@ -345,22 +345,22 @@ scrape_configs:
     await waitHTTPReady(`${prometheusOrigin}/-/ready`, prometheus)
 
     for (const [metric, query] of [
-      ['m6_direct_requests_total', `m6_direct_requests_total{${labels}}`],
-      ['m6_direct_request_duration_seconds_bucket', `m6_direct_request_duration_seconds_bucket{${labels},le="0.1"}`],
-      ['m6_otel_requests_total', `m6_otel_requests_total{${labels}}`],
-      ['m6_otel_request_duration_seconds_bucket', `m6_otel_request_duration_seconds_bucket{${labels},le="0.1"}`],
+      ['demo_direct_requests_total', `demo_direct_requests_total{${labels}}`],
+      ['demo_direct_request_duration_seconds_bucket', `demo_direct_request_duration_seconds_bucket{${labels},le="0.1"}`],
+      ['demo_otel_requests_total', `demo_otel_requests_total{${labels}}`],
+      ['demo_otel_request_duration_seconds_bucket', `demo_otel_request_duration_seconds_bucket{${labels},le="0.1"}`],
     ] as const) {
       const evidence = await waitRealSeries(prometheusOrigin, query, false, prometheus, metric)
       console.log(`REAL SERIES metric=${metric} series=${evidence.series} points=${evidence.points} latest=${evidence.latest}`)
     }
-    for (const metric of ['m6_direct_requests_total', 'm6_otel_requests_total']) {
+    for (const metric of ['demo_direct_requests_total', 'demo_otel_requests_total']) {
       const evidence = await waitRealSeries(prometheusOrigin, `rate(${metric}{${labels}}[60s])`, true, prometheus)
       console.log(`REAL RANGE RATE metric=${metric} series=${evidence.series} points=${evidence.points} latest=${evidence.latest}`)
     }
 
     process.env.K8SCNVS_PROMETHEUS_URL = prometheusOrigin
     process.env.K8SCNVS_OTEL_URL = prometheusOrigin
-    process.env.K8SCNVS_M6_PROMETHEUS_ORIGIN = prometheusOrigin
+    process.env.K8SCNVS_TEST_PROMETHEUS_ORIGIN = prometheusOrigin
     const app = startProcess('cluster dev server', process.execPath, [
       resolve('scripts/cluster-dev.mjs'),
       '--host', '127.0.0.1', '--port', '5176', '--strictPort', '--bypass-lock',

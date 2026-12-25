@@ -1,0 +1,117 @@
+.about-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+}
+
+.about-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.about-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.about-heading > div {
+  flex: 1;
+}
+
+.about-heading h2 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.about-heading .icon-button {
+  align-self: flex-start;
+}
+
+.about-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.about-dialog p {
+  color: var(--text-soft);
+  line-height: 1.55;
+}
+
+.about-dialog .about-version,
+.about-dialog .about-licence {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.about-dialog h3 {
+  margin: 20px 0 8px;
+  font-size: 13px;
+}
+
+.about-shortcuts {
+  display: grid;
+  gap: 6px;
+}
+
+.about-shortcuts > div {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.about-shortcuts dd {
+  color: var(--secondary);
+}
+
+.about-shortcuts kbd {
+  padding: 2px 6px;
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 20px 0 12px;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.about-links a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+
+.about-links a:hover {
+  text-decoration-color: currentcolor;
+}
+
+@media (max-width: 480px) {
+  .about-shortcuts > div {
+    grid-template-columns: 108px 1fr;
+  }
+}

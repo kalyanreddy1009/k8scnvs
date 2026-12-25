@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
-import { version } from '../../package.json'
+import { appVersion } from '../version'
+import { BrandMark } from './BrandMark'
+import { docsUrl, repositoryUrl } from './links'
+import { shortcuts } from './shortcuts'
 
-const repositoryUrl = 'https://github.com/kalyanreddy1009/k8scnvs'
-const commercialLicenceUrl = `${repositoryUrl}/blob/main/COMMERCIAL-LICENSE.md`
-const thirdPartyNoticesUrl = `${repositoryUrl}/blob/main/docs/THIRD_PARTY_NOTICES.md`
+const links: ReadonlyArray<{ label: string; href: string }> = [
+  { label: 'Welcome page', href: `${import.meta.env.BASE_URL}welcome/` },
+  { label: 'User guide', href: docsUrl('docs/USER_GUIDE.md') },
+  { label: 'Release notes', href: `${repositoryUrl}/releases` },
+  { label: 'Report a problem', href: `${repositoryUrl}/issues` },
+  { label: 'Source code', href: repositoryUrl },
+  { label: 'Commercial licence', href: docsUrl('COMMERCIAL-LICENSE.md') },
+  { label: 'Third-party notices', href: docsUrl('docs/THIRD_PARTY_NOTICES.md') },
+]
 
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -27,25 +36,32 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
       onCancel={(event) => { event.preventDefault(); onClose() }}
       onClose={onClose}
     >
-      <div className="dialog-heading">
+      <div className="about-heading">
+        <span className="about-mark"><BrandMark size={34} /></span>
         <div>
-          <span className="eyebrow">About</span>
           <h2 id="about-dialog-title">k8scnvs</h2>
+          <p className="about-version">{appVersion ? `Version ${appVersion}` : 'Development build'}</p>
         </div>
         <button className="icon-button" type="button" onClick={onClose} aria-label="Close about k8scnvs">
           <X size={17} aria-hidden="true" />
         </button>
       </div>
 
-      <p className="about-version">Version {version}</p>
-      <p>A local-first Kubernetes architecture visualizer and learning workbench.</p>
-      <p>Licensed under AGPL-3.0-only. A commercial licence is also available.</p>
+      <p>See Kubernetes manifests as an interactive architecture. Edit, check, simulate and learn. Your files stay on this machine.</p>
+
+      <h3>Keyboard</h3>
+      <dl className="about-shortcuts">
+        {shortcuts.map(({ keys, action }) => (
+          <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>
+        ))}
+      </dl>
 
       <ul className="about-links">
-        <li><a href={repositoryUrl} target="_blank" rel="noopener noreferrer">Source code</a></li>
-        <li><a href={commercialLicenceUrl} target="_blank" rel="noopener noreferrer">Commercial licence</a></li>
-        <li><a href={thirdPartyNoticesUrl} target="_blank" rel="noopener noreferrer">Third-party notices</a></li>
+        {links.map(({ label, href }) => (
+          <li key={label}><a href={href} target="_blank" rel="noopener noreferrer">{label}</a></li>
+        ))}
       </ul>
+      <p className="about-licence">Licensed under AGPL-3.0-only. A commercial licence is also available.</p>
     </dialog>
   )
 }

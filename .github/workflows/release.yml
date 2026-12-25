@@ -109,6 +109,8 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: |
+            K8SCNVS_VERSION=${{ env.VERSION }}
           provenance: mode=max
           sbom: true
           tags: ${{ steps.meta.outputs.tags }}

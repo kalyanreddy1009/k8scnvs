@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { version } from '../../package.json'
 import { AboutDialog } from './AboutDialog'
+
+// The version is read from src/version.ts. Tests set it per case; '' is the development build.
+const versionState = vi.hoisted(() => ({ appVersion: '' }))
+vi.mock('../version', () => ({
+  get appVersion() { return versionState.appVersion },
+}))
 
 beforeAll(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -17,15 +22,30 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
+  versionState.appVersion = ''
 })
 
 describe('AboutDialog', () => {
-  it('renders a labelled modal dialog with the product name and version', () => {
+  it('shows the development build label when no release version is set', () => {
+    versionState.appVersion = ''
+    render(<AboutDialog open onClose={vi.fn()} />)
+
+    expect(screen.getByText('Development build')).toBeTruthy()
+  })
+
+  it('shows the released version from src/version.ts', () => {
+    versionState.appVersion = '1.2.3'
+    render(<AboutDialog open onClose={vi.fn()} />)
+
+    expect(screen.getByText('Version 1.2.3')).toBeTruthy()
+    expect(screen.queryByText('Development build')).toBeNull()
+  })
+
+  it('renders a labelled modal dialog with the product name', () => {
     render(<AboutDialog open onClose={vi.fn()} />)
 
     const dialog = screen.getByRole('dialog', { name: 'k8scnvs' })
     expect(dialog.getAttribute('aria-modal')).toBe('true')
-    expect(screen.getByText(`Version ${version}`)).toBeTruthy()
     expect(screen.getByText('Licensed under AGPL-3.0-only. A commercial licence is also available.')).toBeTruthy()
   })
 

@@ -19,7 +19,7 @@ function delay(milliseconds: number): Promise<void> {
 }
 
 export async function startAIApp(): Promise<AppLifecycle> {
-  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-ai-app-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-ai-app-'))
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     K8SCNVS_AI_PROVIDER: 'ollama',

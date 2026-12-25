@@ -19,7 +19,7 @@ const required = [
   'gateway.networking.k8s.io/ReferenceGrant',
 ]
 
-describe('M3 kind registry', () => {
+describe('kind registry', () => {
   it.each(required)('has a kind module with summary, references, and explanation for %s', (key) => {
     const [group, kind] = key.split('/')
     const apiVersion = group ? `${group}/v1` : 'v1'
@@ -53,7 +53,7 @@ describe('M3 kind registry', () => {
   })
 })
 
-describe('M3 expanded schema validation', () => {
+describe('expanded schema validation', () => {
   it.each([
     ['StatefulSet', `apiVersion: apps/v1
 kind: StatefulSet

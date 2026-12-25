@@ -47,7 +47,7 @@ export interface LessonDefinition {
   }
   challenge: LessonEdit & {
     success: (context: LessonEvaluationContext) => boolean
-    requires?: 'M5' | 'M6'
+    requires?: 'the rendering helper' | 'the cluster helper'
   }
   contexts?: Array<{ id: string; label: string; source: string }>
 }

@@ -322,7 +322,7 @@ describe('render archive ingestion', () => {
   }, 20000)
 
   it('does not echo packed Chart.yaml source or YAML parser excerpts in errors', async () => {
-    const canary = 'M5-SECRET-SOURCE-CANARY-9f27c1'
+    const canary = 'RENDER-SECRET-SOURCE-CANARY-9f27c1'
     const invalid = gzipSync(tar([
       { name: 'dependency/Chart.yaml', data: `name: [${canary}\n` },
     ]))

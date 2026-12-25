@@ -55,7 +55,7 @@ describe('development helper pairing', () => {
   })
 
   it('requires one trusted OS principal per network namespace in the deployment contract', async () => {
-    for (const file of ['docs/M5_DESIGN.md', 'docs/CONTAINER.md', 'docs/DEPLOYMENT.md', 'README.md']) {
+    for (const file of ['docs/ARCHITECTURE.md', 'docs/SECURITY_REVIEW.md', 'docs/CONTAINER.md', 'docs/DEPLOYMENT.md', 'README.md']) {
       const content = (await readFile(file, 'utf8')).toLowerCase().replaceAll('*', '')
       expect(content).toContain('one trusted os principal per network namespace')
       expect(content).toContain('must not run on shared multi-user hosts')

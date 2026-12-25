@@ -25,7 +25,7 @@ for (const theme of ['dark', 'light'] as const) {
   test(`${theme}: Helm values render, compare and open a real architecture through Monaco`, async ({ page }) => {
     test.setTimeout(120000)
     await openExplorer(page, theme)
-    await page.getByLabel('Choose Helm chart folder').setInputFiles('testdata/m5/helm/storefront')
+    await page.getByLabel('Choose Helm chart folder').setInputFiles('testdata/render/helm/storefront')
     await expect(page.getByLabel('Release name')).toHaveValue('storefront')
     await page.getByLabel('Namespace', { exact: true }).fill('boutique')
     await page.getByLabel('Kubernetes version').fill('1.34.0')
@@ -60,7 +60,7 @@ for (const theme of ['dark', 'light'] as const) {
     test.setTimeout(120000)
     await openExplorer(page, theme)
     await page.getByRole('tab', { name: 'Kustomize', exact: true }).click()
-    await page.getByLabel('Choose Kustomize folder').setInputFiles('testdata/m5/kustomize')
+    await page.getByLabel('Choose Kustomize folder').setInputFiles('testdata/render/kustomize')
     await page.getByLabel('Overlay').selectOption('kustomize/overlays/production')
     await page.getByLabel('Configuration name').fill('production')
     await page.getByRole('button', { name: 'Render overlay', exact: true }).click()

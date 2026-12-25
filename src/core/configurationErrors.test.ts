@@ -136,6 +136,38 @@ spec:
     expect(JSON.stringify(input)).toBe(before)
   })
 
+  it('finds a missing key in the Pod template of a CronJob', () => {
+    const result = simulateConfigurationErrors(analyzeManifest(`apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report
+spec:
+  schedule: "0 6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: app
+              image: busybox:1.36
+              env:
+                - name: MODE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: settings
+                      key: missing
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+data:
+  mode: daily
+`))
+    expect(result.steps.find(({ title }) => title === 'Missing ConfigMap key')?.explanation).toContain('key "missing" in ConfigMap "settings"')
+  })
+
   it('covers invalid container ports, resource-request gaps, and image-pull uncertainty', () => {
     const result = simulateConfigurationErrors(analyzeManifest(`apiVersion: v1
 kind: Pod

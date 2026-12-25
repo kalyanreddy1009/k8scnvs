@@ -49,7 +49,7 @@ func TestHealthAuthenticationAndRouteBoundary(t *testing.T) {
 		{name: "wrong token", method: http.MethodPost, path: "/v1/health", origin: testOrigin, token: "wrong", contentType: "application/json"},
 		{name: "content parameters", method: http.MethodPost, path: "/v1/health", origin: testOrigin, token: testToken, contentType: "application/json; charset=utf-8"},
 		{name: "GET", method: http.MethodGet, path: "/v1/health", origin: testOrigin, token: testToken, contentType: "application/json"},
-		{name: "M5 render route absent", method: http.MethodPost, path: "/v1/render/helm", origin: testOrigin, token: testToken, contentType: "application/json"},
+		{name: "Render route absent", method: http.MethodPost, path: "/v1/render/helm", origin: testOrigin, token: testToken, contentType: "application/json"},
 		{name: "exec route absent", method: http.MethodPost, path: "/v1/exec", origin: testOrigin, token: testToken, contentType: "application/json"},
 		{name: "filesystem route absent", method: http.MethodPost, path: "/v1/files", origin: testOrigin, token: testToken, contentType: "application/json"},
 		{name: "proxy route absent", method: http.MethodPost, path: "/v1/proxy", origin: testOrigin, token: testToken, contentType: "application/json"},

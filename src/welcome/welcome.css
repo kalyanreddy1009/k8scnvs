@@ -1,0 +1,617 @@
+/* The welcome page. It shares the app's colours and type through tokens.css, and is always dark, like its pictures. */
+:root {
+  --page: 1240px;
+  --gutter: clamp(20px, 5vw, 64px);
+  --lead: #b4bcc8;
+  scroll-padding-top: 88px;
+  accent-color: var(--selection);
+  scrollbar-color: #3a414d var(--canvas);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+::selection {
+  color: var(--text);
+  background: rgba(113, 132, 204, 0.5);
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--canvas);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+figure,
+pre {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 620;
+  letter-spacing: -0.032em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.75rem, 5.6vw, 5rem);
+}
+
+h2 {
+  font-size: clamp(2rem, 3.7vw, 3.25rem);
+}
+
+p {
+  color: var(--lead);
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+code {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  color: #0d0f12;
+  background: var(--text);
+  border-radius: 8px;
+  transform: translateY(-80px);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Buttons. The main one is the only filled shape on the page. */
+.action {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  color: #0b0d12;
+  background: #a9b8f0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 580;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.action:hover {
+  background: #bfcaf6;
+}
+
+.action:active {
+  transform: scale(0.97);
+}
+
+.action.quiet {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.action.quiet:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.action.small {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.site-header {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px var(--gutter);
+  background: linear-gradient(rgba(8, 9, 10, 0.88), rgba(8, 9, 10, 0.62) 60%, transparent);
+}
+
+.site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.site-header nav {
+  display: flex;
+  gap: 4px;
+}
+
+.site-header nav a {
+  padding: 8px 12px;
+  color: var(--text-soft);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.site-header nav a:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* The story: one picture stays in place while the words scroll over it. */
+.story {
+  position: relative;
+}
+
+.story-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.story-stage canvas,
+.story-poster img {
+  position: absolute;
+  inset: auto 0 0;
+  /* The whole picture, as large as it fits. Its edges fade, so what is left over looks like more of the same dark board. */
+  width: min(100%, 177.78vh);
+  width: min(100%, 177.78svh);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  mask-image: linear-gradient(to bottom, transparent, #000 6%);
+}
+
+@media (min-aspect-ratio: 16/9) {
+  .story-stage canvas,
+  .story-poster img {
+    mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.7) 4%, #000 12%, #000 88%, rgba(0, 0, 0, 0.7) 96%, transparent);
+  }
+}
+
+.story-stage canvas {
+  visibility: hidden;
+}
+
+.story.is-playing canvas {
+  visibility: visible;
+}
+
+/* Darkens the corner the words are in, and lets the picture end in the page colour. */
+.story-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--canvas), transparent 9%),
+    radial-gradient(42% 44% at 16% 24%, rgba(8, 9, 10, 0.8) 30%, transparent);
+}
+
+.beats {
+  position: relative;
+  margin-top: -100vh;
+  margin-top: -100svh;
+}
+
+.beat {
+  --reading-line: 0.3;
+  min-height: 135vh;
+  min-height: 135svh;
+  display: flex;
+  align-items: center;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.beat:first-child {
+  --reading-line: 0.5;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.beat-copy {
+  width: min(27rem, 40vw);
+}
+
+.beat:first-child .beat-copy {
+  width: min(33rem, 46vw);
+}
+
+.beat-copy p {
+  margin-top: 20px;
+  font-size: 1.1875rem;
+}
+
+/* A link or button that has keyboard focus is always visible, wherever the page is. */
+.beat-copy:focus-within {
+  opacity: 1 !important;
+}
+
+.beat.ending {
+  --reading-line: 0.22;
+  min-height: 170vh;
+  min-height: 170svh;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 40vh;
+  text-align: center;
+}
+
+.beat.ending .beat-copy {
+  width: min(42rem, 100%);
+}
+
+.beat-still {
+  display: none;
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .story-stage canvas,
+  .story-poster img {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: 50% 12%;
+    mask-image: none;
+  }
+
+  .story-shade {
+    background: linear-gradient(to top, var(--canvas) 24%, rgba(8, 9, 10, 0.9) 38%, transparent 58%);
+  }
+
+  .beat,
+  .beat:first-child,
+  .beat.ending {
+    --reading-line: 0.8;
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding-top: 0;
+    text-align: left;
+  }
+
+  .beat:first-child {
+    padding-bottom: 5svh;
+  }
+
+  .beat-copy,
+  .beat:first-child .beat-copy,
+  .beat.ending .beat-copy {
+    width: min(34rem, 100%);
+  }
+
+  .beat-copy p {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+  }
+
+  .actions {
+    margin-top: 20px;
+  }
+}
+
+/* The app itself. */
+.inside {
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(56px, 8vw, 104px) clamp(20px, 3vw, 40px);
+  margin: 0 auto;
+  padding: 24px var(--gutter) clamp(96px, 12vw, 168px);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.screen.lead {
+  grid-column: 1 / -1;
+}
+
+.screen.wide {
+  grid-column: span 7;
+}
+
+.screen.narrow {
+  grid-column: span 5;
+  align-self: end;
+}
+
+.screen img {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 32px 80px -24px rgb(0 0 0 / 80%);
+}
+
+.screen h3 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+
+.screen p {
+  max-width: 58ch;
+  margin-top: 8px;
+}
+
+.privacy,
+.run,
+.questions {
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px clamp(32px, 6vw, 88px);
+  margin: 0 auto;
+  padding: 0 var(--gutter) clamp(96px, 12vw, 168px);
+}
+
+.privacy dl {
+  display: grid;
+  gap: 28px;
+}
+
+.privacy dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 24px;
+}
+
+.privacy dt {
+  font-weight: 600;
+}
+
+.privacy dd {
+  color: var(--lead);
+}
+
+.run p {
+  margin-top: 16px;
+}
+
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  align-self: center;
+}
+
+.command pre {
+  width: 100%;
+  padding: 20px 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--editor);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  line-height: 1.6;
+}
+
+.command-status {
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+.questions details {
+  border-top: 1px solid var(--border-strong);
+}
+
+.questions details:last-child {
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0;
+  font-weight: 580;
+  list-style: none;
+  cursor: pointer;
+}
+
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+
+.questions summary::after {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-right: 4px;
+  border: solid var(--secondary);
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-out);
+}
+
+.questions details[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.questions details p {
+  max-width: 62ch;
+  padding-bottom: 24px;
+}
+
+.closing {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding: clamp(40px, 6vw, 80px) var(--gutter) clamp(120px, 16vw, 208px);
+  text-align: center;
+}
+
+.closing h2 {
+  font-size: clamp(2.5rem, 5.6vw, 4.75rem);
+}
+
+.closing .action {
+  margin-top: 12px;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 28px var(--gutter) 40px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9375rem;
+}
+
+.site-footer p,
+.site-footer a {
+  color: var(--secondary);
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.site-footer a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  /* The picture needs the whole screen here. The first passage and the end of the page have the same link. */
+  .site-header {
+    position: absolute;
+  }
+
+  .site-header nav,
+  .site-header .action {
+    display: none;
+  }
+
+  .screen.lead,
+  .screen.wide,
+  .screen.narrow {
+    grid-column: 1 / -1;
+  }
+
+  .privacy,
+  .run,
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .privacy dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action,
+  .questions summary::after {
+    transition: none;
+  }
+
+  .action:active {
+    transform: none;
+  }
+}
+
+/* Copying needs JavaScript. The command itself can still be selected. */
+@media (scripting: none) {
+  .command [data-copy] {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .story-shade {
+    background: rgba(8, 9, 10, 0.72);
+  }
+
+  :root {
+    --lead: var(--text);
+    --secondary: var(--text-soft);
+    --border: rgba(255, 255, 255, 0.4);
+    --border-strong: rgba(255, 255, 255, 0.55);
+  }
+
+  .action.quiet {
+    background: var(--canvas);
+    border-color: var(--text);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site-header {
+    background: var(--canvas);
+  }
+}

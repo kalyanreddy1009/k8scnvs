@@ -6,7 +6,7 @@ describe('Local helper boundary', () => {
   it('documents the complete contract and implementation status', async () => {
     const document = await readFile('docs/ARCHITECTURE.md', 'utf8')
     for (const required of [
-      'Local helper contract and M5 implementation',
+      'Local helper contract',
       '127.0.0.1',
       '::1',
       'Host',
@@ -21,8 +21,7 @@ describe('Local helper boundary', () => {
       '0700',
       'symlink',
       'no arbitrary filesystem',
-      'M6 read-only cluster work is implemented in a **separate `k8scnvs-cluster-helper`**',
-      'M7 was accepted by the owner',
+      'read-only cluster work runs in a **separate `k8scnvs-cluster-helper`**',
       'no cluster capability',
     ]) {
       expect(document.toLowerCase()).toContain(required.toLowerCase())

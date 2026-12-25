@@ -176,14 +176,15 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 			namespaceOption = selectedNamespace
 		}
 		continueToken := ""
+		mismatchReported := false
 		for {
 			list, listErr := dynamicClient.Resource(target.gvr).Namespace(namespaceOption).List(ctx, metav1.ListOptions{Limit: pageSize, Continue: continueToken})
 			if listErr != nil {
 				switch {
 				case apierrors.IsForbidden(listErr):
-					result.Warnings = append(result.Warnings, Warning{Code: "ACCESS_DENIED", Message: "an allowlisted resource is not readable with the supplied identity"})
+					result.Warnings = append(result.Warnings, Warning{Code: "ACCESS_DENIED", Message: "the supplied identity is not allowed to list " + target.gvr.Resource})
 				case apierrors.IsNotFound(listErr), apierrors.IsMethodNotSupported(listErr):
-					result.Warnings = append(result.Warnings, Warning{Code: "RESOURCE_UNAVAILABLE", Message: "a discovered resource became unavailable during collection"})
+					result.Warnings = append(result.Warnings, Warning{Code: "RESOURCE_UNAVAILABLE", Message: target.gvr.Resource + " became unavailable during collection"})
 				default:
 					return nil, clusterReadError(listErr)
 				}
@@ -202,7 +203,10 @@ func collect(ctx context.Context, kubeconfig, contextName, namespace string, opt
 					return nil, failure("COLLECTION_FAILED", "an observed object could not be encoded safely")
 				}
 				if !matches {
-					result.Warnings = append(result.Warnings, Warning{Code: "RESOURCE_TYPE_MISMATCH", Message: "an API list item did not match its discovered resource type"})
+					if !mismatchReported {
+						result.Warnings = append(result.Warnings, Warning{Code: "RESOURCE_TYPE_MISMATCH", Message: "some " + target.gvr.Resource + " did not match their discovered resource type and were left out"})
+						mismatchReported = true
+					}
 					continue
 				}
 				rawBytes += len(resource.Raw)

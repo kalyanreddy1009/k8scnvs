@@ -7,7 +7,7 @@ Cluster access is opt-in and read-only. Use a dedicated identity with only the d
 - Credentials stay in memory. They are not written to projects, IndexedDB, localStorage, exports, AI/telemetry payloads, URLs, or credential-bearing Playwright traces.
 - The file path, kubeconfig contents, token, client key, and CA private material must not appear in logs or screenshots. A CA certificate is public trust material; a private key is not a CA and is rejected by the manual form.
 - Disconnect clears the in-memory kubeconfig, manual token/CA/server fields, observed state, and related panels. Closing the helper closes its watches and per-start session.
-- Exec and AuthProvider entries are rejected by default. Any separately implemented M7 GKE/EKS exception is opt-in, exact-command confirmed, and fixture-verified only; real GKE/EKS remain **NOT VERIFIED**.
+- Exec and AuthProvider entries are rejected by default. Any GKE/EKS exec exception is opt-in, exact-command confirmed, and fixture-verified only; real GKE/EKS remain **NOT VERIFIED**.
 
 ## Opt-in GKE/EKS exec plugins
 

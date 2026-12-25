@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import { parse } from 'yaml'
-import { AlertTriangle, FileArchive, FolderUp, Play, Square } from 'lucide-react'
+import { FileArchive, FolderUp, Play, Square } from 'lucide-react'
 import { checkHelperHealth, HelperError, renderWithHelper } from '../rendering/client'
 import type { RenderResult, RenderVirtualFile } from '../rendering/client'
 import { analyzeRenderedDocuments, buildRenderComparison } from '../rendering/compare'
 import { redactRenderedDocuments } from '../rendering/redact'
 import type { AnalysisResult } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
+import { HelperSetup } from './HelperSetup'
 import { YamlInputEditor } from './YamlInputEditor'
 import { RenderDiffGraph } from './RenderDiffGraph'
 import '../styles/rendering.css'
@@ -94,6 +95,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
   const abortRef = useRef<AbortController | null>(null)
   const renderSequence = useRef(0)
   const inputSequence = useRef(0)
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
 
   useEffect(() => {
     let current = true
@@ -109,6 +111,13 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
     renderSequence.current += 1
     abortRef.current?.abort()
   }, [])
+
+  async function recheckHelper() {
+    await checkHelperHealth()
+    setHelperState('ready')
+    // The panel and its button are gone now, so keyboard focus needs a new home.
+    headingRef.current?.focus()
+  }
 
   const overlays = useMemo(() => files.filter((file) => isKustomization(file.path)).map((file) => parent(file.path)), [files])
   const editableFiles = useMemo(() => files.filter((file) => {
@@ -289,22 +298,28 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
     <main className="render-workbench" data-helper={helperState} aria-label="Helm and Kustomize rendering workbench">
       <header className="render-heading">
         <div>
-          <span className="eyebrow">Local official renderers</span>
-          <h1>Helm and Kustomize</h1>
-          <p>Render local sources into the same redacted resource graph. No remote dependencies or bases are downloaded.</p>
+          <h1 ref={headingRef} tabIndex={-1}>Helm and Kustomize</h1>
+          <p>Render local charts and overlays into the same redacted resource graph, without downloading remote dependencies or bases.</p>
         </div>
         <span className={`helper-status ${helperState}`}>
-          {helperState === 'checking' ? 'Checking local helper…' : helperState === 'ready' ? 'Helper connected' : 'Browser-only mode'}
+          {helperState === 'checking' ? 'Checking for the helper…' : helperState === 'ready' ? 'Helper connected' : 'Helper not running'}
         </span>
       </header>
       {helperState === 'unavailable' && (
-        <div className="stale-banner" role="status">
-          <AlertTriangle size={17} aria-hidden="true" />
-          <div className="helper-setup">
-            <span>Local rendering helper is unavailable. Start k8scnvs with the helper enabled.</span>
-            <p>With Docker, add <code>-e K8SCNVS_ENABLE_M5_HELPER=1</code> to your <code>docker run</code> command. From source, run <code>npm run helper:dev</code>.</p>
-          </div>
-        </div>
+        <HelperSetup
+          title="Turn on the render helper"
+          status="Local rendering helper is unavailable. Start k8scnvs with the helper enabled."
+          summary="Helm and Kustomize are Go libraries, so a small helper on your machine runs them. You can already import a chart below and read its files."
+          benefits={[
+            'Render a Helm chart folder or archive with your own values files.',
+            'Render a Kustomize overlay from a local folder or archive.',
+            'Compare two renders and open the result in Architecture Studio.',
+          ]}
+          docker="docker run --rm -p 127.0.0.1:8080:8080 -e K8SCNVS_ENABLE_RENDER_HELPER=1 docker.io/kalyanreddy1009/k8scnvs:latest"
+          source="npm run helper:dev"
+          privacy="Rendering runs on your machine, and nothing is downloaded."
+          onCheckAgain={recheckHelper}
+        />
       )}
       <div className="render-tabs" role="tablist" aria-label="Renderer">
         <button id="renderer-tab-helm" type="button" role="tab" aria-controls="renderer-panel" aria-selected={renderer === 'helm'} tabIndex={renderer === 'helm' ? 0 : -1} onKeyDown={rendererTabKeyDown} onClick={() => switchRenderer('helm')}>Helm charts</button>

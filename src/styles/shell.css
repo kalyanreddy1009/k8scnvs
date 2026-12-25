@@ -1,0 +1,486 @@
+.app-shell {
+  width: 100%;
+  height: 100dvh;
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.topbar {
+  position: relative;
+  z-index: 40;
+  flex: 0 0 56px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand,
+.topbar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* The mark sits centred over the navigation rail. */
+.brand {
+  gap: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+}
+
+.brand-mark {
+  width: var(--rail-width);
+  flex: none;
+}
+
+.brand-mark-stem {
+  stroke: var(--text);
+}
+
+.brand-mark-branch {
+  stroke: var(--secondary);
+}
+
+.brand-mark-service {
+  fill: var(--mark-service);
+}
+
+.brand-mark-workload {
+  fill: var(--mark-workload);
+}
+
+.brand-name {
+  margin-left: -4px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.project-button {
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-content: center;
+  align-items: center;
+  gap: 1px 5px;
+  padding: 0 10px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.project-button:hover {
+  background: var(--surface-hover);
+}
+
+.project-button:active {
+  background: var(--selection-soft);
+}
+
+.project-button svg {
+  color: var(--secondary);
+}
+
+.project-name,
+.project-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-file {
+  max-width: 260px;
+  grid-column: 1 / -1;
+  color: var(--secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.persistence-status,
+.not-saved-label {
+  flex: none;
+  color: var(--warning);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.persistence-status:is(.saved, .saving, .loading) {
+  color: var(--secondary);
+}
+
+.topbar-actions {
+  gap: 8px;
+  margin-left: auto;
+}
+
+.palette-trigger {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  padding: 0 8px 0 11px;
+  color: var(--secondary);
+  background: var(--canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.palette-trigger:hover {
+  color: var(--text);
+  border-color: var(--secondary);
+}
+
+.palette-trigger kbd {
+  margin-left: auto;
+  padding: 2px 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+.menu-note {
+  max-width: 248px;
+  padding: 6px 10px 8px;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.button,
+.icon-button {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: transform 150ms ease-out, opacity 150ms ease-out;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.button.secondary {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text-soft);
+}
+
+.button.primary {
+  background: var(--text);
+  color: var(--canvas);
+  border-color: var(--text);
+}
+
+.button:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--text-soft);
+  color: var(--canvas);
+}
+
+.button:active:not(:disabled),
+.icon-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled,
+.icon-button:disabled {
+  opacity: 0.45;
+}
+
+.icon-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--secondary);
+}
+
+.icon-button.compact {
+  width: 40px;
+  height: 40px;
+}
+
+.topbar-notice {
+  position: fixed;
+  z-index: 60;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+}
+
+.topbar-notice .button {
+  flex: none;
+}
+
+.file-drop-zone {
+  position: fixed;
+  z-index: 100;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  border: 2px dashed var(--selection);
+  border-radius: var(--radius-panel);
+  pointer-events: none;
+}
+
+.file-drop-zone > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.file-drop-zone strong {
+  font-size: 16px;
+}
+
+.file-drop-zone span {
+  color: var(--secondary);
+}
+
+.app-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.navigation-rail {
+  position: relative;
+  z-index: 30;
+  width: var(--rail-width);
+  flex: 0 0 var(--rail-width);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.navigation-destinations {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rail-button {
+  width: 64px;
+  min-height: 52px;
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  color: var(--secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.rail-button:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.rail-button:active,
+.rail-button.active {
+  color: var(--text);
+  background: var(--selection-soft);
+}
+
+.rail-button.active svg {
+  color: var(--selection);
+}
+
+.rail-label {
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.settings-button {
+  margin-top: auto;
+}
+
+.workbench {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.stale-banner {
+  flex: none;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+  color: var(--warning);
+  background: var(--surface);
+  border-bottom: 1px solid var(--warning);
+}
+
+.stale-banner > .button {
+  flex: none;
+}
+
+.stale-banner > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.stale-banner .helper-setup {
+  display: grid;
+  gap: 4px;
+}
+
+.helper-setup p {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.helper-setup code {
+  padding: 1px 5px;
+  color: var(--text-soft);
+  background: var(--canvas);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.current-project {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.stale-banner strong {
+  flex: none;
+  font-size: 12px;
+}
+
+.stale-banner span {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.change-summary {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 16px;
+  color: var(--secondary);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.change-summary strong,
+.change-summary p {
+  margin: 0;
+}
+
+/* Until the helper answers, the page can still gain or lose a banner. Hidden controls cannot be mis-clicked. */
+[data-helper='checking'] > :not(header) {
+  visibility: hidden;
+}
+
+/* One line, so the diagram below keeps its size from one edit to the next. */
+.change-summary > p {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.change-summary strong {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.change-summary details {
+  margin-left: auto;
+}
+
+.disconnected-overlay {
+  flex-basis: 100%;
+  padding: 5px 8px;
+  color: var(--warning);
+  background: var(--canvas);
+  border-left: 3px dashed var(--warning);
+}
+
+.disconnected-overlay ul {
+  max-height: 60px;
+  margin: 4px 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.change-summary ul {
+  max-height: 160px;
+  overflow: auto;
+  padding-left: 18px;
+  line-height: 1.5;
+}

@@ -68,30 +68,53 @@ export function orderResourceNodes(resources: ResourceNode[]): ResourceNode[] {
     .map(({ resource }) => resource)
 }
 
-export function edgeLabelOffsets(relationships: ResourceRelationship[]): Map<string, number> {
+export const EDGE_LABEL_HEIGHT = 20
+
+/**
+ * Picks the edges that carry a label, and a free place above the target for each.
+ * One resource often relates to many others in the same way, and saying so once is enough.
+ */
+export function edgeLabelSlots(relationships: ResourceRelationship[]): Map<string, number> {
   const groups = new Map<string, ResourceRelationship[]>()
   for (const relationship of relationships) {
-    const key = `${relationship.source}|${relationship.type}`
-    groups.set(key, [...(groups.get(key) ?? []), relationship])
+    const key = `${relationship.source}|${relationship.label}`
+    const group = groups.get(key)
+    if (group) group.push(relationship)
+    else groups.set(key, [relationship])
   }
 
-  const offsets = new Map<string, number>()
+  const slots = new Map<string, number>()
+  const takenByTarget = new Map<string, number>()
   for (const group of groups.values()) {
-    for (const [index, relationship] of group.entries()) {
-      offsets.set(relationship.id, (index - (group.length - 1) / 2) * 22)
-    }
+    const { id, target } = group[Math.floor((group.length - 1) / 2)]!
+    const slot = takenByTarget.get(target) ?? 0
+    slots.set(id, slot)
+    takenByTarget.set(target, slot + 1)
   }
-  return offsets
+  return slots
 }
 
 export function relationshipTypes(relationships: ResourceRelationship[]): ResourceRelationship['type'][] {
   return [...new Set(relationships.map((relationship) => relationship.type))].sort()
 }
 
+/** Cards added per frame. Small enough that a batch of the redesigned cards stays below the 100 ms task budget. */
+const CARDS_PER_COMMIT = 40
+
 export function initialLayoutCommitEnds(total: number): number[] {
   if (total <= 200) return []
   const ends: number[] = []
-  for (let end = 50; end < total; end += 50) ends.push(end)
+  for (let end = CARDS_PER_COMMIT; end < total; end += CARDS_PER_COMMIT) ends.push(end)
   if (ends.at(-1) !== total) ends.push(total)
   return ends
+}
+
+/** Computes a value once per object. Entries disappear together with their object. */
+export function rememberByObject<K extends object, V>(compute: (key: K) => V): (key: K) => V {
+  const known = new WeakMap<K, { value: V }>()
+  return (key) => {
+    const entry = known.get(key) ?? { value: compute(key) }
+    known.set(key, entry)
+    return entry.value
+  }
 }

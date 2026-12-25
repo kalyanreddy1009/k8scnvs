@@ -1,0 +1,227 @@
+@media (max-width: 1240px) {
+  .workspace {
+    --explorer-width: 212px;
+    --inspector-width: 300px;
+  }
+
+  .palette-trigger {
+    min-width: 0;
+  }
+
+  .palette-trigger kbd {
+    display: none;
+  }
+}
+
+/* Icons only, once the labelled buttons no longer fit beside the project name. */
+@media (max-width: 900px) {
+  :root {
+    --rail-width: 56px;
+  }
+
+  .rail-button {
+    width: 40px;
+    min-height: 40px;
+  }
+
+  .rail-label,
+  .brand-name,
+  .project-file,
+  .palette-trigger span,
+  .topbar .menu-text,
+  .topbar .menu-chevron {
+    display: none;
+  }
+
+  .topbar {
+    gap: 8px;
+    padding-right: 8px;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .brand {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .palette-trigger,
+  .topbar .menu summary {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .project-button {
+    padding: 0 6px;
+  }
+
+  /* The page scrolls, with the diagram, the editor and the details one below the other. */
+  .workspace,
+  .workspace.inspector-open {
+    --explorer-width: 200px;
+    grid-template-columns: var(--explorer-width) minmax(0, 1fr);
+    overflow: auto;
+  }
+
+  .workspace.explorer-collapsed {
+    --explorer-width: 48px;
+  }
+
+  .editor-graph-column.editor-below,
+  .editor-graph-column.editor-beside,
+  .editor-graph-column.editor-hidden {
+    min-height: 720px;
+    grid-template: minmax(400px, 3fr) minmax(280px, 2fr) / minmax(0, 1fr);
+  }
+
+  .editor-graph-column.editor-hidden .source-editor {
+    display: flex;
+  }
+
+  .source-editor {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .split-handle,
+  .placement-switch {
+    display: none;
+  }
+
+  .inspector {
+    grid-column: 1 / -1;
+    min-height: 420px;
+    border-top: 1px solid var(--border-strong);
+    border-left: 0;
+  }
+
+  .stale-banner > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --rail-width: 48px;
+  }
+
+  .mobile-explorer-trigger {
+    display: inline-grid;
+  }
+
+  /* A warning about saving sits under the project name, so neither one pushes the other out. */
+  .persistence-status {
+    position: absolute;
+    bottom: 5px;
+    left: 58px;
+    max-width: 120px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 14px;
+    text-overflow: ellipsis;
+  }
+
+  .project-button:has(+ .persistence-status:not(.saved, .saving, .loading)) {
+    padding-bottom: 14px;
+  }
+
+  .persistence-status:is(.saved, .saving, .loading),
+  .editor-mode,
+  .source-editor:has(.monaco-host :focus) .editor-tab-hint,
+  .resource-counts,
+  .graph-minimap,
+  .project-explorer,
+  .collapsed-explorer {
+    display: none;
+  }
+
+  .workspace,
+  .workspace.explorer-collapsed,
+  .workspace.inspector-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobile-explorer-dialog .project-explorer {
+    height: 100%;
+    display: flex;
+  }
+
+  /* The headline gives way first, so "Review changes" stays on one line. */
+  .change-status > p {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The list spans the page and sits above the 40px status bar. */
+  .change-status details ul {
+    position: fixed;
+    right: 12px;
+    bottom: 48px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .topbar .menu-items {
+    position: fixed;
+    top: 56px;
+    right: 8px;
+    left: auto;
+    max-width: calc(100vw - 16px);
+  }
+
+  .change-summary details {
+    margin-left: 0;
+  }
+
+  .diagnostics-summary {
+    padding-right: 8px;
+  }
+
+  .diagnostics-toggle {
+    gap: 7px;
+    padding: 0 8px;
+  }
+
+  .diagnostic-row {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    padding-left: 8px;
+  }
+
+  .diagnostic-severity {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Counts of zero and the headline make room for "Review changes". Screen readers still get the headline. */
+  .diagnostics-summary:has(.change-status) .diagnostics-toggle span:not(.error-copy, .warning-copy) {
+    display: none;
+  }
+
+  .change-status > p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .change-status details {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .change-status summary {
+    display: block;
+    overflow: hidden;
+    line-height: 28px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

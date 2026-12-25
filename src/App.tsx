@@ -1,281 +1,176 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { PanelLeftOpen } from 'lucide-react'
-import { focusYamlEditor } from './components/focusYamlEditor'
+import { ChangeSummaryStatus } from './components/ChangeSummaryStatus'
+import { CommandCenter } from './components/CommandCenter'
+import type { ProductDestination } from './components/destinations'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
-import { ChangeSummaryNotice } from './components/ChangeSummaryNotice'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { focusYamlEditor } from './components/focusYamlEditor'
 import { GraphCanvas } from './components/GraphCanvas'
 import { Inspector } from './components/Inspector'
+import { MobileExplorerDialog } from './components/MobileExplorerDialog'
 import { NavigationRail } from './components/NavigationRail'
-import type { ProductDestination } from './components/NavigationRail'
 import { ProjectExplorer } from './components/ProjectExplorer'
 import { TopBar } from './components/TopBar'
+import type { TopBarActions } from './components/TopBar'
+import { useInspectorFocus } from './components/useInspectorFocus'
+import { usePaletteShortcut } from './components/usePaletteShortcut'
+import { useTheme } from './components/useTheme'
+import { useWorkspaceSession } from './components/useWorkspaceSession'
 import { WorkbenchBanner } from './components/WorkbenchBanner'
-import {
-  selectNotSavedSecretFiles,
-  useWorkspaceStore,
-} from './store/workspace'
+import { SplitHandle } from './components/WorkbenchSplit'
+import { useWorkbenchLayout } from './store/workbenchLayout'
+import { useWorkspaceStore } from './store/workspace'
 
 const SourceEditor = lazy(() => import('./components/SourceEditor').then((module) => ({ default: module.SourceEditor })))
 const LearningLab = lazy(() => import('./components/LearningLab').then((module) => ({ default: module.LearningLab })))
 const SimulationLab = lazy(() => import('./components/SimulationLab').then((module) => ({ default: module.SimulationLab })))
 const HelmExplorer = lazy(() => import('./components/HelmExplorer').then((module) => ({ default: module.HelmExplorer })))
 const ClusterExplorer = lazy(() => import('./components/ClusterExplorer').then((module) => ({ default: module.ClusterExplorer })))
+const ExampleGallery = lazy(() => import('./components/ExampleGallery').then((module) => ({ default: module.ExampleGallery })))
 
-type Theme = 'dark' | 'light'
-const THEME_STORAGE_KEY = 'k8scnvs-theme'
-
-function initialTheme(): Theme {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark'
-  } catch {
-    return 'dark'
-  }
+/** One page of the app: a failure or a slow download there leaves the rest usable. */
+function Page({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <ErrorBoundary>
+      <Suspense fallback={<div className="lab-loading" role="status">Loading {name}…</div>}>{children}</Suspense>
+    </ErrorBoundary>
+  )
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(initialTheme)
-  const [explorerCollapsed, setExplorerCollapsed] = useState(false)
-  const source = useWorkspaceStore((state) => state.source)
-  const fileName = useWorkspaceStore((state) => state.fileName)
-  const activeVariantId = useWorkspaceStore((state) => state.activeVariantId)
+  const { theme, toggleTheme } = useTheme()
   const projectId = useWorkspaceStore((state) => state.projectId)
-  const analyzeNow = useWorkspaceStore((state) => state.analyzeNow)
-  const clearSelection = useWorkspaceStore((state) => state.clearSelection)
-  const dirty = useWorkspaceStore((state) => state.dirty)
-  const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
-  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
-  const workspaceRevision = useWorkspaceStore((state) => state.workspaceRevision)
-  const initializePersistence = useWorkspaceStore((state) => state.initializePersistence)
-  const persistenceInitialized = useRef(false)
-  const inspectorWasOpen = useRef(false)
-  const returnFocusRef = useRef<HTMLElement | null>(null)
-  const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false)
-  const explorerDialogRef = useRef<HTMLDialogElement | null>(null)
-  const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const mobileExplorerWasOpen = useRef(false)
-  const hasInspector = useWorkspaceStore(
-    (state) => state.selectedNodeId !== null || state.selectedEdgeId !== null,
-  )
-  const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
-  const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
-  const selectionKey = `${selectedNodeId ?? ''}|${selectedEdgeId ?? ''}`
+  const activeVariantId = useWorkspaceStore((state) => state.activeVariantId)
+  const editorPlacement = useWorkbenchLayout((state) => state.editor)
+  const graphShare = useWorkbenchLayout((state) => state.graphShare)
   const [destination, setDestination] = useState<ProductDestination>('architecture')
+  const [explorerCollapsed, setExplorerCollapsed] = useState(false)
+  const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false)
   const [problemsRequest, setProblemsRequest] = useState(0)
   const [helmVisited, setHelmVisited] = useState(false)
+  const [lessonRequest, setLessonRequest] = useState<{ id: string; key: number } | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const topBarRef = useRef<TopBarActions | null>(null)
   const returnVariantId = useRef<string | null>(null)
+  const lessonRequests = useRef(0)
+  const hasInspector = useInspectorFocus()
+  useWorkspaceSession()
 
-  function navigate(next: ProductDestination) {
+  const navigate = useCallback((next: ProductDestination) => {
+    // Going to the page already on screen must not remount it, or an open lesson would close.
+    if (next === destination) return
     if (next === 'helm') setHelmVisited(true)
     if (next === 'learning' && destination === 'architecture') returnVariantId.current = activeVariantId
     if (next === 'architecture' && destination === 'learning' && returnVariantId.current) {
       useWorkspaceStore.getState().activateVariant(returnVariantId.current)
       returnVariantId.current = null
     }
+    setLessonRequest(null)
     setDestination(next)
-  }
+  }, [destination, activeVariantId])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
-    } catch {
-      // Storage can be unavailable in hardened browser contexts; the theme still works.
-    }
-  }, [theme])
+  const openLesson = useCallback((id: string) => {
+    navigate('learning')
+    lessonRequests.current += 1
+    setLessonRequest({ id, key: lessonRequests.current })
+  }, [navigate])
+  const openPalette = useCallback(() => setPaletteOpen(true), [])
+  const openGallery = useCallback(() => setGalleryOpen(true), [])
+  const showProblems = useCallback(() => setProblemsRequest((count) => count + 1), [])
+  usePaletteShortcut(openPalette)
 
-  useEffect(() => {
-    if (persistenceInitialized.current) return
-    persistenceInitialized.current = true
-    void initializePersistence()
-  }, [initializePersistence])
-
-  useEffect(() => {
-    if (workspaceRevision === 0) return
-    const timeout = window.setTimeout(() => {
-      const state = useWorkspaceStore.getState()
-      if (['disabled', 'loading', 'error', 'conflict', 'unavailable'].includes(state.persistenceStatus)) return
-      void state.persistNow()
-    }, 450)
-    return () => window.clearTimeout(timeout)
-  }, [workspaceRevision])
-
-  useEffect(() => {
-    // shortcut: recompute the active variant graph after edits; workers arrive in task 7.
-    const timeout = window.setTimeout(analyzeNow, 350)
-    return () => window.clearTimeout(timeout)
-  }, [source, fileName, activeVariantId, projectId, analyzeNow])
-
-  useEffect(() => {
-    const persistenceWarning = secretNotSaved || ['error', 'conflict', 'unavailable'].includes(persistenceStatus)
-    if (!dirty && !persistenceWarning) return
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warnBeforeUnload)
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
-  }, [dirty, secretNotSaved, persistenceStatus])
-
-  useEffect(() => {
-    if (hasInspector) {
-      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      inspectorWasOpen.current = true
-      const handleEscape = (event: KeyboardEvent) => {
-        if (event.key !== 'Escape') return
-        event.preventDefault()
-        clearSelection()
-      }
-      document.addEventListener('keydown', handleEscape)
-      return () => document.removeEventListener('keydown', handleEscape)
-    }
-
-    inspectorWasOpen.current = false
-    const target = returnFocusRef.current
-    returnFocusRef.current = null
-    if (!target) return
-    const frame = window.requestAnimationFrame(() => target.focus())
-    return () => window.cancelAnimationFrame(frame)
-  }, [hasInspector, clearSelection, selectionKey])
-
-  useEffect(() => {
-    // Narrow layouts stack the inspector under the editor, where a new selection would go unseen.
-    if (!hasInspector || !window.matchMedia?.('(max-width: 900px)').matches) return
-    document.querySelector('.workspace > .inspector')?.scrollIntoView?.({ block: 'nearest' })
-  }, [hasInspector, selectionKey])
-
-  useEffect(() => {
-    const dialog = explorerDialogRef.current
-    if (!dialog) return
-    if (mobileExplorerOpen) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', '')
-        dialog.querySelector('input')?.focus()
-      }
-      mobileExplorerWasOpen.current = true
-      return
-    }
-    if (mobileExplorerWasOpen.current) {
-      mobileExplorerWasOpen.current = false
-      if (dialog.open) {
-        if (typeof dialog.close === 'function') dialog.close()
-        else dialog.removeAttribute('open')
-      }
-      explorerTriggerRef.current?.focus()
-    }
-  }, [mobileExplorerOpen])
-
-  useEffect(() => {
-    const dialog = explorerDialogRef.current
-    if (!dialog) return
-    const handleCancel = (event: Event) => {
-      event.preventDefault()
-      setMobileExplorerOpen(false)
-    }
-    dialog.addEventListener('cancel', handleCancel)
-    return () => dialog.removeEventListener('cancel', handleCancel)
-  }, [])
-
-  useEffect(() => {
-    if (!mobileExplorerOpen) return
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setMobileExplorerOpen(false)
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [mobileExplorerOpen])
-
+  const inStudio = destination === 'architecture'
+  const share = editorPlacement === 'beside' ? graphShare.beside : graphShare.below
   return (
     <div className="app-shell">
-      {destination === 'architecture' && (
+      {inStudio && (
         <button className="skip-link" type="button" onClick={focusYamlEditor}>
           Skip to YAML editor
         </button>
       )}
       <TopBar
         theme={theme}
-        onToggleTheme={() =>
-          setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
-        }
-        acceptsDrops={destination === 'architecture'}
-        onOpenExplorer={() => setMobileExplorerOpen(true)}
+        onToggleTheme={toggleTheme}
+        acceptsDrops={inStudio}
+        onOpenExplorer={inStudio ? () => setMobileExplorerOpen(true) : undefined}
         explorerTriggerRef={explorerTriggerRef}
+        onOpenPalette={openPalette}
+        onBrowseExamples={openGallery}
+        actionsRef={topBarRef}
       />
       <div className="app-body">
         <NavigationRail destination={destination} onNavigate={navigate} />
-        {destination === 'architecture' ? (
-        <main className="workbench" aria-label="k8scnvs architecture workbench">
-          <ErrorBoundary>
-            <WorkbenchBanner
-              onShowProblems={() => setProblemsRequest((count) => count + 1)}
-              onOpenHelm={() => navigate('helm')}
-            />
-            <ChangeSummaryNotice listRemoved={false} />
-            <div
-              className={`workspace${explorerCollapsed ? ' explorer-collapsed' : ''}${hasInspector ? ' inspector-open' : ''}`}
-            >
-              {explorerCollapsed ? (
-                <div className="collapsed-explorer">
-                  <button
-                    className="icon-button"
-                    type="button"
-                    onClick={() => setExplorerCollapsed(false)}
-                    aria-label="Open project explorer"
-                    title="Open project explorer"
-                  >
-                    <PanelLeftOpen size={17} aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <ProjectExplorer onCollapse={() => setExplorerCollapsed(true)} />
-              )}
-              <div className="editor-graph-column">
-                <GraphCanvas theme={theme} />
-                <Suspense fallback={<section className="source-editor" aria-label="YAML source editor"><div className="editor-loading">Loading YAML editor…</div></section>}>
-                  <SourceEditor theme={theme} />
-                </Suspense>
-              </div>
-              {hasInspector && <Inspector />}
-            </div>
-            <dialog
-              ref={explorerDialogRef}
-              className="mobile-explorer-dialog"
-              aria-label="Project and resource explorer"
-            >
-              {mobileExplorerOpen && (
-                <ProjectExplorer onCollapse={() => setMobileExplorerOpen(false)} onChoose={() => setMobileExplorerOpen(false)} />
-              )}
-            </dialog>
-            <DiagnosticsPanel openRequest={problemsRequest} />
-          </ErrorBoundary>
-        </main>
-        ) : destination === 'helm' ? null : destination === 'cluster' ? (
-          <ErrorBoundary>
-            <Suspense fallback={<div className="lab-loading" role="status">Loading Cluster Explorer…</div>}>
-              <ClusterExplorer theme={theme} />
-            </Suspense>
-          </ErrorBoundary>
-        ) : (
-          <ErrorBoundary>
-            <Suspense fallback={<div className="lab-loading" role="status">Loading {destination === 'learning' ? 'Learning' : 'Simulation'} Lab…</div>}>
-              {destination === 'learning' ? <LearningLab key={projectId} theme={theme} /> : <SimulationLab theme={theme} />}
-            </Suspense>
-          </ErrorBoundary>
-        )}
-        {helmVisited && (
-          <div className="helm-explorer-slot" hidden={destination !== 'helm'}>
+        {inStudio && (
+          <main className="workbench" aria-label="k8scnvs architecture workbench">
             <ErrorBoundary>
-              <Suspense fallback={<div className="lab-loading" role="status">Loading Helm Explorer…</div>}>
-                <HelmExplorer key={projectId} theme={theme} onOpenArchitecture={() => navigate('architecture')} />
-              </Suspense>
+              <WorkbenchBanner onShowProblems={showProblems} onOpenHelm={() => navigate('helm')} />
+              <div className={`workspace${explorerCollapsed ? ' explorer-collapsed' : ''}${hasInspector ? ' inspector-open' : ''}`}>
+                {explorerCollapsed ? (
+                  <div className="collapsed-explorer">
+                    <button
+                      className="icon-button"
+                      type="button"
+                      onClick={() => setExplorerCollapsed(false)}
+                      aria-label="Open project explorer"
+                      title="Open project explorer"
+                    >
+                      <PanelLeftOpen size={17} aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <ProjectExplorer onCollapse={() => setExplorerCollapsed(true)} />
+                )}
+                <div className={`editor-graph-column editor-${editorPlacement}`} style={{ '--graph-share': `${share}fr`, '--editor-share': `${100 - share}fr` } as CSSProperties}>
+                  <GraphCanvas theme={theme} placementSwitch onBrowseExamples={openGallery} />
+                  <SplitHandle />
+                  <Suspense fallback={<section className="source-editor" aria-label="YAML source editor"><div className="editor-loading">Loading YAML editor…</div></section>}>
+                    <SourceEditor theme={theme} />
+                  </Suspense>
+                </div>
+                {hasInspector && <Inspector />}
+              </div>
+              <MobileExplorerDialog open={mobileExplorerOpen} onClose={() => setMobileExplorerOpen(false)} triggerRef={explorerTriggerRef} />
+              <DiagnosticsPanel openRequest={problemsRequest}><ChangeSummaryStatus /></DiagnosticsPanel>
             </ErrorBoundary>
+          </main>
+        )}
+        {destination === 'learning' && (
+          <Page name="Learning Lab">
+            <LearningLab key={`${projectId}:${lessonRequest?.key ?? 0}`} theme={theme} initialLessonId={lessonRequest?.id} />
+          </Page>
+        )}
+        {destination === 'simulation' && <Page name="Simulation Lab"><SimulationLab theme={theme} /></Page>}
+        {destination === 'cluster' && <Page name="Cluster Explorer"><ClusterExplorer theme={theme} /></Page>}
+        {helmVisited && (
+          // Kept while hidden, so rendered charts and typed values survive a look at another page.
+          <div className="helm-explorer-slot" hidden={destination !== 'helm'}>
+            <Page name="Helm Explorer">
+              <HelmExplorer key={projectId} theme={theme} onOpenArchitecture={() => navigate('architecture')} />
+            </Page>
           </div>
         )}
       </div>
+      <CommandCenter
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        destination={destination}
+        onNavigate={navigate}
+        onOpenLesson={openLesson}
+        onToggleTheme={toggleTheme}
+        onBrowseExamples={openGallery}
+        onShowProblems={showProblems}
+        topBar={topBarRef}
+      />
+      <Suspense fallback={null}>
+        {galleryOpen && (
+          <ExampleGallery onClose={() => setGalleryOpen(false)} onOpened={() => { setGalleryOpen(false); navigate('architecture') }} />
+        )}
+      </Suspense>
     </div>
   )
 }

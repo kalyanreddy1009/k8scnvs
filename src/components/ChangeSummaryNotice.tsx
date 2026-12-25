@@ -2,11 +2,9 @@
 import { useWorkspaceStore } from '../store/workspace'
 import type { ConfigurationChangeSummary } from '../core'
 
-export function ChangeSummaryNotice({ summary: providedSummary, removedRelationshipLabel = 'Disconnected relationships (Simulated overlay)', listRemoved = true }: {
+export function ChangeSummaryNotice({ summary: providedSummary, removedRelationshipLabel = 'Disconnected relationships (Simulated overlay)' }: {
   summary?: ConfigurationChangeSummary
   removedRelationshipLabel?: string
-  /** Off while editing, where the box would resize the diagram and the details already name each removal. */
-  listRemoved?: boolean
 }) {
   const storedSummary = useWorkspaceStore((state) => state.changeSummary)
   const summary = providedSummary ?? storedSummary
@@ -23,7 +21,7 @@ export function ChangeSummaryNotice({ summary: providedSummary, removedRelations
           {summary.details.map((detail, index) => <li key={`${index}-${detail}`}>{detail}</li>)}
         </ul>
       </details>
-      {listRemoved && summary.removedEdgeIds.length > 0 && (
+      {summary.removedEdgeIds.length > 0 && (
         <div className="disconnected-overlay">
           <strong>{removedRelationshipLabel}</strong>
           <ul>

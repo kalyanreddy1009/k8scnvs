@@ -122,6 +122,7 @@ test('exports real redacted files and confirms source/project Secrets', async ({
 
   let downloadCount = 0
   page.on('download', () => { downloadCount += 1 })
+  await openExport(page)
   const cancelledYamlDialog = page.waitForEvent('dialog')
   const cancelledYamlClick = page.getByRole('button', { name: 'Download YAML (current manifest)' }).click()
   const cancelledYaml = await cancelledYamlDialog
@@ -131,6 +132,7 @@ test('exports real redacted files and confirms source/project Secrets', async ({
   expect(downloadCount).toBe(0)
 
   const yamlDownload = page.waitForEvent('download')
+  await openExport(page)
   const acceptedYamlDialog = page.waitForEvent('dialog')
   const acceptedYamlClick = page.getByRole('button', { name: 'Download YAML (current manifest)' }).click()
   const acceptedYaml = await acceptedYamlDialog

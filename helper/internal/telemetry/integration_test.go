@@ -31,14 +31,14 @@ import (
 )
 
 const (
-	integrationToken  = "m6-integration-session-token-that-is-long-enough"
+	integrationToken  = "integration-session-token-that-is-long-enough"
 	integrationOrigin = "https://app.example"
 )
 
 func TestRealPrometheusAndOTLPCollectorIntegration(t *testing.T) {
-	tools := m6ToolDirectory(t)
-	prometheusBinary := m6Tool(t, tools, "prometheus", "3.16.0")
-	collectorBinary := m6Tool(t, tools, "otelcol", "0.166.0")
+	tools := testToolDirectory(t)
+	prometheusBinary := testTool(t, tools, "prometheus", "3.16.0")
+	collectorBinary := testTool(t, tools, "otelcol", "0.166.0")
 	promPort := freeLoopbackPort(t)
 	collectorPort := freeLoopbackPort(t)
 	otlpPort := freeLoopbackPort(t)
@@ -68,13 +68,13 @@ service:
 	if err := os.WriteFile(collectorConfigPath, []byte(collectorConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	collector := startM6Process(t, collectorBinary, "--config="+collectorConfigPath)
+	collector := startTestProcess(t, collectorBinary, "--config="+collectorConfigPath)
 	defer collector.stop(t)
 	waitHTTPReady(t, fmt.Sprintf("http://127.0.0.1:%d/metrics", collectorPort), collector)
 
 	registry := prometheus.NewRegistry()
-	directCounter := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "m6_direct_requests_total", Help: "M6 actual direct test observations."}, []string{"source", "destination"})
-	directHistogram := prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "m6_direct_request_duration_seconds", Help: "M6 actual direct test durations.", Buckets: []float64{0.01, 0.1, 1}}, []string{"source", "destination"})
+	directCounter := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "demo_direct_requests_total", Help: "Actual direct test observations."}, []string{"source", "destination"})
+	directHistogram := prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "demo_direct_request_duration_seconds", Help: "Actual direct test durations.", Buckets: []float64{0.01, 0.1, 1}}, []string{"source", "destination"})
 	registry.MustRegister(directCounter, directHistogram)
 	directCounter.WithLabelValues("promhttp", "direct-emitter").Add(3)
 	directHistogram.WithLabelValues("promhttp", "direct-emitter").Observe(0.025)
@@ -91,14 +91,14 @@ service:
 	}
 	meterProvider := sdkmetric.NewMeterProvider(
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(otelExporter, sdkmetric.WithInterval(200*time.Millisecond))),
-		sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{Name: "m6_otel_request_duration"}, sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: []float64{0.01, 0.1, 1}}})),
+		sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{Name: "demo_otel_request_duration"}, sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: []float64{0.01, 0.1, 1}}})),
 	)
-	meter := meterProvider.Meter("k8scnvs/m6-integration")
-	counter, err := meter.Int64Counter("m6_otel_requests", otelmetric.WithDescription("M6 actual OTLP test observations."))
+	meter := meterProvider.Meter("k8scnvs/demo-integration")
+	counter, err := meter.Int64Counter("demo_otel_requests", otelmetric.WithDescription("Actual OTLP test observations."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	histogram, err := meter.Float64Histogram("m6_otel_request_duration", otelmetric.WithDescription("M6 actual OTLP test durations."), otelmetric.WithUnit("s"))
+	histogram, err := meter.Float64Histogram("demo_otel_request_duration", otelmetric.WithDescription("Actual OTLP test durations."), otelmetric.WithUnit("s"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,11 +146,11 @@ service:
   scrape_interval: 200ms
   evaluation_interval: 1s
 scrape_configs:
-  - job_name: m6-direct
+  - job_name: demo-direct
     scrape_interval: 200ms
     static_configs:
       - targets: ['127.0.0.1:%s']
-  - job_name: m6-otel-collector
+  - job_name: demo-otel-collector
     scrape_interval: 200ms
     static_configs:
       - targets: ['127.0.0.1:%d']
@@ -159,7 +159,7 @@ scrape_configs:
 	if err := os.WriteFile(prometheusConfigPath, []byte(prometheusConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	prometheusProcess := startM6Process(t, prometheusBinary,
+	prometheusProcess := startTestProcess(t, prometheusBinary,
 		"--config.file="+prometheusConfigPath,
 		"--storage.tsdb.path="+filepath.Join(temporary, "prometheus-data"),
 		fmt.Sprintf("--web.listen-address=127.0.0.1:%d", promPort),
@@ -184,10 +184,10 @@ scrape_configs:
 		source      string
 		destination string
 	}{
-		{provider: telemetry.ProviderPrometheus, metric: "m6_direct_requests_total", query: `m6_direct_requests_total{source="promhttp",destination="direct-emitter"}`, source: "promhttp", destination: "direct-emitter"},
-		{provider: telemetry.ProviderPrometheus, metric: "m6_direct_request_duration_seconds_bucket", query: `m6_direct_request_duration_seconds_bucket{source="promhttp",destination="direct-emitter",le="0.1"}`, source: "promhttp", destination: "direct-emitter"},
-		{provider: telemetry.ProviderOpenTelemetry, metric: "m6_otel_requests_total", query: `m6_otel_requests_total{source="otel-sdk",destination="otlp-collector"}`, source: "otel-sdk", destination: "otlp-collector"},
-		{provider: telemetry.ProviderOpenTelemetry, metric: "m6_otel_request_duration_seconds_bucket", query: `m6_otel_request_duration_seconds_bucket{source="otel-sdk",destination="otlp-collector",le="0.1"}`, source: "otel-sdk", destination: "otlp-collector"},
+		{provider: telemetry.ProviderPrometheus, metric: "demo_direct_requests_total", query: `demo_direct_requests_total{source="promhttp",destination="direct-emitter"}`, source: "promhttp", destination: "direct-emitter"},
+		{provider: telemetry.ProviderPrometheus, metric: "demo_direct_request_duration_seconds_bucket", query: `demo_direct_request_duration_seconds_bucket{source="promhttp",destination="direct-emitter",le="0.1"}`, source: "promhttp", destination: "direct-emitter"},
+		{provider: telemetry.ProviderOpenTelemetry, metric: "demo_otel_requests_total", query: `demo_otel_requests_total{source="otel-sdk",destination="otlp-collector"}`, source: "otel-sdk", destination: "otlp-collector"},
+		{provider: telemetry.ProviderOpenTelemetry, metric: "demo_otel_request_duration_seconds_bucket", query: `demo_otel_request_duration_seconds_bucket{source="otel-sdk",destination="otlp-collector",le="0.1"}`, source: "otel-sdk", destination: "otlp-collector"},
 	} {
 		waitRealSeries(t, client, helperURL, expected.provider, expected.query, expected.metric, expected.source, expected.destination, false)
 	}
@@ -198,8 +198,8 @@ scrape_configs:
 		source      string
 		destination string
 	}{
-		{provider: telemetry.ProviderPrometheus, metric: "m6_direct_requests_total", query: `m6_direct_requests_total{source="promhttp",destination="direct-emitter"}`, source: "promhttp", destination: "direct-emitter"},
-		{provider: telemetry.ProviderOpenTelemetry, metric: "m6_otel_requests_total", query: `m6_otel_requests_total{source="otel-sdk",destination="otlp-collector"}`, source: "otel-sdk", destination: "otlp-collector"},
+		{provider: telemetry.ProviderPrometheus, metric: "demo_direct_requests_total", query: `demo_direct_requests_total{source="promhttp",destination="direct-emitter"}`, source: "promhttp", destination: "direct-emitter"},
+		{provider: telemetry.ProviderOpenTelemetry, metric: "demo_otel_requests_total", query: `demo_otel_requests_total{source="otel-sdk",destination="otlp-collector"}`, source: "otel-sdk", destination: "otlp-collector"},
 	} {
 		waitRealSeries(t, client, helperURL, expected.provider, expected.query, expected.metric, expected.source, expected.destination, true)
 	}
@@ -353,9 +353,9 @@ func newPublicTelemetryHelper(t *testing.T, destination string) (*httptest.Serve
 	return server, server.URL
 }
 
-func m6ToolDirectory(t *testing.T) string {
+func testToolDirectory(t *testing.T) string {
 	t.Helper()
-	if override := os.Getenv("K8SCNVS_M6_TOOLS"); override != "" {
+	if override := os.Getenv("K8SCNVS_TEST_TOOLS"); override != "" {
 		absolute, err := filepath.Abs(override)
 		if err != nil {
 			t.Fatal(err)
@@ -364,12 +364,12 @@ func m6ToolDirectory(t *testing.T) string {
 	}
 	_, filename, _, ok := runtime.Caller(0)
 	if !ok {
-		t.Fatal("could not locate M6 integration tools")
+		t.Fatal("could not locate integration tools")
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "..", "tools", "m6"))
+	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "..", "tools", "test"))
 }
 
-func m6Tool(t *testing.T, directory, name, version string) string {
+func testTool(t *testing.T, directory, name, version string) string {
 	t.Helper()
 	binaryName := name
 	if runtime.GOOS == "windows" {
@@ -387,14 +387,14 @@ func m6Tool(t *testing.T, directory, name, version string) string {
 		}
 		output, err := exec.Command(binary, "--version").CombinedOutput()
 		if err != nil {
-			t.Fatalf("pinned M6 tool %s is unavailable: %v; safe tool output: %s", name, err, strings.TrimSpace(string(output)))
+			t.Fatalf("pinned tool %s is unavailable: %v; safe tool output: %s", name, err, strings.TrimSpace(string(output)))
 		}
 		if !strings.Contains(string(output), version) {
-			t.Fatalf("pinned M6 tool %s version mismatch; safe tool output: %s", name, strings.TrimSpace(string(output)))
+			t.Fatalf("pinned tool %s version mismatch; safe tool output: %s", name, strings.TrimSpace(string(output)))
 		}
 		return binary
 	}
-	t.Fatalf("pinned M6 tool %s was not found in a supported tools/m6 layout", name)
+	t.Fatalf("pinned tool %s was not found in a supported tools/test layout", name)
 	return ""
 }
 
@@ -431,7 +431,7 @@ func (output *lockedProcessOutput) String() string {
 	return output.buf.String()
 }
 
-type m6Process struct {
+type testProcess struct {
 	command *exec.Cmd
 	output  *lockedProcessOutput
 	done    chan struct{}
@@ -439,15 +439,15 @@ type m6Process struct {
 	once    sync.Once
 }
 
-func startM6Process(t *testing.T, binary string, arguments ...string) *m6Process {
+func startTestProcess(t *testing.T, binary string, arguments ...string) *testProcess {
 	t.Helper()
 	command := exec.Command(binary, arguments...)
 	output := &lockedProcessOutput{}
 	command.Stdout = output
 	command.Stderr = output
-	process := &m6Process{command: command, output: output, done: make(chan struct{})}
+	process := &testProcess{command: command, output: output, done: make(chan struct{})}
 	if err := command.Start(); err != nil {
-		t.Fatalf("could not start pinned M6 process: %v", err)
+		t.Fatalf("could not start pinned process: %v", err)
 	}
 	go func() {
 		process.waitErr = command.Wait()
@@ -456,7 +456,7 @@ func startM6Process(t *testing.T, binary string, arguments ...string) *m6Process
 	return process
 }
 
-func (process *m6Process) stop(t *testing.T) {
+func (process *testProcess) stop(t *testing.T) {
 	t.Helper()
 	process.once.Do(func() {
 		if process.command.Process != nil {
@@ -465,12 +465,12 @@ func (process *m6Process) stop(t *testing.T) {
 		select {
 		case <-process.done:
 		case <-time.After(5 * time.Second):
-			t.Error("pinned M6 process did not stop")
+			t.Error("pinned process did not stop")
 		}
 	})
 }
 
-func waitHTTPReady(t *testing.T, endpoint string, process *m6Process) {
+func waitHTTPReady(t *testing.T, endpoint string, process *testProcess) {
 	t.Helper()
 	client := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 250 * time.Millisecond}
 	deadline := time.Now().Add(20 * time.Second)
@@ -489,12 +489,12 @@ func waitHTTPReady(t *testing.T, endpoint string, process *m6Process) {
 		}
 		select {
 		case <-process.done:
-			t.Fatalf("pinned M6 process exited before readiness: %v; safe tool output: %s", process.waitErr, process.output.String())
+			t.Fatalf("pinned process exited before readiness: %v; safe tool output: %s", process.waitErr, process.output.String())
 		default:
 		}
 		if time.Now().After(deadline) {
 			process.stop(t)
-			t.Fatalf("pinned M6 process readiness timed out; safe tool output: %s", process.output.String())
+			t.Fatalf("pinned process readiness timed out; safe tool output: %s", process.output.String())
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -510,7 +510,7 @@ func assertLoopbackClosed(t *testing.T, port int) {
 		}
 		_ = connection.Close()
 		if time.Now().After(deadline) {
-			t.Errorf("M6 listener on loopback port %d remained open after cleanup", port)
+			t.Errorf("listener on loopback port %d remained open after cleanup", port)
 			return
 		}
 		time.Sleep(100 * time.Millisecond)

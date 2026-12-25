@@ -15,7 +15,7 @@ func TestLegacyGeneratorEnvCannotReadHostFiles(t *testing.T) {
 	for _, generator := range []string{"configMapGenerator", "secretGenerator"} {
 		t.Run(generator, func(t *testing.T) {
 			const canary = "LEGACY-ENV-HOST-CANARY"
-			outside, err := os.CreateTemp(os.TempDir(), "m5-legacy-env-*.txt")
+			outside, err := os.CreateTemp(os.TempDir(), "render-legacy-env-*.txt")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,7 +45,7 @@ func TestCaseVariantKustomizationCannotReadHostFiles(t *testing.T) {
 		for _, basename := range []string{"KUSTOMIZATION.YAML", "KUSTOMIZATION.YML", "KUSTOMIZATION"} {
 			t.Run(generator+"/"+basename, func(t *testing.T) {
 				const canary = "CASEFOLD-ENV-HOST-CANARY"
-				outside, err := os.CreateTemp(os.TempDir(), "m5-casefold-env-*.txt")
+				outside, err := os.CreateTemp(os.TempDir(), "render-casefold-env-*.txt")
 				if err != nil {
 					t.Fatal(err)
 				}

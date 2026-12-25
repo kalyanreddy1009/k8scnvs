@@ -31,11 +31,13 @@ npm run dev
 
 Open the local URL that Vite prints.
 
-**What you should see:** the app opens with a sample project called "Boutique storefront". The canvas shows six resources, a YAML editor sits below it, and the top bar shows **Local only**.
+The first time, a welcome page opens. Click **Open Studio**.
+
+**What you should see:** the app opens with a sample project called "Boutique storefront". The canvas shows six resources: the two you declared, a Deployment and a Service, and four expected resources, a ReplicaSet and three Pods. The YAML editor sits below the diagram.
 
 ![The k8scnvs overview](media/app-overview.png)
 
-**Try this:** click the sun or moon button at the top right. The theme switches and the app remembers your choice.
+**Try this:** click the sun or moon button at the top right. The theme switches. Until you pick a theme, the app follows your system setting. After you pick one, the app remembers your choice.
 
 ![Switching between dark and light themes](media/demo-theme.png)
 
@@ -43,13 +45,13 @@ Open the local URL that Vite prints.
 
 **Goal:** load your own YAML.
 
-You can import three ways. All three buttons are in the top bar.
+Open the **Import** menu in the top bar. It offers three ways to load files:
 
-1. **Import folder.** Choose `testdata/folder`. It holds a Deployment and a Service.
-2. **Import YAML.** Choose a single `.yaml` or `.yml` file, for example `testdata/recovered-4.yaml`.
-3. **Import ZIP.** Choose a `.zip` archive of YAML files.
+1. **Folder.** Choose `testdata/folder`. It holds a Deployment and a Service.
+2. **YAML file.** Choose a single `.yaml` or `.yml` file, for example `testdata/recovered-4.yaml`.
+3. **ZIP archive.** Choose a `.zip` archive of YAML files.
 
-**What you should see:** after a folder or ZIP import, a notice says "Imported N YAML files from the folder." The explorer on the left lists each file, and the graph rebuilds. If you had unsaved changes, k8scnvs asks before replacing them.
+**What you should see:** after a folder import, a notice says "Imported N YAML files from the folder." The explorer on the left lists each file, and the graph rebuilds. If you had unsaved changes, k8scnvs asks before replacing them.
 
 ![Importing a folder](media/demo-import.png)
 
@@ -63,9 +65,10 @@ If an import fails, for example because a file is too large, your current graph 
 
 Re-import `testdata/recovered-4.yaml` (or reload the sample). Look at the canvas:
 
-- **Nodes** are Kubernetes resources. Each shows its kind and name. A small colour marks its category: workload (blue), network (cyan), storage (orange), configuration (amber), RBAC (purple). Unknown kinds are neutral silver.
-- **Declared** nodes come from your YAML. **Expected** nodes are dashed and labelled. They are derived: a Deployment with `replicas: 4` expects one ReplicaSet and four Pods. Expected is never shown as observed.
-- **Edges** are relationships. The legend at the bottom left lists the types present: `explicit` (declared in a field, such as a volume pointing to a ConfigMap), `selector` (a label selector matched a target), `inferred` (derived, such as Deployment to ReplicaSet), `unresolved` (the target is not in this project), and `observed` (cluster only).
+- **Resource cards** show the kind and name of each Kubernetes resource, with a tile in the colour of its category: workload (blue), network (cyan), storage (orange), configuration (amber), RBAC (purple). Unknown kinds are neutral silver.
+- **Declared** resources come from your YAML and have no badge. **Expected** resources carry an **expected** badge and a dashed border. They are derived: a Deployment with `replicas: 4` expects one ReplicaSet and four Pods. Expected is never shown as observed.
+- **Edges** are relationships. The legend on the diagram lists the types present: `explicit` (declared in a field, such as a volume pointing to a ConfigMap), `selector` (a label selector matched a target), `inferred` (derived, such as Deployment to ReplicaSet), `unresolved` (the target is not in this project), and `observed` (cluster only).
+- A missing target has a red dashed border.
 - The **minimap** shows the whole graph. Use **Fit view** to centre everything and **Auto layout** to re-run the layout.
 
 Click an edge to read why it exists.
@@ -79,11 +82,13 @@ Click an edge to read why it exists.
 **Goal:** see a real diagnostic and fix it.
 
 1. Import `testdata/selector-mismatch.yaml`. Its Service selects `app: missing`, but the Deployment's Pods are labelled `app: storefront`.
-2. Click **Diagnostics** at the bottom to expand it. You should see `1 warnings`: the Service selector matched no declared or expected Pods. The graph has no `selector` edge.
+2. Click **Diagnostics** at the bottom to expand it. You should see `1 warning`: the Service selector matched no declared or expected Pods. The graph has no `selector` edge.
 3. In the YAML editor, press Ctrl+H (Cmd+Option+F on macOS), find `app: missing`, replace it with `app: storefront`, and replace all.
 4. Within a moment the diagnostics read `0 warnings` and three selector edges appear, one for each expected Pod.
 
 ![Editing YAML and watching the graph validate](media/demo-edit-validate.png)
+
+After the edit, the status bar at the bottom shows **What changed**. You can click **Dismiss what changed** to hide it.
 
 The editor also validates against bundled Kubernetes v1.34.12 schemas, offers completion, and can format YAML. Click a diagnostic's `file:line` button to jump to the source.
 
@@ -99,7 +104,7 @@ Use the **Graph view** dropdown: Application architecture, Network flow, Workloa
 
 ![Switching views](media/demo-views.png)
 
-To inspect a resource, click a node. The inspector opens on the right with tabs: **Overview**, **Configuration** (secret values redacted), **Relationships**, **YAML**, and **Explanation**.
+To inspect a resource, click a node. The inspector opens beside the graph with tabs: **Overview**, **Configuration** (secret values redacted), **Relationships**, **YAML**, and **Explanation**.
 
 Keyboard path:
 
@@ -113,24 +118,26 @@ Keyboard path:
 
 **Goal:** render a chart and an overlay into a graph.
 
-Rendering uses the official Helm and Kustomize SDKs through a small optional helper. **The helper is off by default.** Without it, the Helm Explorer page shows "Browser-only mode" and "Local rendering helper is unavailable."
+Rendering uses the official Helm and Kustomize SDKs through a small optional helper. **The helper is off by default.** Without it, the Helm Explorer page shows "Helper not running" in its header and a setup panel called "Turn on the render helper".
 
 Enable it:
 
 - From source (needs the Go toolchain listed in [DEPENDENCIES.md](DEPENDENCIES.md)): `npm run helper:dev -- --host 127.0.0.1 --port 5173` instead of `npm run dev`.
-- With Docker: add `-e K8SCNVS_ENABLE_M5_HELPER=1` to the run command. The value must be exactly `1`.
+- With Docker: add `-e K8SCNVS_ENABLE_RENDER_HELPER=1` to the run command. The value must be exactly `1`.
+
+The setup panel has copyable versions of these commands. After you start the helper, click **Check again**.
 
 Then:
 
-1. Click **Helm Explorer** in the left rail. The status should read "Helper connected".
-2. On the **Helm charts** tab, click **Import folder** and choose `testdata/m5/helm/storefront`.
-3. Set Release name, Namespace, Kubernetes version, and API versions if you like. Tick `values-production.yaml` under **Values overrides**, name the configuration `production`, and click **Render chart**.
+1. Click **Helm Explorer** in the left rail. The header should read "Helper connected".
+2. On the **Helm charts** tab, click **Import folder** and choose `testdata/render/helm/storefront`.
+3. Set Release name, Namespace, Kubernetes version, and API versions if you like. Tick `values-production.yaml` under **Values overrides**, set the Configuration name to `production`, and click **Render chart**.
 4. You should see "Rendered 4 resources" and "Official helm SDK".
 5. Untick that file, tick `values-staging.yaml`, name it `staging`, and render again.
-6. Use **Compare from** and **Compare to**, then **Compare renders**, to see added, removed, and modified resources.
+6. Choose **Compare from** and **Compare to**, then click **Compare renders**, to see added, removed, and modified resources.
 7. Click **Open rendered architecture** to send the result to Architecture Studio as a new variant.
 
-For Kustomize, open the **Kustomize** tab, import `testdata/m5/kustomize`, pick an **Overlay** such as `kustomize/overlays/production`, and click **Render overlay**.
+For Kustomize, open the **Kustomize** tab, import `testdata/render/kustomize`, pick an **Overlay** such as `kustomize/overlays/production`, and click **Render overlay**.
 
 ![Helm Explorer](media/helm-explorer.png)
 ![Rendering and comparing Helm values](media/demo-helm.png)
@@ -143,10 +150,10 @@ Remote chart dependencies and remote Kustomize bases are never downloaded. Only 
 
 **Goal:** save, reopen, and understand what is never stored.
 
-Your work autosaves in this browser. The top bar shows **Saved locally**, **Saving...**, or **Not saved**.
+Your work autosaves in this browser. The top bar shows **Saved locally**, **Saving…**, or **Not saved**.
 
 1. Click the project name in the top bar. The **Saved projects** dialog opens.
-2. Rename the project or create a new one. Create a variant to try an alternative without touching the original.
+2. Choose **Rename current project** or **Create new project**. Create a variant to try an alternative without touching the original.
 3. Close the tab, reopen the app, and open the project from the same dialog.
 
 ![Saved projects](media/projects.png)
@@ -159,7 +166,7 @@ Your work autosaves in this browser. The top bar shows **Saved locally**, **Savi
 
 **Goal:** get your work out.
 
-Click **Export** in the top bar. The menu offers SVG diagram, PNG diagram, PDF diagram, Resource inventory (JSON), Relationship data (JSON), Project configuration (JSON), and Learning progress (JSON). Diagrams use the current view. Click **Download YAML** for the current manifest.
+Open the **Export** menu in the top bar. Its first item is **Download YAML (current manifest)**, which downloads the current file. The rest of the menu offers SVG diagram, PNG diagram, PDF diagram, Resource inventory (JSON), Relationship data (JSON), Project configuration (JSON), and Learning progress (JSON). Diagrams use the current view.
 
 ![The export menu](media/export-menu.png)
 
@@ -171,12 +178,12 @@ Reports leave Secret values out. The original YAML and project exports ask for c
 
 **Goal:** learn Kubernetes concepts and test what-if changes.
 
-**Learning Lab** (left rail) has 27 lessons across beginner, intermediate, and advanced levels. Pick one, then click **Start lesson**. Each lesson has eight parts: Concept, Example YAML, Live diagram, Resources, Execution flow, Experiment, Knowledge check, and Practical challenge. Click **Mark part complete** as you go. Progress saves only lesson, part, and answer IDs.
+**Learning Lab** (left rail) has 27 lessons across beginner, intermediate, and advanced levels. Pick one, then click **Start lesson**. Each lesson has eight parts: Concept, Example YAML, Live diagram, Resources, Execution flow, Experiment, Knowledge check, and Practical challenge. Click **Mark part complete** as you go, and **Next** to move on. The overall progress bar shows how far you have got. Progress saves only lesson, part, and answer IDs.
 
 ![The Learning Lab](media/learning-lab.png)
 ![Working through a lesson](media/demo-learning.png)
 
-**Simulation Lab** runs analytical scenarios on your current YAML: Replica scaling, Pod failure, Scheduling, Networking, Storage, and Configuration errors. Every result is labelled **Simulated**. Your YAML is never changed and nothing is claimed about a live cluster.
+**Simulation Lab** runs analytical scenarios on your current YAML: Replica scaling, Pod failure, Scheduling, Networking, Storage, and Configuration errors. Every result is labelled **Simulated**. Your YAML is never changed and nothing is claimed about a live cluster. Each result draws a before-and-after diagram, and the text list is under **Resources and relationships as a list**.
 
 ![The Simulation Lab](media/simulation-lab.png)
 
@@ -202,7 +209,7 @@ Requirements, per [KIND.md](KIND.md): Docker running with cgroup v2 (`docker inf
 3. Save the kubeconfig outside the repository: `kind get kubeconfig --name k8scnvs-demo > ../k8scnvs-kind.yaml`
 4. Start `npm run cluster:dev -- --host 127.0.0.1 --port 5173` and open the printed URL.
 5. Import `testdata/folder` as your desired state.
-6. Open **Cluster Explorer**. Wait for "Cluster helper connected". Click **Choose kubeconfig** and pick `k8scnvs-kind.yaml`. You should see "Loaded 1 context without storing the kubeconfig."
+6. Open **Cluster Explorer**. Wait for "Helper connected" in the header. Click **Choose kubeconfig** and pick `k8scnvs-kind.yaml`. You should see "Loaded 1 context without storing the kubeconfig."
 7. Choose the context and click **Read cluster snapshot**.
 8. Click **Start watch**. Change something with `kubectl`, for example `kubectl --context kind-k8scnvs-demo scale deployment storefront -n boutique --replicas=2`. The observed graph and the drift table update.
 9. Click **Stop watch**, then **Disconnect**. Delete the cluster with `kind delete cluster --name k8scnvs-demo` and delete the kubeconfig file.
@@ -243,8 +250,8 @@ With OpenAI, set `K8SCNVS_AI_PROVIDER=openai`, `K8SCNVS_AI_MODEL` to a model you
 
 Then, in Cluster Explorer after a snapshot:
 
-1. Find the **Grounded AI assistant** panel. It shows provider, destination, and "Local processing" or "Remote processing".
-2. Tick up to 8 drift entries under "Drift entries for AI context".
+1. Find the **Grounded AI assistant** panel. It shows the provider, the destination, and "Local processing" or "Remote processing".
+2. Tick up to 8 drift entries under **Drift entries for AI context**.
 3. Type a question (up to 2048 bytes).
 4. Read **Exact serialized AI context**. This is exactly what will be sent. Resource data is redacted: secret-like keys and values, kubeconfigs, tokens, and PEM material are removed.
 5. Tick the consent box, which names the provider and destination, and click **Send to AI**.

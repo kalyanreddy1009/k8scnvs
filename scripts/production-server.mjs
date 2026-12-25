@@ -9,6 +9,7 @@ import { isIP } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { renderHelperEnabled } from './render-helper-flag.mjs'
 
 const DEFAULT_PORT = 8080
 // The container must bind 0.0.0.0 for Docker port forwarding; override for other setups.
@@ -71,18 +72,20 @@ const MIME = new Map(Object.entries({
   '.map': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8',
   '.wasm': 'application/wasm',
+  '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 }))
 
 const PROXY_ROUTES = new Map([
-  ['/v1/render/helm', 'm5'],
-  ['/v1/render/kustomize', 'm5'],
-  ['/v1/jobs/status', 'm5'],
-  ['/v1/jobs/cancel', 'm5'],
+  ['/v1/render/helm', 'render'],
+  ['/v1/render/kustomize', 'render'],
+  ['/v1/jobs/status', 'render'],
+  ['/v1/jobs/cancel', 'render'],
   ['/v1/cluster/contexts', 'cluster'],
   ['/v1/cluster/exec/prepare', 'cluster'],
   ['/v1/cluster/snapshot', 'cluster'],
@@ -159,11 +162,11 @@ function startHelper(kind, binary, sessionFile, extraArgs = [], env = {}) {
   helpers.set(kind, { sessionFile })
 }
 
-if (process.env.K8SCNVS_ENABLE_M5_HELPER === '1' || process.env.K8SCNVS_ENABLE_CLUSTER_HELPER === '1') {
+if (renderHelperEnabled(process.env) || process.env.K8SCNVS_ENABLE_CLUSTER_HELPER === '1') {
   temporary = await mkdtemp(resolve(tmpdir(), 'k8scnvs-'))
 }
-if (process.env.K8SCNVS_ENABLE_M5_HELPER === '1') {
-  startHelper('m5', 'k8scnvs-helper', resolve(temporary, 'm5-session.json'))
+if (renderHelperEnabled(process.env)) {
+  startHelper('render', 'k8scnvs-helper', resolve(temporary, 'render-session.json'))
 }
 if (process.env.K8SCNVS_ENABLE_CLUSTER_HELPER === '1') {
   const telemetry = []
@@ -221,11 +224,11 @@ async function pairing(request, response, helper, unavailableCode) {
 }
 
 async function proxyRoute(path, token) {
-  let kind = path === '/v1/health' ? (helpers.has('m5') ? 'm5' : 'cluster') : PROXY_ROUTES.get(path)
+  let kind = path === '/v1/health' ? (helpers.has('render') ? 'render' : 'cluster') : PROXY_ROUTES.get(path)
   let helper = helpers.get(kind)
   if (!helper) return undefined
   let session = await privatePairing(helper)
-  if (path === '/v1/health' && kind === 'm5' && helpers.has('cluster') && !tokenMatches(session, token)) {
+  if (path === '/v1/health' && kind === 'render' && helpers.has('cluster') && !tokenMatches(session, token)) {
     const cluster = helpers.get('cluster')
     const clusterSession = await privatePairing(cluster)
     if (tokenMatches(clusterSession, token)) {
@@ -353,7 +356,7 @@ const server = createServer((request, response) => {
       return
     }
     if (url.pathname === '/__k8scnvs/helper-session') {
-      await pairing(request, response, helpers.get('m5'), 'HELPER_UNAVAILABLE')
+      await pairing(request, response, helpers.get('render'), 'HELPER_UNAVAILABLE')
       return
     }
     if (url.pathname === '/__k8scnvs/cluster-session') {

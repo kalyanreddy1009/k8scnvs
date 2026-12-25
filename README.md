@@ -93,7 +93,7 @@ The image above runs the browser app only. To add **Helm and Kustomize rendering
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 \
-  -e K8SCNVS_ENABLE_M5_HELPER=1 \
+  -e K8SCNVS_ENABLE_RENDER_HELPER=1 \
   -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 \
   docker.io/kalyanreddy1009/k8scnvs:latest
 ```
@@ -170,7 +170,7 @@ New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-import-dark.svg"><img src="docs/assets/feature-import-light.svg" width="100%" alt="Animated card: files, folders and ZIP archives become graph nodes."></picture>
 
-**Import anything local.** Multi-file, multi-document YAML, whole folders and streamed ZIP archives, with strict size, depth and compression-ratio limits. A failed import never replaces your current graph.
+**Import anything local.** Multi-file, multi-document YAML, whole folders and streamed ZIP archives from one Import menu, or drop files and ZIPs on the page, with strict size, depth and compression-ratio limits. Five example projects are built in. A failed import never replaces your current graph.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-validate-dark.svg"><img src="docs/assets/feature-validate-light.svg" width="100%" alt="Animated card: a broken selector edge turns red, the YAML is fixed, and it turns green."></picture>
@@ -206,7 +206,7 @@ New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import 
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-export-dark.svg"><img src="docs/assets/feature-export-light.svg" width="100%" alt="Animated card: the diagram exports to SVG, PNG, PDF and reports."></picture>
 
-**Export what you see.** SVG, PNG, PDF, YAML, inventory and relationship reports. Reports use redacted, allowlisted data, so Secrets stay out.
+**Export what you see.** One Export menu gives SVG, PNG and PDF diagrams, the current YAML, and JSON data: inventory, relationships, project configuration and learning progress. Reports use redacted, allowlisted data, so Secrets stay out.
 </td>
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-ai-dark.svg"><img src="docs/assets/feature-ai-light.svg" width="100%" alt="Animated card: a consent dialog, redaction, and an answer labelled not verified."></picture>
@@ -224,7 +224,8 @@ New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import 
 - **Secret safety.** Default-deny Secret persistence with direct, List and annotation detection (including escaped and line-continued kinds), clear *Not saved* states, explicit opt-in and revocation. No encryption is claimed.
 - **Schemas.** 27 lazy, pinned v1.34.12 schemas, precompiled at build time. CRDs, Gateway resources, Knative and other custom resources report `schema unavailable` and stay editable.
 - **Expected workloads.** Registry-driven expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets and Jobs, with stable ordinals, per-ordinal claims and global caps (100 expected Pods per Deployment, 500 expected nodes overall). CronJobs and DaemonSets never get invented replica counts.
-- **Relationships.** Declared references, selector evidence, ReferenceGrants, storage, RBAC, scaling and scheduling edges, all taken from actual fields. Missing targets say `not found in this project`, and names alone never create an edge.
+- **Interface.** Ctrl+K (⌘K on a Mac) searches resources, pages, actions, graph views, examples and lessons. The editor sits below the diagram, beside it, or is hidden, and the split can be dragged or set with the keyboard. The theme follows your system until you choose one. What an edit changed appears in the status bar.
+- **Relationships.** Declared references, selector evidence, ReferenceGrants, storage, RBAC, scaling and scheduling edges, all taken from actual fields. Pod templates of Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs and CronJobs add references to ConfigMaps, Secrets, PersistentVolumeClaims and ServiceAccounts, including projected volumes. A missing target gets a warning, unless the reference is `optional`. Missing targets say `not found in this project`, and names alone never create an edge.
 - **Workers.** Cancellable analysis, schema and ELK layout workers. Invalid YAML keeps the last valid graph.
 - **Inspector.** Applicable tabs with redacted configuration, annotations, source relationships and plain-language explanations.
 - **Helm and Kustomize.** Helpers, ordered values overrides, vendored dependencies, capability controls, bases and overlays, patches, generators and image transforms. Remote dependencies are never downloaded, and plugins and post-renderers are disabled.
@@ -324,8 +325,8 @@ Publish the port only to `127.0.0.1`. See [docs/CONTAINER.md](docs/CONTAINER.md)
 | [Tutorial](docs/TUTORIAL.md) | [User guide](docs/USER_GUIDE.md) | [Architecture](docs/ARCHITECTURE.md) |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Supported resources](docs/SUPPORTED_RESOURCES.md) | [Design](docs/DESIGN.md) · [Design system](docs/DESIGN_SYSTEM.md) |
 | [Container](docs/CONTAINER.md) | [Core API](docs/API.md) | [Security review](docs/SECURITY_REVIEW.md) |
-| [Deployment](docs/DEPLOYMENT.md) | [Cluster credentials](docs/CLUSTER_CREDENTIALS.md) | [Completeness audit](docs/COMPLETENESS.md) |
-| [kind walkthrough](docs/KIND.md) | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | [Functionality inventory](docs/FUNCTIONALITY.md) |
+| [Deployment](docs/DEPLOYMENT.md) | [Cluster credentials](docs/CLUSTER_CREDENTIALS.md) | [Performance](docs/PERFORMANCE.md) |
+| [kind walkthrough](docs/KIND.md) | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | [Features](docs/FEATURES.md) |
 | [Releasing](docs/RELEASING.md) | [Changelog](CHANGELOG.md) | [Roadmap](docs/ROADMAP.md) |
 
 ## ⚙️ Configuration
@@ -334,7 +335,7 @@ All settings are environment variables read when a helper starts. None are neede
 
 | Variable | Purpose |
 | --- | --- |
-| `K8SCNVS_ENABLE_M5_HELPER` | `1` enables the Helm/Kustomize helper in the container |
+| `K8SCNVS_ENABLE_RENDER_HELPER` | `1` enables the Helm/Kustomize helper in the container. |
 | `K8SCNVS_ENABLE_CLUSTER_HELPER` | `1` enables the read-only cluster, telemetry and AI helper in the container |
 | `K8SCNVS_PROMETHEUS_URL` | Loopback Prometheus origin with an explicit port, e.g. `http://127.0.0.1:9090` |
 | `K8SCNVS_OTEL_URL` | Loopback OpenTelemetry Collector Prometheus-exporter origin |
@@ -388,7 +389,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md).
 - **Helpers need one trusted OS principal per network namespace.** Optional helpers must not run on shared multi-user hosts. Loopback binding and fetch metadata do not authenticate another local account.
 - **Remote content is never fetched.** Remote Helm dependencies and Kustomize bases fail explicitly, by design.
 - **Custom resources** stay editable and graphable but report `schema unavailable`.
-- **Performance figures are machine-specific.** On the reference laptop the 500-Pod import and layout stays at or under about 80 ms per task on a quiet machine. See [M7 performance](docs/M7_PERFORMANCE.md) for every run, misses included.
+- **Performance figures are machine-specific.** On the reference laptop the 500-Pod import and layout stays at or under about 80 ms per task on a quiet machine. See [Performance](docs/PERFORMANCE.md) for every run, misses included.
 - **Exports.** PDF is a single-page raster, and diagram export captures the saved layout, not transient highlights.
 - **Offline.** It works offline once assets are cached; there is no service-worker install.
 

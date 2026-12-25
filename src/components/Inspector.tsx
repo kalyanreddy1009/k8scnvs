@@ -20,6 +20,8 @@ import {
   selectDisplayedGraph,
   useWorkspaceStore,
 } from '../store/workspace'
+import { categoryIcons } from './resourceCategories'
+import { kindLabel } from './resourceLabels'
 
 type InspectorTab = 'overview' | 'configuration' | 'relationships' | 'yaml' | 'explanation'
 
@@ -162,12 +164,13 @@ function NodeInspector({
     document.getElementById(`tab-${nextTab.id}`)?.focus()
   }
 
+  const Icon = categoryIcons[node.category]
   return (
     <>
       <div className="inspector-heading">
         <div className="inspector-kind-line">
-          <span className={`category-marker ${node.category}`} aria-hidden="true" />
-          <span>{node.kind}</span>
+          <span className={`resource-tile small ${node.category}`}><Icon size={15} strokeWidth={1.8} aria-hidden="true" /></span>
+          <span>{kindLabel(node)}</span>
           <span className={`provenance-badge ${node.provenance}`}>
             {node.provenance}
           </span>

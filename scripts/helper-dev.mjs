@@ -14,11 +14,11 @@ function argument(name, fallback) {
 const host = argument('--host', '127.0.0.1')
 const port = argument('--port', '5173')
 if (host !== '127.0.0.1' || !/^\d+$/.test(port)) {
-  throw new Error('The M5 helper launcher requires --host 127.0.0.1 and a numeric port.')
+  throw new Error('The render helper launcher requires --host 127.0.0.1 and a numeric port.')
 }
 
 const origin = `http://${host}:${port}`
-const temporary = mkdtempSync(join(tmpdir(), 'k8scnvs-m5-'))
+const temporary = mkdtempSync(join(tmpdir(), 'k8scnvs-render-'))
 const sessionFile = join(temporary, 'session.json')
 const helperBinary = join(temporary, process.platform === 'win32' ? 'k8scnvs-helper.exe' : 'k8scnvs-helper')
 let helper

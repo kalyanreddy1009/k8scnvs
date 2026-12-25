@@ -93,6 +93,16 @@ afterEach(() => {
 })
 
 describe('ClusterExplorer watch lifecycle serialization', () => {
+  it('says what could not be read, next to the warning code', async () => {
+    vi.mocked(snapshotCluster).mockResolvedValue({
+      ...fixtureSnapshot(),
+      warnings: [{ code: 'ACCESS_DENIED', message: 'the supplied identity is not allowed to list clusterroles' }],
+    })
+    await renderLoadedSnapshot()
+
+    expect(screen.getByText(/not allowed to list clusterroles/)).toHaveTextContent('ACCESS_DENIED')
+  })
+
   it('Refresh waits for the exact aborted watch promise before requesting a replacement snapshot', async () => {
     const firstWatch = deferred<void>()
     let firstSignal: AbortSignal | undefined

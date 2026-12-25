@@ -64,7 +64,7 @@ mindmap
       AI assistant
 ```
 
-The product rail has eight buttons. Five are live destinations (Architecture Studio, Learning Lab, Simulation Lab, Helm Explorer, Cluster Explorer). Overview, Saved Projects, and Settings are rendered disabled with the title "Planned — not available in this milestone"; saved projects are instead reached through the top bar's "Manage saved projects" dialog. The seven graph views are Application architecture, Network flow, Workload hierarchy, Cluster infrastructure, Storage architecture, Security relationships, and Namespace view, all filtering the same graph. The Inspector only shows tabs that apply to the selected resource (Configuration, Relationships, and YAML are conditional).
+The product rail has eight buttons. Five are live destinations (Architecture Studio, Learning Lab, Simulation Lab, Helm Explorer, Cluster Explorer). Overview, Saved Projects, and Settings are rendered disabled with the title "Not available in this build"; saved projects are instead reached through the top bar's "Manage saved projects" dialog. The seven graph views are Application architecture, Network flow, Workload hierarchy, Cluster infrastructure, Storage architecture, Security relationships, and Namespace view, all filtering the same graph. The Inspector only shows tabs that apply to the selected resource (Configuration, Relationships, and YAML are conditional).
 
 Sources: [`src/components/NavigationRail.tsx`](../src/components/NavigationRail.tsx), [`src/components/TopBar.tsx`](../src/components/TopBar.tsx), [`src/components/ExportMenu.tsx`](../src/components/ExportMenu.tsx), [`src/components/ProjectExplorer.tsx`](../src/components/ProjectExplorer.tsx), [`src/components/graphViews.ts`](../src/components/graphViews.ts), [`src/components/Inspector.tsx`](../src/components/Inspector.tsx), [`src/components/SimulationLab.tsx`](../src/components/SimulationLab.tsx), [`src/components/HelmExplorer.tsx`](../src/components/HelmExplorer.tsx), [`src/components/ClusterExplorer.tsx`](../src/components/ClusterExplorer.tsx), [`src/learning/catalog.ts`](../src/learning/catalog.ts).
 
@@ -238,14 +238,14 @@ Resource category colours (dark / light) keep a stable meaning and always travel
 
 Provenance is encoded by outline as well as text: declared resources are solid and labelled **Declared**, expected resources are dashed and labelled **Expected**, and simulated results are always labelled **Simulated**.
 
-Note on implementation: the live stylesheet [`src/index.css`](../src/index.css) uses its own short token names (`--canvas`, `--surface`, `--surface-raised`, `--text`, `--secondary`, `--selection`) and some values differ from the table above (for example the light canvas is `#eeefec`, and the dark category colours are `#6f9ff8`, `#55c4d8`, `#d89b5b`, `#d7b85c`, and `#b697e6`). The design system document is the specification; the divergence is listed in [Completeness](COMPLETENESS.md).
+Note on implementation: the live tokens in [`src/styles/tokens.css`](../src/styles/tokens.css) use their own short names (`--canvas`, `--surface`, `--surface-raised`, `--text`, `--secondary`, `--selection`) and some values differ from the table above (for example the light canvas is `#eeefec`, and the dark category colours are `#6f9ff8`, `#55c4d8`, `#d89b5b`, `#d7b85c`, and `#b697e6`). The design system document is the specification; the divergence is listed in [Features](FEATURES.md).
 
 ## 6. Accessibility commitments
 
 | Commitment | How it is met | Evidence |
 | --- | --- | --- |
-| Keyboard | Nodes and edges open with Enter or Space, Escape closes the inspector and restores focus, inspector and renderer tabs use roving tabindex with Arrow, Home and End, the mobile explorer is a native modal dialog with an Escape path | `e2e/workflows.spec.ts`, `src/components/Inspector.tabs.m1.test.tsx`, `src/App.m1.test.tsx` |
-| Reduced motion | A `prefers-reduced-motion: reduce` rule shortens transitions and animations to 0.01 ms; graph fitting is instant; behaviour does not depend on animation | [`src/index.css`](../src/index.css), `e2e/reduced-motion.spec.ts` |
+| Keyboard | Nodes and edges open with Enter or Space, Escape closes the inspector and restores focus, inspector and renderer tabs use roving tabindex with Arrow, Home and End, the mobile explorer is a native modal dialog with an Escape path | `e2e/workflows.spec.ts`, `src/components/Inspector.tabs.test.tsx`, `src/App.test.tsx` |
+| Reduced motion | A `prefers-reduced-motion: reduce` rule shortens transitions and animations to 0.01 ms; graph fitting is instant; behaviour does not depend on animation | [`src/styles/preferences.css`](../src/styles/preferences.css), `e2e/reduced-motion.spec.ts` |
 | Contrast | Meaningful small text is held to 4.5:1 in both themes; a `prefers-contrast: more` block raises muted, secondary, and border tokens | `src/styles/contrast.test.ts`, axe checks at 375, 768, and 1280 px in both themes |
 | Themes | Dark and light, switched from the top bar, with matching Monaco themes | [`src/components/monacoThemes.ts`](../src/components/monacoThemes.ts), `e2e/responsive.spec.ts` |
 | Not colour alone | Category, provenance, severity, and drift states always include an icon, outline style, or text | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) sections 3 and 5 |

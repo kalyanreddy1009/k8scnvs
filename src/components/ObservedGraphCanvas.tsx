@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useState } from 'react'
-import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow } from '@xyflow/react'
-import type { Edge, Node, NodeProps } from '@xyflow/react'
-import { runLayout } from '../workers/layoutClient'
+import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow } from '@xyflow/react'
+import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
+import { ResourceCard } from './ResourceCard'
+import { categoryColors } from './resourceCategories'
+import { useStaticLayout } from './useStaticLayout'
 import type { ResourceGraph, ResourceNode } from '../core'
 import type { DriftNodeStatus, DriftResult } from '../observed/drift'
 import type { TelemetryTrafficEdge } from '../telemetry/traffic'
@@ -17,20 +19,18 @@ function ObservedNodeView({ data }: NodeProps<ObservedNode>) {
     ? String((resource.raw.status as Record<string, unknown>).phase)
     : null
   return (
-    <div className={`resource-node observed-node ${resource.category} observed${driftStatus ? ` drift-${driftStatus}` : ''}`} data-drift-status={driftStatus} aria-label={`Observed ${resource.kind} ${resource.namespace ? `${resource.namespace}/` : ''}${resource.name}`}>
-      <Handle type="target" position={Position.Top} isConnectable={false} />
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
-      <div className="observed-node-heading">
-        <strong>{resource.kind}</strong>
-        <div className="observed-node-badges">
-          <span className="provenance-badge observed">observed</span>
-          {driftStatus && <span className={`drift-badge ${driftStatus}`}>{driftStatus}</span>}
-        </div>
-      </div>
-      <span className="observed-node-name">{resource.name}</span>
-      <small>{resource.namespace || 'Cluster scoped'}{phase ? ` · ${phase}` : ''}</small>
-      {resource.observed && <small>rv {resource.observed.resourceVersion} · uid {resource.observed.uid}</small>}
-    </div>
+    <ResourceCard
+      resource={resource}
+      className={`observed-node observed${driftStatus ? ` drift-${driftStatus}` : ''}`}
+      data-drift-status={driftStatus}
+      label={`Observed ${resource.kind} ${resource.namespace ? `${resource.namespace}/` : ''}${resource.name}`}
+      // Everything here is observed, so a drift status is the more useful thing to show when there is one.
+      badge={driftStatus
+        ? <span className={`status-badge ${driftStatus}`}>{driftStatus}</span>
+        : <span className="provenance-badge observed">observed</span>}
+      meta={phase && ` · ${phase}`}
+      detail={resource.observed && `rv ${resource.observed.resourceVersion} · uid ${resource.observed.uid}`}
+    />
   )
 }
 
@@ -44,21 +44,23 @@ interface ObservedGraphCanvasProps {
 }
 
 export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges = [] }: ObservedGraphCanvasProps) {
-  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({})
+  const positions = useStaticLayout(graph.nodes, graph.edges)
+  const [flow, setFlow] = useState<ReactFlowInstance<ObservedNode, Edge> | null>(null)
+  const laidOut = positions !== null
+
+  // The first layout arrives after the first paint. Later ones keep the view people have chosen.
   useEffect(() => {
-    const job = runLayout({
-      nodes: graph.nodes,
-      edges: graph.edges.map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
-    })
-    void job.promise.then(setPositions).catch(() => setPositions({}))
-    return () => job.cancel()
-  }, [graph])
+    if (!flow || !laidOut) return
+    const frame = requestAnimationFrame(() => void flow.fitView())
+    return () => cancelAnimationFrame(frame)
+  }, [flow, laidOut])
 
   const driftStatuses = useMemo(() => new Map(drift?.nodes.map((node) => [node.resource.id, node.status] as const) ?? []), [drift])
   const nodes = useMemo<ObservedNode[]>(() => graph.nodes.map((resource) => ({
     id: resource.id,
     type: 'observed',
-    position: positions[resource.id] ?? { x: 0, y: 0 },
+    position: positions?.[resource.id] ?? { x: 0, y: 0 },
+    hidden: !positions?.[resource.id],
     data: { resource, driftStatus: driftStatuses.get(resource.id) },
     width: NODE_WIDTH,
     height: nodeHeight(resource),
@@ -69,14 +71,16 @@ export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges
   const edges = useMemo<Edge[]>(() => [
     ...graph.edges.map((relationship) => ({
       id: relationship.id,
+      type: 'smoothstep',
       source: relationship.source,
       target: relationship.target,
       label: relationship.label,
       className: 'observed-edge',
-      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--info)' },
     })),
     ...telemetryEdges.map((relationship) => ({
       id: relationship.id,
+      type: 'smoothstep',
       source: relationship.source,
       target: relationship.target,
       label: `${relationship.provider} ${relationship.metric}: ${relationship.value}`,
@@ -88,29 +92,38 @@ export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges
   ], [graph.edges, telemetryEdges])
 
   return (
-    <div className={`observed-graph-canvas ${theme}`} aria-label="Observed cluster architecture">
-      <ReactFlow
-        // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
-        panActivationKeyCode={null}
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        fitView
-        minZoom={0.15}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable
-        deleteKeyCode={null}
-        attributionPosition="bottom-left"
-      >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-        <Panel position="top-left" className="observed-graph-legend" role="group" aria-label="Graph relationship legend">
-          <span><i className="observed" aria-hidden="true" />Observed runtime relationship</span>
-          <span><i className="telemetry" aria-hidden="true" />Measured telemetry traffic</span>
-          <span><i className="intended" aria-hidden="true" />Intended relationships (Studio)</span>
-        </Panel>
-        <MiniMap pannable zoomable />
-      </ReactFlow>
+    <div className={`observed-graph-canvas ${theme}`} role="group" aria-label="Observed cluster architecture">
+      <div className="observed-graph-legend" role="group" aria-label="Graph relationship legend">
+        <span><i className="observed" aria-hidden="true" />Observed runtime relationship</span>
+        <span><i className="telemetry" aria-hidden="true" />Measured telemetry traffic</span>
+        <span><i className="intended" aria-hidden="true" />Intended relationships (Studio)</span>
+      </div>
+      <div className="observed-graph-stage">
+        <ReactFlow
+          // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
+          panActivationKeyCode={null}
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onInit={setFlow}
+          fitView
+          minZoom={0.15}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable
+          deleteKeyCode={null}
+          attributionPosition="bottom-left"
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+          <MiniMap
+            className="graph-minimap"
+            pannable
+            zoomable
+            nodeColor={(node) => categoryColors[theme][(node as ObservedNode).data.resource.category]}
+            nodeStrokeWidth={0}
+          />
+        </ReactFlow>
+      </div>
     </div>
   )
 }

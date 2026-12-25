@@ -6,14 +6,14 @@ import { join, resolve } from 'node:path'
 import globalTeardown from './globalTeardown'
 
 export default async function globalSetup() {
-  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-m6-e2e-'))
+  const directory = await mkdtemp(join(tmpdir(), 'k8scnvs-e2e-'))
   const readyFile = join(directory, 'ready.json')
   const child = spawn('go', ['run', './cmd/envtest-fixture', '--ready-file', readyFile], {
     cwd: resolve('helper'),
     stdio: 'ignore',
   })
-  ;(globalThis as Record<string, unknown>).__m6EnvtestProcess = child
-  ;(globalThis as Record<string, unknown>).__m6EnvtestDirectory = directory
+  ;(globalThis as Record<string, unknown>).__envtestProcess = child
+  ;(globalThis as Record<string, unknown>).__envtestDirectory = directory
   const deadline = Date.now() + 120_000
   try {
     while (Date.now() < deadline) {

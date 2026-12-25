@@ -5,8 +5,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html tsconfig.json tsconfig.app.json tsconfig.node.json vite.config.ts vite.helper.ts ./
+COPY welcome ./welcome
+COPY public ./public
 COPY src ./src
-RUN npm run build
+# Shown in the About dialog. The release workflow passes it; other builds say "Development build".
+ARG K8SCNVS_VERSION=""
+RUN K8SCNVS_VERSION="$K8SCNVS_VERSION" npm run build
 
 FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS helper-build
 WORKDIR /src/helper
@@ -26,7 +30,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=app-build /app/dist ./dist
 COPY --from=helper-build /out ./helpers
-COPY scripts/production-server.mjs ./server/production-server.mjs
+COPY scripts/production-server.mjs scripts/render-helper-flag.mjs ./server/
 COPY --chmod=755 docker/entrypoint.sh ./entrypoint.sh
 USER node
 EXPOSE 8080

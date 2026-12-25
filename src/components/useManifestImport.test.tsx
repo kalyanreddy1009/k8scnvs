@@ -151,7 +151,7 @@ describe('opening files', () => {
 
   it.each([
     [[new File([''], 'notes.txt')], false, 'Drop .yaml or .yml files'],
-    [[], true, 'Use Import folder'],
+    [[], true, 'Choose Import, then Folder'],
     [[new File([''], 'a.zip'), new File([''], 'b.zip')], false, 'single .zip'],
   ])('explains drops it cannot open', async (files, hasFolder, message) => {
     const { hook, lastNotice } = setup()

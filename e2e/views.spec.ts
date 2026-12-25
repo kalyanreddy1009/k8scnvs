@@ -105,7 +105,7 @@ test(`${theme}: all seven views share IDs, filters, boundaries, highlighting, an
   await view.selectOption('workload')
   await expect(page.locator('[data-id="/Service/boutique/storefront"]')).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Selection inspector' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'storefront · expected ReplicaSet expected · 1 replicas' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'storefront · expected ReplicaSet expected · 1 replica' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'storefront · expected Pod 1 expected' })).toBeVisible()
   await view.selectOption('application')
   await expect(page.locator('.graph-state')).toHaveCount(0)

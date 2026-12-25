@@ -1,0 +1,26 @@
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #aab4c2;
+    --secondary: #c0c8d4;
+    --border: rgb(255 255 255 / 22%);
+    --border-strong: rgb(255 255 255 / 38%);
+  }
+
+  :root[data-theme="light"] {
+    --muted: #4f5967;
+    --secondary: #3f4854;
+    --border: rgb(20 25 32 / 30%);
+    --border-strong: rgb(20 25 32 / 45%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

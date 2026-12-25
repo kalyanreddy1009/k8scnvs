@@ -2,12 +2,12 @@
 // Cluster scenes for the media capture: a temporary kind cluster, the local cluster helper and AI consent.
 // Never sends anything to an AI provider: the final "Send to AI" button is never touched.
 import { spawn } from 'node:child_process'
-import { chmod, copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
-  OUT, ROOT, importFile, nav, openApp, record, shot, startServer,
+  ROOT, importFile, nav, openApp, record, shot, startServer,
 } from './capture-lib.mjs'
 
 const CLUSTER = 'k8scnvs-media'
@@ -233,26 +233,21 @@ async function scenes({ browser, wanted, readerConfig, adminConfig, assertPrivat
     page.on('request', (request) => { if (request.url().includes('/v1/ai/complete')) aiRequests += 1 })
     return { context, page }
   }
-  const capture = async (name, theme, prepare) => {
-    const { context, page } = await open(theme)
+  const capture = async (name, prepare) => {
+    const { context, page } = await open('dark')
     try {
       await loadSnapshot(page, readerConfig)
       await prepare(page)
       await assertPrivate(page)
-      const size = await shot(page, `${name}-${theme}`)
-      console.log(`screenshot ${name}-${theme}: ${(size / 1024).toFixed(0)} KB`)
+      const size = await shot(page, name)
+      console.log(`screenshot ${name}: ${(size / 1024).toFixed(0)} KB`)
     } finally { await context.close() }
   }
-  for (const theme of ['dark', 'light']) {
-    if (wanted('cluster-explorer')) await capture('cluster-explorer', theme, async (page) => {
-      await showGraph(page)
-      await sleep(800)
-    })
-    if (wanted('ai-consent')) await capture('ai-consent', theme, prepareAiConsent)
-  }
-  for (const name of ['cluster-explorer', 'ai-consent']) {
-    if (wanted(name)) await copyFile(join(OUT, `${name}-dark.png`), join(OUT, `${name}.png`))
-  }
+  if (wanted('cluster-explorer')) await capture('cluster-explorer', async (page) => {
+    await showGraph(page)
+    await sleep(800)
+  })
+  if (wanted('ai-consent')) await capture('ai-consent', prepareAiConsent)
   if (wanted('demo-ai')) {
     const { context, page } = await open('dark')
     try {

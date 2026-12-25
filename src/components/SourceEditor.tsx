@@ -11,9 +11,9 @@ import { useWorkspaceStore } from '../store/workspace'
 import { FileActions } from './FileActions'
 import { canTypeKey } from './keyPosition'
 import { defineThemes } from './monacoThemes'
+import { TAB_KEY_SHORTCUT } from './shortcuts'
 
 const EMPTY_DIAGNOSTICS: Diagnostic[] = []
-const TAB_KEY_SHORTCUT = /Mac/.test(navigator.platform) ? 'Ctrl+Shift+M' : 'Ctrl+M'
 
 const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
   ariaLabel: `Kubernetes YAML manifest editor. Press ${TAB_KEY_SHORTCUT} to let Tab leave the editor.`,

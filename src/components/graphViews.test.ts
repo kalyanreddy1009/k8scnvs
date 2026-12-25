@@ -27,7 +27,7 @@ const graph: ResourceGraph = {
   nodes: [service, pod, pvc, account, worker, config], edges: relationships, diagnostics: [],
 }
 
-describe('M3 seven graph views', () => {
+describe('seven graph views', () => {
   it('lists every requested view', () => {
     expect(GRAPH_VIEW_MODES.map((mode) => mode.id)).toEqual([
       'application', 'network', 'workload', 'cluster', 'storage', 'security', 'namespace',

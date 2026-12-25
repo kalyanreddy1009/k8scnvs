@@ -28,19 +28,19 @@ Install the pinned Go toolchain described in `docs/DEPENDENCIES.md`, then use th
 npm run helper:dev -- --host 127.0.0.1 --port 5173
 ```
 
-This builds and starts the M5 helper with a private per-start session. It renders local virtual files through official SDKs. Remote charts, bases, plugins, post-renderers, and repository updates are not downloaded or executed.
+This builds and starts the rendering helper with a private per-start session. It renders local virtual files through official SDKs. Remote charts, bases, plugins, post-renderers, and repository updates are not downloaded or executed.
 
 **OS-principal requirement:** optional helpers require one trusted OS principal per network namespace and **must not run on shared multi-user hosts**. Loopback and fetch metadata do not authenticate another local OS account, and the pairing response could disclose the session token for bounded rendering or transient queue displacement. Use browser-only workflows with helpers disabled where that precondition cannot be enforced.
 
 ## Optional cluster, telemetry, and AI helper
 
-Use the separate M6 launcher:
+Use the separate cluster launcher:
 
 ```sh
 npm run cluster:dev -- --host 127.0.0.1 --port 5173
 ```
 
-Starting the ordinary or M5 launcher does not enable cluster access. In **Cluster Explorer**, choose either a kubeconfig file or **Manual token**, then explicitly select a context and read a snapshot. The helper permits discovery/Get/List/Watch over its resource allowlist only: no Secret resources, writes, impersonation, proxies, log retrieval, or arbitrary exec.
+Starting the ordinary or rendering launcher does not enable cluster access. In **Cluster Explorer**, choose either a kubeconfig file or **Manual token**, then explicitly select a context and read a snapshot. The helper permits discovery/Get/List/Watch over its resource allowlist only: no Secret resources, writes, impersonation, proxies, log retrieval, or arbitrary exec.
 
 See `docs/CLUSTER_CREDENTIALS.md` for least-privilege RBAC and both credential paths. Kubeconfigs and tokens are held in memory, not saved in projects or browser storage. Disconnect before closing a shared browser session.
 
@@ -91,7 +91,6 @@ For the pinned, non-root app-plus-helper image, exact build/run commands, same-o
 
 - `docs/KIND.md`: managed pinned kind create/check/delete lifecycle.
 - `docs/CI.md`: local workflow contract and the gates represented in CI.
-- `docs/ACCEPTANCE.md`: executed evidence and explicit limitations.
 
 GitHub-hosted execution, real GKE/EKS, live AI, exhaustive accessibility, and cross-browser behavior are not claimed unless separately recorded as verified.
 
@@ -101,7 +100,7 @@ GitHub-hosted execution, real GKE/EKS, live AI, exhaustive accessibility, and cr
 | --- | --- |
 | Cluster helper unavailable | Start with `npm run cluster:dev`, not ordinary `npm run dev`; use the printed `127.0.0.1` URL and preserve the per-start browser session. |
 | Helm/Kustomize helper unavailable | Start with `npm run helper:dev`; remote-only content remains intentionally unsupported. |
-| Kubeconfig rejected | Use an inline CA and inline/token credentials, an HTTPS server without userinfo/query/fragment, and no proxy, impersonation, host credential paths, Exec, or AuthProvider unless the specific M7 cloud path explicitly allows it. |
+| Kubeconfig rejected | Use an inline CA and inline/token credentials, an HTTPS server without userinfo/query/fragment, and no proxy, impersonation, host credential paths, Exec, or AuthProvider unless the GKE or EKS exec path explicitly allows it. |
 | Token expired or unauthorized | Create a fresh short-lived TokenRequest token and reconnect. Check namespace, RBAC verbs, and API server/CA selection; do not switch to a long-lived legacy Secret token. |
 | Some observed kinds are missing | Check restrictive RBAC and snapshot warnings. k8scnvs does not invent inaccessible resources. Secret resources are always excluded. |
 | Telemetry unavailable | Verify the exact loopback origin and explicit port at helper startup. In a container, loopback is inside that container. |

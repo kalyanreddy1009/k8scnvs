@@ -91,7 +91,7 @@ func TestStartupRejectsInvalidOptionsAndWorkerMode(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Main([]string{"render-worker"}, &stdout, &stderr); code == 0 {
-		t.Fatal("M5 render worker mode was started by the cluster executable")
+		t.Fatal("render worker mode was started by the cluster executable")
 	}
 }
 
@@ -118,6 +118,6 @@ func TestMainExposesOnlyClusterStartupFlags(t *testing.T) {
 		}
 	}
 	if strings.Contains(help, "render") || strings.Contains(help, "helm") || strings.Contains(help, "kustomize") {
-		t.Fatal("cluster startup exposes M5 rendering options")
+		t.Fatal("cluster startup exposes render options")
 	}
 }

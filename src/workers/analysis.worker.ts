@@ -11,12 +11,13 @@ const scope = globalThis as unknown as {
 scope.onmessage = async (event) => {
   const { id, files, previousAnalysis, includeSchemas } = event.data
   try {
-    const analysis = analyzeManifestSet(files, previousAnalysis)
+    // The diagram does not wait for the schemas, which may still have to be downloaded.
+    scope.postMessage({ id, analysis: analyzeManifestSet(files, previousAnalysis) })
     const schemaDiagnostics = includeSchemas
       ? (await Promise.all(files.map((file: { fileName: string; source: string }) =>
           validateManifestSchemas(file.source, file.fileName)))).flat()
       : []
-    scope.postMessage({ id, analysis, schemaDiagnostics })
+    scope.postMessage({ id, schemaDiagnostics })
   } catch (error) {
     const sensitive = files.some((file: { source: string }) => sourceMayContainSecret(file.source))
     scope.postMessage({

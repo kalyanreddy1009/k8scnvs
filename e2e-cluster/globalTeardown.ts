@@ -4,8 +4,8 @@ import type { ChildProcess } from 'node:child_process'
 import { stopProcessTree } from './process'
 
 export default async function globalTeardown() {
-  const child = (globalThis as Record<string, unknown>).__m6EnvtestProcess as ChildProcess | undefined
-  const directory = (globalThis as Record<string, unknown>).__m6EnvtestDirectory as string | undefined
+  const child = (globalThis as Record<string, unknown>).__envtestProcess as ChildProcess | undefined
+  const directory = (globalThis as Record<string, unknown>).__envtestDirectory as string | undefined
   if (child && child.exitCode === null) {
     stopProcessTree(child)
     await Promise.race([
@@ -18,6 +18,6 @@ export default async function globalTeardown() {
   delete process.env.K8SCNVS_ENVTEST_KUBECONFIG
   delete process.env.K8SCNVS_ENVTEST_ADMIN_KUBECONFIG
   delete process.env.K8SCNVS_ENVTEST_CONTEXT
-  delete (globalThis as Record<string, unknown>).__m6EnvtestProcess
-  delete (globalThis as Record<string, unknown>).__m6EnvtestDirectory
+  delete (globalThis as Record<string, unknown>).__envtestProcess
+  delete (globalThis as Record<string, unknown>).__envtestDirectory
 }

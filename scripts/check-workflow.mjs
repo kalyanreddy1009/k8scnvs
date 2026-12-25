@@ -72,7 +72,7 @@ for (const step of linux.steps.filter((candidate) => candidate.run)) assert.equa
 
 commandStep(windows, 'npm ci')
 assert.equal(commandStep(windows, 'go mod download')['working-directory'], 'helper')
-commandStep(windows, 'node scripts/install-m6-tools.mjs')
+commandStep(windows, 'node scripts/install-test-tools.mjs')
 commandStep(windows, 'npx playwright install chromium')
 const envtest = textStep(windows, 'go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.25.3')
 assert.match(envtest.run, /use --verify -p path 1\.37\.0/)
@@ -98,11 +98,11 @@ for (const command of [
 
 assert(!windows.steps.some((step) => /test:go:race|go test[^\n]*\s-race/.test(step.run ?? '')), 'Do not invoke the Go race detector on this job')
 
-const performanceSteps = windows.steps.filter((step) => step.run?.includes('node scripts/measure-m2.mjs'))
+const performanceSteps = windows.steps.filter((step) => step.run?.includes('node scripts/measure-performance.mjs'))
 assert.equal(performanceSteps.length, 1, 'Performance runs must be consecutive in one step')
 const performance = performanceSteps[0]
 assert.match(performance.run, /for \(\$run = 1; \$run -le 5; \$run\+\+\)/, 'Exactly five performance runs are required')
-assert(performance.run.includes('node scripts/measure-m2.mjs --production --assert-targets --profile --output "docs/ci-perf-$run.json"'))
+assert(performance.run.includes('node scripts/measure-performance.mjs --production --assert-targets --profile --output "docs/ci-perf-$run.json"'))
 assert(performance.run.includes('if ($LASTEXITCODE -ne 0)'), 'A failed performance run must stop the loop')
 
 const uploads = windows.steps.filter((step) => step.uses?.startsWith('actions/upload-artifact@'))
@@ -119,18 +119,18 @@ assert.equal(commandStep(linux, 'go mod download')['working-directory'], 'helper
 const kindInstall = textStep(linux, 'https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64')
 assert(kindInstall.run.includes('aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d'))
 assert(kindInstall.run.includes('sha256sum --check --strict'))
-const kindLifecycle = textStep(linux, 'node scripts/kind-m6.mjs')
+const kindLifecycle = textStep(linux, 'node scripts/kind.mjs')
 assert(kindLifecycle.run.includes("docker info --format '{{.CgroupVersion}}'"))
-assert(!linux.steps.some((step) => step.run?.includes('install-m6-tools')), 'Ubuntu must not install Windows telemetry binaries')
+assert(!linux.steps.some((step) => step.run?.includes('install-test-tools')), 'Ubuntu must not install Windows telemetry binaries')
 
-const kindSource = await readFile(new URL('kind-m6.mjs', import.meta.url), 'utf8')
+const kindSource = await readFile(new URL('kind.mjs', import.meta.url), 'utf8')
 assert(kindSource.includes('kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5'), 'kind node image must remain digest-pinned')
 
-for (const command of ['docker build -t k8scnvs:m7 .', 'node scripts/container-smoke.mjs']) {
-  assert.equal(commandStep(linux, command).if, "hashFiles('Dockerfile') != ''", 'Container steps activate only when the M7.5 Dockerfile exists')
+for (const command of ['docker build -t k8scnvs:ci .', 'node scripts/container-smoke.mjs']) {
+  assert.equal(commandStep(linux, command).if, "hashFiles('Dockerfile') != ''", 'Container steps activate only when the Dockerfile exists')
 }
 
-const linuxCleanup = linux.steps.find((step) => step.if === 'always()' && step.run?.includes('kind delete cluster --name k8scnvs-m6'))
+const linuxCleanup = linux.steps.find((step) => step.if === 'always()' && step.run?.includes('kind delete cluster --name k8scnvs-kind'))
 assert(linuxCleanup, 'Linux kind cleanup must always run')
 assert(linuxCleanup.run.includes('docker rm --force'), 'Linux cleanup must remove leftover containers')
 assert(linuxCleanup.run.includes('test -z "$(kind get clusters)"'), 'Linux cleanup must assert that no kind clusters remain')
@@ -167,4 +167,4 @@ assert.equal(build.with.provenance, 'mode=max')
 assert.equal(build.with.sbom, true)
 assert.equal(build.with.platforms, 'linux/amd64,linux/arm64')
 
-console.log('Workflow static checks passed: triggers, permissions, official SHA-pinned actions, Windows M1-M7 gates, five performance runs, artifact retention, Ubuntu kind/container gates, and cleanup.')
+console.log('Workflow static checks passed: triggers, permissions, official SHA-pinned actions, Windows gates, five performance runs, artifact retention, Ubuntu kind/container gates, and cleanup.')

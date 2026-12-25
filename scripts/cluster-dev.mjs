@@ -14,7 +14,7 @@ function argument(name, fallback) {
 const host = argument('--host', '127.0.0.1')
 const port = argument('--port', '5173')
 if (host !== '127.0.0.1' || !/^\d+$/.test(port)) {
-  throw new Error('The M6 cluster launcher requires --host 127.0.0.1 and a numeric port.')
+  throw new Error('The cluster launcher requires --host 127.0.0.1 and a numeric port.')
 }
 
 const origin = `http://${host}:${port}`

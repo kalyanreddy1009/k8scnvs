@@ -9,7 +9,7 @@ for (const width of [375, 768, 1280]) {
       await page.setViewportSize({ width, height: width === 375 ? 740 : 900 })
       await openApp(page, theme)
       await page.getByRole('button', { name: 'Helm Explorer', exact: true }).click()
-      await page.getByLabel('Choose Helm chart folder').setInputFiles('testdata/m5/helm/storefront')
+      await page.getByLabel('Choose Helm chart folder').setInputFiles('testdata/render/helm/storefront')
       await page.getByRole('button', { name: 'Render chart', exact: true }).click()
       await expect(page.locator('.render-results')).toContainText('Rendered 4 resources')
       await analyzeAccessibility(page)

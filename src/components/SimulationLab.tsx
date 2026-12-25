@@ -5,6 +5,7 @@ import { isCurrentAnalysis, podsInGraph, simulateScenario } from '../core'
 import type { SimulationInput, SimulationResult, SimulationScenario } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
 import { ChangeSummaryNotice } from './ChangeSummaryNotice'
+import { SimulationGraph } from './SimulationGraph'
 import { SourceEditor } from './SourceEditor'
 
 const scenarios: Array<{ id: SimulationScenario; label: string }> = [
@@ -16,32 +17,11 @@ const scenarios: Array<{ id: SimulationScenario; label: string }> = [
   { id: 'configuration-errors', label: 'Configuration errors' },
 ]
 
-function SimulationGraph({ result }: { result: SimulationResult }) {
-  const labels = new Map(result.graph.nodes.map((node) => [node.id, `${node.kind} ${node.name}`]))
-  return (
-    <section className="simulation-graph" aria-label={`${result.label} graph`} tabIndex={0}>
-      <h3>{result.label} graph</h3>
-      <div className="simulation-nodes">
-        {result.graph.nodes.map((node) => (
-          <article key={node.id}>
-            <strong>{node.kind} · {node.name}</strong>
-            <span>{node.provenance} · {node.namespace || node.scope}</span>
-          </article>
-        ))}
-      </div>
-      <h4>Relationships</h4>
-      <ul>
-        {result.graph.edges.map((edge) => <li key={edge.id}>{labels.get(edge.source) ?? edge.source} → {labels.get(edge.target) ?? edge.target} <span>({edge.type})</span></li>)}
-      </ul>
-    </section>
-  )
-}
-
 export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
   const analysis = useWorkspaceStore((state) => state.currentAnalysis ?? state.lastValidAnalysis)
   const [scenario, setScenario] = useState<SimulationScenario>('scaling')
   const [resourceId, setResourceId] = useState('')
-  const [replicasText, setReplicasText] = useState('2')
+  const [typedReplicas, setTypedReplicas] = useState<string | null>(null)
   const [showEditor, setShowEditor] = useState(false)
   const resources = useMemo(() => {
     if (!analysis) return []
@@ -54,6 +34,10 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
   }, [analysis, scenario])
 
   const selectedResourceId = resources.some((resource) => resource.id === resourceId) ? resourceId : resources[0]?.id ?? ''
+
+  // Until a number is typed, suggest one that differs from the YAML, so the first result shows a change.
+  const declaredReplicas = analysis?.graph.nodes.find((node) => node.id === selectedResourceId)?.replicas
+  const replicasText = typedReplicas ?? (declaredReplicas === 2 ? '3' : '2')
 
   const outcome = useMemo<{ result?: SimulationResult; error?: string }>(() => {
     if (!isCurrentAnalysis(analysis)) return { error: 'Current YAML is invalid or stale. Repair it before running a simulation.' }
@@ -80,20 +64,19 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
     <main className="simulation-lab" aria-label="Simulation Lab">
       <header className="lab-heading">
         <div>
-          <span className="eyebrow">What-if scenarios · your YAML stays unchanged</span>
           <h1><Activity size={24} aria-hidden="true" /> Simulation Lab</h1>
+          <p className="lab-subtitle">What-if scenarios. Your YAML stays unchanged.</p>
         </div>
         <button className="button secondary compact-button" type="button" onClick={() => setShowEditor((current) => !current)}>
           {showEditor ? 'Hide YAML editor' : 'Edit current YAML'}
         </button>
       </header>
-      <div className="change-summary-slot"><ChangeSummaryNotice /></div>
       <div className="simulation-controls">
         <label>Scenario
           <select value={scenario} onChange={(event) => {
             setScenario(event.target.value as SimulationScenario)
             setResourceId('')
-            setReplicasText('2')
+            setTypedReplicas(null)
           }}>
             {scenarios.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
           </select>
@@ -108,12 +91,13 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
         )}
         {scenario === 'scaling' && (
           <label>Desired replicas
-            <input type="number" min={0} max={100} value={replicasText} onChange={(event) => setReplicasText(event.target.value)} />
+            <input type="number" min={0} max={100} value={replicasText} onChange={(event) => setTypedReplicas(event.target.value)} />
           </label>
         )}
       </div>
       <p className="simulation-boundary">All outcomes are <strong>Simulated</strong>. Source YAML is unchanged, observed state is not inferred, and simulation overlays are excluded from architecture exports.</p>
       {showEditor && <section className="simulation-editor"><SourceEditor theme={theme} /></section>}
+      <ChangeSummaryNotice />
       {outcome.error && <div className="lab-notice" role="alert">{outcome.error}</div>}
       {result && (
         <div className="simulation-results">
@@ -123,7 +107,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
             <ol className="simulation-steps">
               {result.steps.map((step, index) => (
                 <li key={step.id} className={step.status}>
-                  <span>Step {index + 1} · {step.status}</span>
+                  <span className="step-status">Step {index + 1} · {step.status}</span>
                   <h3>{step.title}</h3>
                   <p>{step.explanation}</p>
                   <ul>{step.evidence.map((evidence) => <li key={evidence}>{evidence}</li>)}</ul>
@@ -131,7 +115,7 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
               ))}
             </ol>
           </section>
-          <SimulationGraph result={result} />
+          <SimulationGraph before={analysis!.graph} result={result} theme={theme} />
         </div>
       )}
     </main>

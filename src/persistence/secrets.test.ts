@@ -3,7 +3,7 @@ import { parse, parseAllDocuments } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { sourceMayContainSecret } from './secrets'
 
-describe('M2 Secret persistence classification', () => {
+describe('Secret persistence classification', () => {
   it.each([
     ['a direct Secret', 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: credentials\nstringData:\n  password: private\n'],
     ['a Secret nested in a List', 'apiVersion: v1\nkind: List\nitems:\n  - apiVersion: v1\n    kind: Secret\n    metadata:\n      name: credentials\n    data:\n      token: private\n'],

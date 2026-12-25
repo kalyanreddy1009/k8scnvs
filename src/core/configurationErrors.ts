@@ -8,9 +8,15 @@ import type { SimulationResult, SimulationStep } from './simulationTypes'
 function podSpecs(resources: NormalizedResource[]): Array<{ owner: NormalizedResource; spec: Record<string, unknown> }> {
   return resources.flatMap((owner) => {
     if (owner.kind === 'Pod') return [{ owner, spec: owner.spec }]
-    const template = isRecord(owner.spec.template) ? owner.spec.template : undefined
-    return template && isRecord(template.spec) ? [{ owner, spec: template.spec }] : []
+    const template = podOwner(owner).template
+    return isRecord(template) && isRecord(template.spec) ? [{ owner, spec: template.spec }] : []
   })
+}
+
+/** The part that holds the Pod template. A CronJob keeps it one level deeper, in its Job. */
+function podOwner(resource: NormalizedResource): Record<string, unknown> {
+  const { jobTemplate } = resource.spec
+  return isRecord(jobTemplate) && isRecord(jobTemplate.spec) ? jobTemplate.spec : resource.spec
 }
 
 function addStep(steps: SimulationStep[], step: SimulationStep): void {

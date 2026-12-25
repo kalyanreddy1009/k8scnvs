@@ -16,7 +16,7 @@ import {
 const OBSERVED_ID = 'core/ConfigMap/default/observed-a'
 const NAMESPACE_ID = 'core/Namespace/<cluster>/ai-canonical'
 const ENVTEST_CANARY = 'ENVTEST-SECRET-CANARY-5bd1'
-const DESIRED_CANARY = 'M6-AI-E2E-SECRET-CANARY-9c31'
+const DESIRED_CANARY = 'AI-E2E-SECRET-CANARY-9c31'
 const UNVERIFIED_WARNING = 'UNVERIFIED AI OUTPUT — not observed evidence, drift proof, traffic proof, or export verification'
 
 function kubeconfigPath(): string {

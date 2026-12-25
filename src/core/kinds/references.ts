@@ -31,50 +31,92 @@ function selector(path: string, selector: unknown, namespace: string, optional =
   }]
 }
 
-export function podReferences(resource: NormalizedResource): ResourceReference[] {
-  const refs: ResourceReference[] = []
-  const spec = resource.spec
-  refs.push(...named('spec.serviceAccountName', 'v1', 'ServiceAccount', spec.serviceAccountName, resource.namespace, spec.serviceAccountName === 'default'))
-  if (typeof spec.nodeName === 'string' && spec.nodeName !== '') {
-    refs.push(...named('spec.nodeName', 'v1', 'Node', spec.nodeName, ''))
-  }
-  refs.push(...named('spec.priorityClassName', 'scheduling.k8s.io/v1', 'PriorityClass', spec.priorityClassName, '', true))
-  refs.push(...named('spec.runtimeClassName', 'node.k8s.io/v1', 'RuntimeClass', spec.runtimeClassName, '', true))
+const CONTAINER_FIELDS = ['containers', 'initContainers', 'ephemeralContainers'] as const
 
-  if (Array.isArray(spec.volumes)) {
-    for (const [index, volume] of spec.volumes.entries()) {
-      if (!isRecord(volume)) continue
-      if (isRecord(volume.configMap)) refs.push(...named(`spec.volumes[${index}].configMap.name`, 'v1', 'ConfigMap', volume.configMap.name, resource.namespace))
-      if (isRecord(volume.secret)) refs.push(...named(`spec.volumes[${index}].secret.secretName`, 'v1', 'Secret', volume.secret.secretName, resource.namespace))
-      if (isRecord(volume.persistentVolumeClaim)) refs.push(...named(`spec.volumes[${index}].persistentVolumeClaim.claimName`, 'v1', 'PersistentVolumeClaim', volume.persistentVolumeClaim.claimName, resource.namespace))
-    }
-  }
-  for (const field of ['containers', 'initContainers', 'ephemeralContainers'] as const) {
-    const containers = Array.isArray(spec[field]) ? spec[field] : []
-    for (const [containerIndex, container] of containers.entries()) {
-      if (!isRecord(container)) continue
-      if (Array.isArray(container.env)) {
-        for (const [envIndex, env] of container.env.entries()) {
-          if (!isRecord(env) || !isRecord(env.valueFrom)) continue
-          if (isRecord(env.valueFrom.configMapKeyRef)) refs.push(...named(`${field}[${containerIndex}].env[${envIndex}].valueFrom.configMapKeyRef.name`, 'v1', 'ConfigMap', env.valueFrom.configMapKeyRef.name, resource.namespace))
-          if (isRecord(env.valueFrom.secretKeyRef)) refs.push(...named(`${field}[${containerIndex}].env[${envIndex}].valueFrom.secretKeyRef.name`, 'v1', 'Secret', env.valueFrom.secretKeyRef.name, resource.namespace))
-        }
-      }
-      if (Array.isArray(container.envFrom)) {
-        for (const [envIndex, envFrom] of container.envFrom.entries()) {
-          if (!isRecord(envFrom)) continue
-          if (isRecord(envFrom.configMapRef)) refs.push(...named(`${field}[${containerIndex}].envFrom[${envIndex}].configMapRef.name`, 'v1', 'ConfigMap', envFrom.configMapRef.name, resource.namespace))
-          if (isRecord(envFrom.secretRef)) refs.push(...named(`${field}[${containerIndex}].envFrom[${envIndex}].secretRef.name`, 'v1', 'Secret', envFrom.secretRef.name, resource.namespace))
-        }
-      }
-    }
-  }
-  if (Array.isArray(spec.imagePullSecrets)) {
-    for (const [index, entry] of spec.imagePullSecrets.entries()) {
-      if (isRecord(entry)) refs.push(...named(`spec.imagePullSecrets[${index}].name`, 'v1', 'Secret', entry.name, resource.namespace))
-    }
-  }
-  return refs
+function records(value: unknown): Array<{ entry: Record<string, unknown>; index: number }> {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry, index) => isRecord(entry) ? [{ entry, index }] : [])
+}
+
+/** Kubernetes puts this ConfigMap in every namespace, so no project declares it. */
+const CLUSTER_CA_CONFIG_MAP = 'kube-root-ca.crt'
+
+/** A ConfigMap or Secret that a Pod reads. Kubernetes starts the Pod without it when `optional` is true. */
+function configSource(path: string, kind: 'ConfigMap' | 'Secret', source: unknown, namespace: string): ResourceReference[] {
+  if (!isRecord(source)) return []
+  if (kind === 'ConfigMap' && source.name === CLUSTER_CA_CONFIG_MAP) return []
+  const field = kind === 'Secret' && source.secretName !== undefined ? 'secretName' : 'name'
+  return named(`${path}.${field}`, 'v1', kind, source[field], namespace, source.optional === true)
+}
+
+function volumeReferences(path: string, volume: Record<string, unknown>, namespace: string): ResourceReference[] {
+  const claim = volume.persistentVolumeClaim
+  const projected = isRecord(volume.projected) ? volume.projected.sources : undefined
+  return [
+    ...configSource(`${path}.configMap`, 'ConfigMap', volume.configMap, namespace),
+    ...configSource(`${path}.secret`, 'Secret', volume.secret, namespace),
+    ...(isRecord(claim) ? named(`${path}.persistentVolumeClaim.claimName`, 'v1', 'PersistentVolumeClaim', claim.claimName, namespace) : []),
+    ...records(projected).flatMap(({ entry, index }) => [
+      ...configSource(`${path}.projected.sources[${index}].configMap`, 'ConfigMap', entry.configMap, namespace),
+      ...configSource(`${path}.projected.sources[${index}].secret`, 'Secret', entry.secret, namespace),
+    ]),
+  ]
+}
+
+function containerReferences(path: string, container: Record<string, unknown>, namespace: string): ResourceReference[] {
+  return [
+    ...records(container.env).flatMap(({ entry, index }) => isRecord(entry.valueFrom) ? [
+      ...configSource(`${path}.env[${index}].valueFrom.configMapKeyRef`, 'ConfigMap', entry.valueFrom.configMapKeyRef, namespace),
+      ...configSource(`${path}.env[${index}].valueFrom.secretKeyRef`, 'Secret', entry.valueFrom.secretKeyRef, namespace),
+    ] : []),
+    ...records(container.envFrom).flatMap(({ entry, index }) => [
+      ...configSource(`${path}.envFrom[${index}].configMapRef`, 'ConfigMap', entry.configMapRef, namespace),
+      ...configSource(`${path}.envFrom[${index}].secretRef`, 'Secret', entry.secretRef, namespace),
+    ]),
+  ]
+}
+
+function podSpecReferences(path: string, spec: Record<string, unknown>, namespace: string): ResourceReference[] {
+  return [
+    ...named(`${path}.serviceAccountName`, 'v1', 'ServiceAccount', spec.serviceAccountName, namespace, spec.serviceAccountName === 'default'),
+    ...named(`${path}.nodeName`, 'v1', 'Node', spec.nodeName, ''),
+    ...named(`${path}.priorityClassName`, 'scheduling.k8s.io/v1', 'PriorityClass', spec.priorityClassName, '', true),
+    ...named(`${path}.runtimeClassName`, 'node.k8s.io/v1', 'RuntimeClass', spec.runtimeClassName, '', true),
+    ...records(spec.volumes).flatMap(({ entry, index }) => volumeReferences(`${path}.volumes[${index}]`, entry, namespace)),
+    ...CONTAINER_FIELDS.flatMap((field) => records(spec[field]).flatMap(({ entry, index }) =>
+      containerReferences(`${path}.${field}[${index}]`, entry, namespace))),
+    ...records(spec.imagePullSecrets).flatMap(({ entry, index }) =>
+      named(`${path}.imagePullSecrets[${index}].name`, 'v1', 'Secret', entry.name, namespace)),
+  ]
+}
+
+export function podReferences(resource: NormalizedResource): ResourceReference[] {
+  return podSpecReferences('spec', resource.spec, resource.namespace)
+}
+
+/** What the Pods of a workload will need, read from its Pod template. */
+export function podTemplateReferences(resource: NormalizedResource): ResourceReference[] {
+  return templateReferences('spec', resource.spec, resource.namespace)
+}
+
+export function cronJobReferences(resource: NormalizedResource): ResourceReference[] {
+  const jobTemplate = resource.spec.jobTemplate
+  if (!isRecord(jobTemplate) || !isRecord(jobTemplate.spec)) return []
+  return templateReferences('spec.jobTemplate.spec', jobTemplate.spec, resource.namespace)
+}
+
+function templateReferences(path: string, owner: Record<string, unknown>, namespace: string): ResourceReference[] {
+  const template = owner.template
+  if (!isRecord(template) || !isRecord(template.spec)) return []
+  return podSpecReferences(`${path}.template.spec`, template.spec, namespace)
+}
+
+export function statefulSetReferences(resource: NormalizedResource): ResourceReference[] {
+  return [
+    // Optional: the Pods run without this Service, they only lose their stable DNS names.
+    ...named('spec.serviceName', 'v1', 'Service', resource.spec.serviceName, resource.namespace, true),
+    ...podTemplateReferences(resource),
+  ]
 }
 
 export function podSchedulingReferences(resource: NormalizedResource, allResources: NormalizedResource[]): ResourceReference[] {

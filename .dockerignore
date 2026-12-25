@@ -3,6 +3,10 @@
 !package.json
 !package-lock.json
 !index.html
+!welcome/
+!welcome/**
+!public/
+!public/**
 !tsconfig.json
 !tsconfig.app.json
 !tsconfig.node.json
@@ -19,6 +23,7 @@
 !helper/internal/**
 !scripts/
 !scripts/production-server.mjs
+!scripts/render-helper-flag.mjs
 !docker/
 !docker/entrypoint.sh
 
@@ -32,7 +37,7 @@ test-results/
 playwright-report/
 coverage/
 docs/
-tools/m6/downloads/
+tools/test/downloads/
 agent-status.local
 **/*.local
 **/*.log

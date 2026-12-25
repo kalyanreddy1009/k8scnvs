@@ -1,0 +1,725 @@
+/* One colour per resource category, everywhere in the app. */
+.workload { --category: #6f9ff8; }
+.network { --category: #55c4d8; }
+.storage { --category: #d89b5b; }
+.configuration { --category: #d7b85c; }
+.security { --category: #b697e6; }
+.infrastructure { --category: #94a0af; }
+.unknown { --category: #7d8591; }
+
+:root {
+  --selector-color: #55c4d8;
+}
+
+:root[data-theme="light"] {
+  --selector-color: #087788;
+}
+
+:root[data-theme="light"] .workload { --category: #2468b4; }
+:root[data-theme="light"] .network { --category: #087788; }
+:root[data-theme="light"] .storage { --category: #a64b12; }
+:root[data-theme="light"] .configuration { --category: #7c5800; }
+:root[data-theme="light"] .security { --category: #7952a8; }
+:root[data-theme="light"] .infrastructure { --category: #5f6875; }
+:root[data-theme="light"] .unknown { --category: #5f6875; }
+
+/* The icon on a wash of its category colour is how every page shows a kind of resource. */
+.resource-tile {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--category);
+  background: color-mix(in srgb, var(--category) var(--tint), transparent);
+  border-radius: 9px;
+}
+
+.resource-tile.small {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.graph-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: graph-panel / inline-size;
+}
+
+.graph-heading {
+  min-height: 48px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 6px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.graph-heading h1 {
+  margin-right: auto;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.graph-view-controls {
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.field-with-icon {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.field-with-icon svg {
+  position: absolute;
+  left: 10px;
+  color: var(--secondary);
+  pointer-events: none;
+}
+
+.field-with-icon :is(input, select) {
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px 0 30px;
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+}
+
+.field-with-icon :is(input, select):hover {
+  border-color: var(--secondary);
+}
+
+.field-with-icon input {
+  width: 168px;
+}
+
+.field-with-icon input::placeholder {
+  color: var(--secondary);
+}
+
+.field-with-icon select {
+  max-width: 212px;
+  text-overflow: ellipsis;
+}
+
+@container graph-panel (max-width: 860px) {
+  .graph-heading h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .graph-view-controls,
+  .field-with-icon {
+    flex: 1 1 0;
+  }
+
+  .field-with-icon :is(input, select) {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@container graph-panel (max-width: 520px) {
+  .graph-heading {
+    padding: 6px 8px;
+  }
+
+  .graph-view-controls {
+    flex-wrap: wrap;
+  }
+
+  .field-with-icon {
+    flex-basis: 40%;
+  }
+
+  .field-with-icon:last-child {
+    flex-basis: 100%;
+  }
+}
+
+.graph-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  background: var(--canvas);
+}
+
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-node-background-color: var(--surface-raised);
+  --xy-node-color: var(--text);
+  --xy-node-border-radius: 12px;
+  --xy-edge-stroke: var(--muted);
+  --xy-edge-stroke-width: 1.4;
+  --xy-selection-background-color: var(--selection-soft);
+  --xy-selection-border: 1px dashed var(--selection);
+  --xy-minimap-background-color: var(--minimap-background);
+  --xy-minimap-mask-background-color: var(--minimap-mask);
+  --xy-minimap-node-background-color: var(--border-strong);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--text-soft);
+  --xy-attribution-background-color: transparent;
+  background: var(--canvas);
+}
+
+.react-flow__pane {
+  cursor: grab;
+}
+
+.react-flow__pane:active {
+  cursor: grabbing;
+}
+
+.react-flow__node {
+  font-family: var(--font-sans);
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.graph-background {
+  color: var(--graph-dot);
+}
+
+/* Heights here are mirrored in components/layoutModel.ts, which lays the diagram out before it is drawn. */
+.resource-node {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  overflow: hidden;
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-node);
+  text-align: left;
+  transition: border-color 120ms ease-out;
+}
+
+.react-flow__node:hover > .resource-node {
+  border-color: color-mix(in srgb, var(--category) 55%, transparent);
+}
+
+.resource-node.expected {
+  background: var(--surface);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.resource-node.observed {
+  border-style: dotted;
+}
+
+.resource-node.missing {
+  --category: var(--error);
+  background: var(--surface);
+  border: 1px dashed var(--error);
+  box-shadow: none;
+}
+
+.resource-node.selected {
+  border-color: var(--selection);
+  outline: 2px solid var(--selection);
+  outline-offset: 1px;
+}
+
+.resource-node-heading {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.resource-node-title {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+
+.resource-kind {
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-node.missing .resource-kind {
+  color: var(--error);
+}
+
+.resource-node-name {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.split-name {
+  display: flex;
+}
+
+.split-name > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.split-name > :last-child {
+  flex: none;
+}
+
+.resource-node-meta,
+.resource-node-detail {
+  height: 16px;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-node-detail {
+  margin-top: 4px;
+}
+
+.node-container-list {
+  margin: 8px 0 0;
+  padding: 3px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.node-container-list li {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.node-container-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-container-list span:first-child {
+  max-width: 45%;
+  flex: none;
+}
+
+.node-container-list span:last-child {
+  margin-left: auto;
+  color: var(--secondary);
+}
+
+.pod-group-toggle {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0 10px 0 8px;
+  color: var(--text-soft);
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pod-group-toggle:hover {
+  border-color: var(--selection);
+}
+
+.provenance-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  color: var(--secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.provenance-badge::first-letter {
+  text-transform: capitalize;
+}
+
+.provenance-badge.expected {
+  color: var(--warning);
+  border-style: dashed;
+}
+
+.provenance-badge.declared {
+  color: var(--info);
+}
+
+/* A status is always written on the card. Its colour and border only make it quicker to find. */
+.status-badge,
+.simulation-legend li,
+.render-diff-legend span {
+  --status: var(--secondary);
+  padding: 0 6px;
+  color: color-mix(in srgb, var(--status) 60%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--status) 60%, transparent);
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.status-badge::first-letter {
+  text-transform: capitalize;
+}
+
+:is(.status-badge, .simulation-legend li, .render-diff-legend span).added { --status: var(--added); }
+:is(.status-badge, .simulation-legend li, .render-diff-legend span):is(.removed, .desired-only) { --status: var(--error); }
+:is(.status-badge, .simulation-legend li, .render-diff-legend span):is(.modified, .stale) { --status: var(--warning); }
+.status-badge:is(.observed-only, .unknown) { --status: var(--info); }
+
+.resource-handle {
+  width: 7px;
+  height: 7px;
+  background: var(--category);
+  border: 2px solid var(--canvas);
+}
+
+/* Shape as well as colour tells the relationships apart. */
+.resource-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.resource-edge.selector {
+  stroke: var(--selector-color);
+}
+
+.resource-edge.inferred {
+  stroke-dasharray: 5 4;
+}
+
+.resource-edge.unresolved {
+  stroke: var(--error);
+  stroke-dasharray: 2 4;
+}
+
+.resource-edge.selected {
+  stroke: var(--selection);
+  stroke-width: 2.5;
+}
+
+.resource-edge-label {
+  position: absolute;
+  z-index: 5;
+  height: 18px;
+  max-width: 220px;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--secondary);
+  background: var(--canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.resource-edge-label.selector {
+  color: var(--selector-color);
+}
+
+.resource-edge-label.unresolved {
+  color: var(--error);
+}
+
+.resource-edge-label.selected {
+  z-index: 6;
+  color: var(--text);
+  border-color: var(--selection);
+}
+
+.resource-edge.dimmed,
+.resource-edge-label.dimmed {
+  opacity: 0.16;
+}
+
+.namespace-boundary-node {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.namespace-boundary {
+  width: 100%;
+  height: 100%;
+  background: var(--selection-soft);
+  border: 1px dashed var(--selection);
+  border-radius: 14px;
+}
+
+.namespace-boundary button {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Panels that float over the diagram. */
+.canvas-controls,
+.graph-legend {
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(12px);
+}
+
+.canvas-controls-panel,
+.graph-legend {
+  margin: 12px;
+}
+
+.canvas-controls {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.canvas-controls button {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--text-soft);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.canvas-controls button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.canvas-controls button:active:not(:disabled) {
+  background: var(--selection-soft);
+}
+
+.canvas-controls button:disabled {
+  opacity: 0.45;
+}
+
+.canvas-zoom {
+  min-width: 38px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.graph-legend {
+  max-width: calc(100% - 370px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 7px 12px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.graph-legend:empty {
+  display: none;
+}
+
+.graph-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-node {
+  width: 14px;
+  height: 11px;
+  display: inline-block;
+  background: var(--surface-raised);
+  border: 1px solid var(--secondary);
+  border-radius: 3px;
+}
+
+.legend-node.expected {
+  border-style: dashed;
+}
+
+.legend-node.observed {
+  border-style: dotted;
+}
+
+.legend-edge {
+  width: 18px;
+  height: 0;
+  display: inline-block;
+  border-top: 2px solid var(--muted);
+}
+
+.legend-edge.selector {
+  border-top-color: var(--selector-color);
+}
+
+.legend-edge.inferred {
+  border-top-style: dashed;
+}
+
+.legend-edge.unresolved {
+  border-top: 2px dotted var(--error);
+}
+
+@container graph-panel (max-width: 760px) {
+  .canvas-controls button > span {
+    display: none;
+  }
+
+  .graph-legend {
+    max-width: calc(100% - 230px);
+  }
+}
+
+/* On a narrow screen the free space is above the diagram, because it is wider than it is tall. */
+@container graph-panel (max-width: 520px) {
+  .graph-legend {
+    top: 8px;
+    right: 8px;
+    bottom: auto;
+    left: 8px;
+    max-width: none;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .canvas-controls,
+  .graph-legend {
+    background: var(--surface-raised);
+    backdrop-filter: none;
+  }
+}
+
+.graph-minimap {
+  width: 120px !important;
+  height: 72px !important;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.graph-minimap .react-flow__minimap-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.graph-state {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  top: 16px;
+  padding: 9px 12px;
+  color: var(--secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.graph-state.explicit-state {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: var(--canvas);
+  border: 0;
+  transform: none;
+}
+
+/* Direct text only: a button brings its own colours. */
+.explicit-state > strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.explicit-state > span {
+  max-width: 420px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.explicit-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.error-state {
+  color: var(--error);
+}

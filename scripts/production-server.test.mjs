@@ -6,6 +6,7 @@ import { createServer, get } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { renderHelperEnabled } from './render-helper-flag.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SERVER = resolve(ROOT, 'scripts', 'production-server.mjs')
@@ -121,5 +122,20 @@ describe('production server configuration', () => {
 
   it('rejects an invalid port', async () => {
     expect(await runWith({ K8SCNVS_PORT: '70000' })).toBe(1)
+  })
+})
+
+describe('render helper opt-in', () => {
+  it('is enabled by the current environment variable', () => {
+    expect(renderHelperEnabled({ K8SCNVS_ENABLE_RENDER_HELPER: '1' })).toBe(true)
+  })
+
+  it('is still enabled by the legacy environment variable', () => {
+    expect(renderHelperEnabled({ K8SCNVS_ENABLE_M5_HELPER: '1' })).toBe(true)
+  })
+
+  it('stays disabled unless a variable is set to 1', () => {
+    expect(renderHelperEnabled({})).toBe(false)
+    expect(renderHelperEnabled({ K8SCNVS_ENABLE_RENDER_HELPER: '0', K8SCNVS_ENABLE_M5_HELPER: 'yes' })).toBe(false)
   })
 })

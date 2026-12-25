@@ -30,12 +30,12 @@ docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:latest
 
 If you need remote access, put it behind something that adds authentication and TLS. Do not run the helpers on shared multi-user hosts.
 
-## Helm Explorer says "Browser-only mode" or helper not reachable
+## Helm Explorer says "Helper not running" or the helper is not reachable
 
-You see "Local rendering helper is unavailable. Start k8scnvs with the helper enabled." The helper is off by default. Check:
+You see "Local rendering helper is unavailable. Start k8scnvs with the helper enabled." The helper is off by default. The page shows a setup panel with copyable commands and a **Check again** button. Check:
 
 - From source, you must start with `npm run helper:dev -- --host 127.0.0.1 --port 5173`, not `npm run dev`. It needs the Go toolchain in [DEPENDENCIES.md](DEPENDENCIES.md).
-- In Docker, add `-e K8SCNVS_ENABLE_M5_HELPER=1`. The value must be exactly `1`. `true` does nothing.
+- In Docker, add `-e K8SCNVS_ENABLE_RENDER_HELPER=1`. The value must be exactly `1`. `true` does nothing.
 - Open the app on the literal `http://127.0.0.1:<port>` URL, not `localhost` and not another hostname. The pairing request is rejected for other hosts.
 - Reload the page. A helper restart creates a new session. If the page was open across a restart, reload it.
 - The same applies to "Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled." Use `npm run cluster:dev` or `K8SCNVS_ENABLE_CLUSTER_HELPER=1`. The ordinary and Helm launchers do not start it.
@@ -57,7 +57,7 @@ Pairing is how the browser gets its per-start session token. It fails when the r
 | "Remote dependencies or bases were not downloaded. Provide local vendored content and render again." | The chart or overlay refers to remote content. Vendor the dependency into `charts/` or copy the base locally. |
 | "The renderer returned warning ..." or "Remote content was not downloaded; a vendored local copy was used where available." | A warning, not a failure. |
 | "Rendering failed safely. The current graph was preserved." | The render failed. Check template syntax, values, and that every file is in the import. |
-| Render timed out ("The local rendering helper timed out.") | Renders stop after 15 seconds. Simplify the chart or overlay. |
+| Render timed out ("The local rendering helper timed out.") | Renders stop after 10 seconds, and the page reports a timeout if the helper does not answer within 15 seconds. Simplify the chart or overlay. |
 | "The local rendering helper returned too much output." | Output over 8 MiB. Reduce what the chart renders. |
 | Codes such as `INVALID_RENDERED_OUTPUT` | Rendered YAML with aliases or merge keys is rejected. Remove them from templates. |
 | `PLUGINS_DISABLED` | Helm plugins and post-renderers are disabled by design. |
@@ -123,10 +123,10 @@ The panel says "AI unavailable: no AI provider is configured." Check:
 
 ## Browser storage was cleared
 
-Projects, variants, the theme, and lesson progress live only in this browser. Clearing site data, using a private window, or switching browser or profile removes them, and they cannot be recovered. What to do:
+Projects, variants, the theme, the editor position, and lesson progress live only in this browser. Clearing site data, using a private window, or switching browser or profile removes them, and they cannot be recovered. What to do:
 
 - Re-import your YAML from your files. k8scnvs never held the only copy if you keep your manifests in version control.
-- Use **Export > Project configuration (JSON)** regularly as a backup, and **Download YAML** for single files.
+- Use **Project configuration (JSON)** from the **Export** menu regularly as a backup, and **Download YAML (current manifest)** for single files.
 - A status of "Storage unavailable" means the browser blocks or has filled IndexedDB. Free space or allow storage for the site, then click **Retry save** in **Saved projects**.
 - "Save conflict" means another tab changed the same project. Close the other tab and reload.
 - Secret files show **Not saved** by design and disappear after a reload unless you opted in. Keep your own copy.

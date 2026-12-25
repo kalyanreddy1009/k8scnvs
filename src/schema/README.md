@@ -16,4 +16,4 @@ Upstream base URL for these exact files:
 https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/v1.34.12-standalone-strict/
 ```
 
-Validation uses source locations and schema paths but never serializes resource values into diagnostics. Formatting uses the existing YAML parser and remains available for unknown resources. Bundle measurements are recorded in `docs/DEPENDENCIES.md` and `docs/m2-task6.json`.
+Validation uses source locations and schema paths but never serializes resource values into diagnostics. Formatting uses the existing YAML parser and remains available for unknown resources. Bundle measurements are recorded in `docs/DEPENDENCIES.md`.

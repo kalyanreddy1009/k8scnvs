@@ -53,12 +53,12 @@ func run() error {
 	registry := prometheus.NewRegistry()
 	labelNames := []string{"source", "destination", "namespace"}
 	directCounter := prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "m6_direct_requests_total",
-		Help: "M6 Playwright direct request observations.",
+		Name: "demo_direct_requests_total",
+		Help: "Playwright direct request observations.",
 	}, labelNames)
 	directHistogram := prometheus.NewHistogramVec(prometheus.HistogramOpts{
-		Name:    "m6_direct_request_duration_seconds",
-		Help:    "M6 Playwright direct request duration observations.",
+		Name:    "demo_direct_request_duration_seconds",
+		Help:    "Playwright direct request duration observations.",
 		Buckets: []float64{0.01, 0.1, 1},
 	}, labelNames)
 	registry.MustRegister(directCounter, directHistogram)
@@ -83,18 +83,18 @@ func run() error {
 	meterProvider := sdkmetric.NewMeterProvider(
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter, sdkmetric.WithInterval(200*time.Millisecond))),
 		sdkmetric.WithView(sdkmetric.NewView(
-			sdkmetric.Instrument{Name: "m6_otel_request_duration"},
+			sdkmetric.Instrument{Name: "demo_otel_request_duration"},
 			sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: []float64{0.01, 0.1, 1}}},
 		)),
 	)
-	meter := meterProvider.Meter("k8scnvs/m6-playwright")
-	otelCounter, err := meter.Int64Counter("m6_otel_requests", otelmetric.WithDescription("M6 Playwright OTLP request observations."))
+	meter := meterProvider.Meter("k8scnvs/demo-playwright")
+	otelCounter, err := meter.Int64Counter("demo_otel_requests", otelmetric.WithDescription("Playwright OTLP request observations."))
 	if err != nil {
 		return fmt.Errorf("OTel counter: %w", err)
 	}
 	otelHistogram, err := meter.Float64Histogram(
-		"m6_otel_request_duration",
-		otelmetric.WithDescription("M6 Playwright OTLP request duration observations."),
+		"demo_otel_request_duration",
+		otelmetric.WithDescription("Playwright OTLP request duration observations."),
 		otelmetric.WithUnit("s"),
 	)
 	if err != nil {

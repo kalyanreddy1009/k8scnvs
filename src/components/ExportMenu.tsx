@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState } from 'react'
-import { FileOutput } from 'lucide-react'
+import { useState } from 'react'
+import { Braces, FileCode2, FileOutput, FileText, Image, PenTool } from 'lucide-react'
 import { downloadBlob, downloadJson } from '../exporters/download'
 import { createInventoryReport, createLearningProgressReport, createRelationshipReport, projectContainsSecrets } from '../exporters/reports'
 import { lessonCatalog } from '../learning/catalog'
 import { exportLearningProgress } from '../learning/progress'
 import { selectDisplayedGraph, toStoredProject, useWorkspaceStore } from '../store/workspace'
+import { sourceMayContainSecret } from '../persistence/secrets'
+import { Menu, MenuItem } from './Menu'
 import { filterGraphByView, GRAPH_VIEW_MODES } from './graphViews'
 
 type DiagramFormat = 'svg' | 'png' | 'pdf'
@@ -18,38 +20,27 @@ export function ExportMenu({ theme, onNotice }: {
   theme: 'dark' | 'light'
   onNotice: (notice: string | null) => void
 }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null)
-  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const hasGraph = useWorkspaceStore((state) => (state.lastValidAnalysis?.graph.nodes.length ?? 0) > 0)
 
-  function close() {
-    detailsRef.current?.removeAttribute('open')
+  function downloadYaml() {
+    onNotice(null)
+    const { source, fileName, markSaved } = useWorkspaceStore.getState()
+    if (sourceMayContainSecret(source) && !window.confirm(
+      'This YAML export includes the original manifest source and Secret values. Download the sensitive source?',
+    )) return
+    try {
+      downloadBlob(
+        new Blob([source], { type: 'application/yaml;charset=utf-8' }),
+        fileName.split('/').pop() || 'manifest.yaml',
+      )
+      markSaved()
+    } catch (error) {
+      onNotice(error instanceof Error ? `Download failed: ${error.message}` : 'Download failed.')
+    }
   }
 
-  useEffect(() => {
-    if (!open) return
-    const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !detailsRef.current?.contains(event.target)) close()
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      // Capture and stop: Escape closes the menu first, and only then the inspector.
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-      detailsRef.current?.querySelector('summary')?.focus()
-    }
-    document.addEventListener('pointerdown', closeOutside, true)
-    document.addEventListener('keydown', closeOnEscape, true)
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside, true)
-      document.removeEventListener('keydown', closeOnEscape, true)
-    }
-  }, [open])
-
   function exportReport(kind: 'inventory' | 'relationships' | 'project' | 'learning') {
-    close()
     onNotice(null)
     try {
       const state = useWorkspaceStore.getState()
@@ -76,7 +67,6 @@ export function ExportMenu({ theme, onNotice }: {
   }
 
   async function exportDiagram(format: DiagramFormat) {
-    close()
     setBusy(true)
     onNotice(null)
     try {
@@ -111,20 +101,17 @@ export function ExportMenu({ theme, onNotice }: {
   }
 
   return (
-    <details ref={detailsRef} className="export-menu" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="button secondary" aria-label="Export project and diagram" title="Export" aria-busy={busy}>
-        <FileOutput size={15} aria-hidden="true" />
-        <span>{busy ? 'Exporting…' : 'Export'}</span>
-      </summary>
-      <div className="export-menu-items" aria-label="Export formats">
-        <button type="button" disabled={busy || !hasGraph} onClick={() => void exportDiagram('svg')}>SVG diagram</button>
-        <button type="button" disabled={busy || !hasGraph} onClick={() => void exportDiagram('png')}>PNG diagram</button>
-        <button type="button" disabled={busy || !hasGraph} onClick={() => void exportDiagram('pdf')}>PDF diagram</button>
-        <button type="button" disabled={busy} onClick={() => exportReport('inventory')}>Resource inventory (JSON)</button>
-        <button type="button" disabled={busy} onClick={() => exportReport('relationships')}>Relationship data (JSON)</button>
-        <button type="button" disabled={busy} onClick={() => exportReport('project')}>Project configuration (JSON)</button>
-        <button type="button" disabled={busy} onClick={() => exportReport('learning')}>Learning progress (JSON)</button>
-      </div>
-    </details>
+    <Menu label="Export project and diagram" text={busy ? 'Exporting…' : 'Export'} icon={FileOutput} className="export-menu" busy={busy}>
+      <MenuItem label="Download YAML" hint="(current manifest)" icon={FileCode2} disabled={busy} onSelect={downloadYaml} />
+      <div className="menu-section">Diagram</div>
+      <MenuItem label="SVG diagram" icon={PenTool} disabled={busy || !hasGraph} onSelect={() => void exportDiagram('svg')} />
+      <MenuItem label="PNG diagram" icon={Image} disabled={busy || !hasGraph} onSelect={() => void exportDiagram('png')} />
+      <MenuItem label="PDF diagram" icon={FileText} disabled={busy || !hasGraph} onSelect={() => void exportDiagram('pdf')} />
+      <div className="menu-section">Data</div>
+      <MenuItem label="Resource inventory (JSON)" icon={Braces} disabled={busy} onSelect={() => exportReport('inventory')} />
+      <MenuItem label="Relationship data (JSON)" icon={Braces} disabled={busy} onSelect={() => exportReport('relationships')} />
+      <MenuItem label="Project configuration (JSON)" icon={Braces} disabled={busy} onSelect={() => exportReport('project')} />
+      <MenuItem label="Learning progress (JSON)" icon={Braces} disabled={busy} onSelect={() => exportReport('learning')} />
+    </Menu>
   )
 }

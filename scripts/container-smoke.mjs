@@ -4,7 +4,7 @@ import { request } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const IMAGE = 'k8scnvs:m7'
+const IMAGE = 'k8scnvs:ci'
 const ORIGIN = 'http://127.0.0.1:8080'
 const CREDENTIAL_CANARY = 'container-smoke-not-a-real-credential-7f3c9d'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -75,7 +75,7 @@ function assert(condition, message) {
 }
 
 function startContainer(environment = []) {
-  const name = `k8scnvs-m7-smoke-${process.pid}-${containers.size + 1}`
+  const name = `k8scnvs-ci-smoke-${process.pid}-${containers.size + 1}`
   const args = ['run', '--rm', '-d', '--name', name]
   for (const value of environment) args.push('--env', value)
   args.push('-p', '127.0.0.1:8080:8080', IMAGE)
@@ -158,7 +158,7 @@ async function run() {
     await removeContainer(ordinary)
   }
 
-  const m5 = startContainer(['K8SCNVS_ENABLE_M5_HELPER=1'])
+  const render = startContainer(['K8SCNVS_ENABLE_RENDER_HELPER=1'])
   try {
     await ready()
     const pairing = await checkPairing('/__k8scnvs/helper-session', ORIGIN)
@@ -167,9 +167,9 @@ async function run() {
     assert(wrongMethod.status === 405, 'The proxy accepted a non-POST helper route.')
     const unknown = await http('/v1/not-a-route', {}, { method: 'POST', body: '{}' })
     assert(unknown.status === 404, 'The proxy accepted an unknown helper route.')
-    console.log('M5-only same-origin pairing and real proxied health passed.')
+    console.log('Render-helper-only same-origin pairing and real proxied health passed.')
   } finally {
-    await removeContainer(m5)
+    await removeContainer(render)
   }
 
   const cluster = startContainer([
@@ -189,7 +189,7 @@ async function run() {
   }
 
   const enabled = startContainer([
-    'K8SCNVS_ENABLE_M5_HELPER=1',
+    'K8SCNVS_ENABLE_RENDER_HELPER=1',
     'K8SCNVS_ENABLE_CLUSTER_HELPER=1',
     'K8SCNVS_AI_PROVIDER=openai',
     'K8SCNVS_AI_MODEL=container-smoke',

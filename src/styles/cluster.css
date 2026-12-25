@@ -17,7 +17,7 @@
 }
 
 .cluster-heading h1 {
-  margin: 2px 0 4px;
+  margin: 0 0 4px;
   font-size: 20px;
 }
 
@@ -28,10 +28,6 @@
 .cluster-provenance span,
 .cluster-empty p {
   color: var(--secondary);
-}
-
-.cluster-workbench > .stale-banner {
-  margin: 12px 16px 0;
 }
 
 .cluster-connection,
@@ -207,34 +203,34 @@
   font-size: 12px;
 }
 
+/* A read-only identity can be refused many kinds of resource, so the list flows into columns. */
+.cluster-warnings {
+  columns: 380px;
+}
+
+.cluster-warnings li {
+  break-inside: avoid;
+}
+
+.cluster-warnings li::first-letter {
+  text-transform: uppercase;
+}
+
+.cluster-warnings code {
+  margin-left: 4px;
+  color: var(--secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
 .observed-graph-canvas {
+  display: flex;
+  flex-direction: column;
   height: 460px;
   overflow: hidden;
   background: var(--editor);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-}
-
-.observed-node {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px;
-  border: 1px solid var(--info);
-}
-
-.observed-node-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.observed-node-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
 }
 
 .drift-badge {
@@ -244,7 +240,7 @@
   padding: 2px 5px;
   color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.2;
   text-transform: capitalize;
   white-space: nowrap;
@@ -285,23 +281,8 @@
   border-style: dashed;
 }
 
-.observed-node-name {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.observed-node small {
-  overflow: hidden;
-  color: var(--secondary);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .observed-edge {
-  stroke: var(--info);
+  --xy-edge-stroke: var(--info);
 }
 
 .telemetry-edge {
@@ -318,13 +299,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  max-width: 460px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   color: var(--secondary);
   font-size: 11px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-bottom: 1px solid var(--border);
+}
+
+.observed-graph-stage {
+  flex: 1;
+  min-height: 0;
 }
 
 .observed-graph-legend span {
@@ -684,7 +668,7 @@
   padding: 3px 6px;
   color: var(--warning);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   border: 1px solid var(--warning);
   border-radius: 5px;
@@ -907,8 +891,7 @@
 
   .cluster-connection,
   .cluster-snapshot,
-  .cluster-empty,
-  .cluster-workbench > .stale-banner {
+  .cluster-empty {
     margin-right: 12px;
     margin-left: 12px;
   }
@@ -930,11 +913,11 @@
     grid-column: auto;
   }
 
-  .observed-graph-legend {
-    max-width: calc(100vw - 80px);
-  }
-
   .observed-graph-canvas {
     height: 340px;
+  }
+
+  .observed-graph-canvas .graph-minimap {
+    display: none;
   }
 }

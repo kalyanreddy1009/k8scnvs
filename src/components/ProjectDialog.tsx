@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Trash2, X } from 'lucide-react'
+import { LayoutTemplate, Plus, Trash2, X } from 'lucide-react'
 import { availableName } from './projectNames'
 import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 
-export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ProjectDialog({ open, onClose, onBrowseExamples }: {
+  open: boolean
+  onClose: () => void
+  onBrowseExamples: () => void
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const projectId = useWorkspaceStore((state) => state.projectId)
   const projectName = useWorkspaceStore((state) => state.projectName)
@@ -13,8 +17,6 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
   const activeVariantId = useWorkspaceStore((state) => state.activeVariantId)
   const secretPersistenceOptIn = useWorkspaceStore((state) => state.secretPersistenceOptIn)
   const persistenceError = useWorkspaceStore((state) => state.persistenceError)
-  const persistenceStatus = useWorkspaceStore((state) => state.persistenceStatus)
-  const viewMode = useWorkspaceStore((state) => state.viewMode)
   const dirty = useWorkspaceStore((state) => state.dirty)
   const secretNotSaved = useWorkspaceStore((state) => selectNotSavedSecretFiles(state).length > 0)
   const renameProject = useWorkspaceStore((state) => state.renameProject)
@@ -65,10 +67,7 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
       onClose={onClose}
     >
       <div className="dialog-heading">
-        <div>
-          <span className="eyebrow">Local workspace</span>
-          <h2>Saved projects</h2>
-        </div>
+        <h2>Saved projects</h2>
         <button className="icon-button" type="button" onClick={onClose} aria-label="Close saved projects">
           <X size={17} aria-hidden="true" />
         </button>
@@ -79,6 +78,9 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
         <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy} />
       </label>
       <div className="dialog-actions">
+        <button className="button secondary dialog-examples" type="button" disabled={busy} onClick={onBrowseExamples}>
+          <LayoutTemplate size={15} aria-hidden="true" /> Start from an example
+        </button>
         <button className="button secondary" type="button" disabled={busy || !name.trim()} onClick={() => renameProject(availableName(name, otherProjectNames))}>
           Rename current project
         </button>
@@ -169,7 +171,6 @@ export function ProjectDialog({ open, onClose }: { open: boolean; onClose: () =>
           <button className="button secondary compact-button" type="button" onClick={() => void persistNow()}>Retry save</button>
         </div>
       )}
-      <p className="dialog-status">Storage status: {persistenceStatus}. View mode: {viewMode}.</p>
     </dialog>
   )
 }

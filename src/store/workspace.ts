@@ -648,12 +648,10 @@ export function createWorkspaceStore(
         preserveRenderedSummary = false
         const files = get().files.map((file) => ({ fileName: file.name, source: file.source }))
         const previous = get().lastValidAnalysis ?? undefined
-        const commit = (analysis: AnalysisResult, schemaDiagnostics: Diagnostic[]) => set((state) => ({
+        const commit = (analysis: AnalysisResult) => set((state) => ({
           currentAnalysis: analysis,
           lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
           changeSummary: preserveSummary ? state.changeSummary : summarizeConfigurationChange(previous, analysis),
-          schemaDiagnostics,
-          schemaStatus: options.schema ? 'ready' : 'idle',
           selectedNodeId: analysis.graph.nodes.some((node) => node.id === state.selectedNodeId) ? state.selectedNodeId : null,
           selectedEdgeId: analysis.graph.edges.some((edge) => edge.id === state.selectedEdgeId) ? state.selectedEdgeId : null,
         }))
@@ -661,19 +659,19 @@ export function createWorkspaceStore(
         if (options.workers && typeof Worker !== 'undefined') {
           const sequence = ++schemaSequence
           set({ schemaStatus: options.schema ? 'loading' : 'idle' })
-          void analysisWorker.analyze(files, previous, options.schema === true).then((result) => {
-            if (sequence === schemaSequence) commit(result.analysis, result.schemaDiagnostics)
+          void analysisWorker.analyze(files, previous, options.schema === true, (analysis) => {
+            if (sequence === schemaSequence) commit(analysis)
+          }).then((schemaDiagnostics) => {
+            if (sequence === schemaSequence) set({ schemaDiagnostics, schemaStatus: options.schema ? 'ready' : 'idle' })
           }).catch(() => {
             if (sequence !== schemaSequence) return
-            const analysis = runAnalysis(files, previous)
-            commit(analysis, get().schemaDiagnostics)
+            commit(runAnalysis(files, previous))
             refreshSchemas()
           })
           return
         }
 
-        const analysis = runAnalysis(files, previous)
-        commit(analysis, get().schemaDiagnostics)
+        commit(runAnalysis(files, previous))
         refreshSchemas()
       },
 

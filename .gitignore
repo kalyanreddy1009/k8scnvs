@@ -1,6 +1,6 @@
 node_modules/
 dist/
-tools/m6/
+tools/test/
 coverage/
 playwright-report/
 test-results/

@@ -1,0 +1,187 @@
+/* Command palette. */
+.palette {
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+
+.palette::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.palette[open] {
+  animation: palette-in 140ms var(--ease-out);
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The input fills the row, so the row carries its focus indicator. */
+.palette-search:focus-within {
+  box-shadow: inset 0 -2px 0 var(--selection);
+}
+
+.palette-search svg {
+  flex: none;
+  color: var(--secondary);
+}
+
+.palette-search input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+}
+
+.palette-search input:focus-visible {
+  outline: none;
+}
+
+.palette-search input::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+
+.palette-list {
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+
+.palette-list:not(:empty) {
+  padding: 6px;
+}
+
+.palette-heading {
+  padding: 8px 10px 4px;
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.palette-option {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  user-select: none;
+}
+
+.palette-option[aria-selected="true"] {
+  background: var(--selection-soft);
+}
+
+.palette-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.palette-option svg {
+  flex: none;
+  color: var(--secondary);
+}
+
+.palette-title,
+.palette-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-title {
+  flex: 0 1 auto;
+  margin-right: auto;
+  font-size: 13px;
+}
+
+.palette-detail {
+  /* Takes only what the title leaves: the end of a resource name tells rows apart. */
+  flex: 1 1 0;
+  min-width: 72px;
+  color: var(--secondary);
+  font-size: 12px;
+  text-align: right;
+}
+
+.palette-shortcut,
+.palette-footer kbd {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.palette-empty {
+  color: var(--secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.palette-empty:not(:empty) {
+  padding: 20px 16px;
+}
+
+.palette-footer {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  color: var(--secondary);
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+
+@media (max-width: 680px) {
+  .palette-footer {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .palette-option {
+    height: 44px;
+  }
+
+  /* 16px stops iOS from zooming the page when the field takes focus. */
+  .palette-search input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .palette-option[aria-selected="true"] {
+    outline: 2px solid var(--selection);
+    outline-offset: -2px;
+  }
+}

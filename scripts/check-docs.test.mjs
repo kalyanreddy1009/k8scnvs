@@ -17,7 +17,7 @@ describe('check-docs', () => {
   })
 
   it('flags the legacy product name outside the allow-list', () => {
-    const files = { 'docs/GUIDE.md': 'Welcome to KubeCanvas', 'WORKLOG.md': 'kubecanvas history', 'docs/m7.json': 'KubeCanvas' }
+    const files = { 'docs/GUIDE.md': 'Welcome to KubeCanvas', 'CHANGELOG.md': 'kubecanvas history' }
     expect(legacyNameHits(Object.keys(files), (file) => files[file])).toEqual(['docs/GUIDE.md'])
   })
 

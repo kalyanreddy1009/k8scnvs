@@ -29,30 +29,62 @@ This is the reference for every area of k8scnvs. If you are new, start with the 
 
 ## Interface tour
 
+The first time you open k8scnvs in a browser, a **welcome page** introduces it. Click **Open Studio** to go to the app. After that, k8scnvs opens in the app straight away. The welcome page stays at `/welcome/`, and **About** links to it.
+
 **Top bar**, left to right:
 
 - The k8scnvs name.
-- The project name and current file. Click it to open **Saved projects**.
-- Status badges: **Design mode**, **Local only**, and a save state (**Saved locally**, **Saving...**, **Not saved**, **Save conflict**, **Storage unavailable**).
-- **Import YAML**, **Import folder**, **Import ZIP**, **Download YAML**, **Export**, and the theme toggle.
+- The project name and the current file. Click it to open **Saved projects**.
+- A save status: **Saved locally**, **Saving…**, **Not saved**, **Save conflict**, or **Storage unavailable**.
+- **Search** with the shortcut **Ctrl+K** (**⌘K** on a Mac). It finds resources, pages, actions, graph views, examples and lessons.
+- **Import**, a menu with **YAML file**, **Folder**, **ZIP archive** and **Example projects**.
+- **Export**, a menu with the download and export items described in [Export formats](#export-formats).
+- A theme button. It reads **Switch to light theme** or **Switch to dark theme**.
 
-**Left rail** (Product navigation): **Architecture Studio**, **Learning Lab**, **Simulation Lab**, **Helm Explorer**, **Cluster Explorer**. **Overview**, **Saved Projects**, and **Settings** are shown but disabled ("Planned"). Use the project name in the top bar to manage projects.
+After an import, the top bar can show a notice with **Undo import**.
 
-**Architecture Studio** holds the project explorer (files and a resource search), the graph, the YAML editor, an inspector that opens on selection, and a **Diagnostics** bar with error, warning, declared, expected, and relationship counts. On narrow screens the explorer opens from a button in the top bar.
+![Search, with results for the word service](media/search.png)
+
+**Left rail** (Product navigation): **Architecture Studio**, **Learning Lab**, **Simulation Lab**, **Helm Explorer** and **Cluster Explorer**. **About** is at the bottom of the rail. It shows the version, the keyboard shortcuts and links to the user guide, release notes, the issue tracker and the source code.
+
+**Architecture Studio** holds these parts:
+
+- A project explorer with a **Files** list and a **Search resources** field.
+- The graph, with its toolbar and the diagram controls.
+- The YAML editor.
+- An inspector that opens when you select something.
+- A **Diagnostics** bar at the bottom. It shows the error and warning counts, then the declared, expected and relationship counts. The status bar at the bottom shows what the last edit changed.
+
+On narrow screens the explorer opens from a button in the top bar.
 
 ## Importing
 
-| Button | Accepts | Notes |
-| --- | --- | --- |
-| **Import YAML** | one `.yaml` or `.yml` file | Replaces the workspace file. Max 1 MiB. |
-| **Import folder** | a folder, YAML files only | Other files are skipped. Paths keep their folder structure. |
-| **Import ZIP** | one `.zip` | Streamed and checked while decompressing. |
+Use the **Import** menu in the top bar.
 
-Multi-document YAML and `List` kinds are supported. If you have unsaved changes, or a Secret file that is not saved, k8scnvs asks before replacing them. If you edit, rename or move something while a file is being read, the import is cancelled and your newer work is kept.
+| Menu item | Accepts | Notes |
+| --- | --- | --- |
+| **YAML file** | one `.yaml` or `.yml` file | Replaces the workspace file. Max 1 MiB. |
+| **Folder** | a folder, YAML files only | Other files are skipped. Paths keep their folder structure. |
+| **ZIP archive** | one `.zip` | Streamed and checked while decompressing. |
+| **Example projects** | one of five built-in projects | Opens as its own project. See below. |
 
 You can also drop `.yaml`, `.yml` or `.zip` files anywhere on the Architecture page. kubeconfig files are refused, because they hold cluster credentials.
 
-After an import replaces your own work, the message offers **Undo import**. It stays available until you edit the imported files or close the message.
+**Example projects** are five ready-made projects:
+
+- **Storefront**
+- **Web shop in three tiers**
+- **Jobs and scheduled work**
+- **Team access and network rules**
+- **Find the bugs**, a practice project with three mistakes to find and fix in Diagnostics.
+
+![The example projects, each with a small diagram](media/examples.png)
+
+Each one opens as a new project. The project you have open stays saved. The same examples are listed under **Start from an example** in **Saved projects**, and they appear in search under **Examples**.
+
+Multi-document YAML and `List` kinds are supported. If you have unsaved changes, or a Secret file that is not saved, k8scnvs asks before replacing them. If you edit, rename or move something while a file is being read, the import is cancelled and your newer work is kept.
+
+After an import replaces your own work, the notice offers **Undo import**. It stays available until you edit the imported files.
 
 Failed imports keep your current graph.
 
@@ -76,13 +108,36 @@ You can also create files in the editor with the **New YAML file** button.
 
 ![The canvas](media/app-overview.png)
 
-- **Nodes** show kind, name, and a category colour. Categories: workload, network, storage, configuration, RBAC (security), and neutral for unknown kinds.
-- **Declared** nodes come from your YAML. **Expected** nodes are derived and dashed. Deployments expand to a ReplicaSet and Pods. More than 10 expected Pods become one expandable group. A Deployment shows at most 100 expected Pods and the whole graph at most 500 expected nodes, with a warning when capped.
-- **Edge types**: `explicit` (declared field), `selector` (label selector match), `inferred` (derived, for example Deployment to ReplicaSet), `unresolved` (target not found in this project), `observed` (from a cluster).
-- **Controls**: **Fit view**, **Auto layout** (ELK), **Filter resources** (kind, name, namespace, labels), **Highlight relationship type**, pan and zoom (zoom range 0.2 to 1.8), minimap.
+- **Resource cards** all use one design. Each card shows an icon tile in the colour of its category, the kind, the name, a line with the namespace and, for workloads, the replica count, a short description, and the containers with their images.
+- **Declared** resources come from your YAML and have no badge. **Expected** resources are derived. They carry an **expected** badge and a dashed border. Deployments expand to a ReplicaSet and Pods. More than 10 expected Pods become one expandable group. A Deployment shows at most 100 expected Pods and the whole graph at most 500 expected nodes, with a warning when capped.
+- **Observed** resources from a cluster have a dotted border.
+- **Missing** targets are drawn with a red dashed border. They say `not found in this project`.
+- **Edge types**: `explicit` (declared field, including Pod template references), `selector` (label selector match), `inferred` (derived, for example Deployment to ReplicaSet), `unresolved` (target not found in this project), `observed` (from a cluster).
+- **Graph toolbar**: the **Graph view** dropdown, **Highlight relationship type**, **Filter resources**, the editor position buttons, zoom out and zoom in buttons with the zoom percentage, **Fit view** and **Auto layout** (ELK). Zoom runs from 0.2 to 1.8. A minimap is also shown.
 - **Dragging** a node saves its position with the project variant. Shift-drag or Ctrl/Cmd-click selects several nodes.
 - Namespace and cluster views draw boundaries you can collapse.
 - If automatic layout fails, the canvas says so and offers a retry.
+
+### Pod template relationships
+
+Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs and CronJobs are read for what their Pods use. The relationships come from their Pod template, and they include:
+
+- ConfigMaps and Secrets used as volumes, including projected volumes, as environment values, or as image pull secrets.
+- PersistentVolumeClaims used as volumes.
+- ServiceAccounts used by the Pods.
+- For a StatefulSet, the `serviceName` Service, when that Service exists.
+
+A missing target gets a warning. A reference marked `optional: true` does not get a warning. Shown in the diagram, these are `explicit` relationships.
+
+### Editor position
+
+![The YAML editor beside the diagram](media/editor-beside.png)
+
+The editor can sit **below the diagram**, **beside the diagram**, or be hidden with **Diagram only**. Use the three editor position buttons in the graph toolbar.
+
+- Drag the bar between the diagram and the editor to resize them. Use the arrow keys when the bar has focus. Up and Down change the split when the editor is below. Left and Right change it when the editor is beside. Home and End move to the smallest and largest diagram share. Double-click resets the split.
+- Your choice of position and split is remembered in this browser.
+- On screens 900 pixels wide or narrower, the position buttons and the bar are hidden. The diagram, the editor and the details stack one below the other.
 
 ## Views
 
@@ -100,7 +155,7 @@ Choose with the **Graph view** dropdown. All views show the same resources.
 
 ## Inspector
 
-Select a node, an edge, or an explorer row. Tabs for a node:
+Select a node, an edge, or an explorer row. The inspector opens beside the graph. Tabs for a node:
 
 - **Overview**: kind, name, namespace, API version, provenance, source `file:line`, replicas, labels, annotations, containers.
 - **Configuration**: redacted configuration (shown when there is any).
@@ -116,10 +171,10 @@ Close with the **Close inspector** button or Escape.
 
 The editor is Monaco with YAML support: syntax highlighting, folding, find and replace, completion, formatting, and schema markers. It works offline, with local workers.
 
-- 27 pinned Kubernetes v1.34.12 schemas validate common built-in kinds. CRDs, Gateway API, Knative, and other custom resources report `schema unavailable` (informational) and stay editable.
+- 27 pinned Kubernetes v1.34.12 schemas validate common built-in kinds. CRDs, Gateway API, Knative, and other custom resources report `schema unavailable` (informational) and stay editable. If a schema cannot be loaded, for example after losing the connection, a warning names the resource that was not checked.
 - Analysis re-runs shortly after you stop typing.
 - Invalid YAML keeps the last valid graph with the banner "Showing last valid configuration". Valid files stay current next to invalid ones.
-- When the document changes the graph, a "what changed" summary compares the previous and next graph. It lists field paths, never scalar values.
+- After an edit changes the graph, the status bar at the bottom shows **What changed**. It lists field paths, never scalar values. Click **Dismiss what changed** to hide it.
 - The buttons beside the tabs add, rename and delete files. Deleting asks first and cannot be undone; a project always keeps at least one file.
 - Tabs along the top of the editor switch files. A "Not saved" label marks a Secret file that will not persist.
 
@@ -200,11 +255,12 @@ The Simulation Lab "Configuration errors" scenario reports further review items 
 
 Projects live in this browser's IndexedDB (database `k8scnvs-projects`). Click the project name to open **Saved projects**:
 
-- **Project name** with **Rename** and **Create** (new project).
-- **Projects on this browser** with **Open** and **Delete** (asks for confirmation; cannot be undone).
+- **Rename current project** and **Create new project**.
+- **Projects on this browser**, each with **Open** and a delete button. Delete asks for confirmation and cannot be undone. The open project is marked **Open now**.
 - **Variants**: alternative configurations of one project, with **Create variant**. Helm and Kustomize renders and lessons use variants.
 - **Persist raw Secret source in this browser**: off by default.
 - **Retry save** appears when saving fails.
+- **Start from an example**, which lists the five example projects.
 
 Autosave runs shortly after each change. States: saved, saving, conflict (another tab changed the project), and storage unavailable (blocked or full browser storage). Closing the page warns if there are unsaved changes or Secret files that were not saved.
 
@@ -214,7 +270,9 @@ Stored in the browser besides projects:
 
 | Where | What |
 | --- | --- |
-| localStorage `k8scnvs-theme` | dark or light |
+| localStorage `k8scnvs-theme` | dark or light. Written only after you pick a theme. |
+| localStorage `k8scnvs-welcomed` | that the welcome page was shown |
+| localStorage `k8scnvs-workbench` | editor position and the diagram and editor split |
 | localStorage `k8scnvs-learning-v1:<project>` | lesson, part, and answer ids |
 | sessionStorage | helper session pairing, cleared when the tab closes |
 
@@ -224,20 +282,20 @@ Older data from the previous product name is migrated on first start.
 
 ## Export formats
 
-Use **Export** or **Download YAML** in the top bar.
+Use the **Export** menu in the top bar. **Download YAML (current manifest)** is the first item in it.
 
 | Item | Format | Contents |
 | --- | --- | --- |
+| Download YAML (current manifest) | YAML | Current file, asks first if Secrets may be included |
 | SVG diagram | `.svg` | Selected view, saved layout, current theme |
 | PNG diagram | `.png` | Same, rasterised |
 | PDF diagram | `.pdf` | Single page, raster (not selectable text) |
-| Resource inventory | JSON | Allowlisted fields, no raw Secret configuration |
-| Relationship data | JSON | Edges with types and evidence |
-| Project configuration | JSON | Full project, asks first if Secrets may be included |
-| Learning progress | JSON | Sanitised lesson ids |
-| Download YAML | YAML | Current file, asks first if Secrets may be included |
+| Resource inventory (JSON) | JSON | Allowlisted fields, no raw Secret configuration |
+| Relationship data (JSON) | JSON | Edges with types and evidence |
+| Project configuration (JSON) | JSON | Full project, asks first if Secrets may be included |
+| Learning progress (JSON) | JSON | Sanitised lesson ids |
 
-Diagram exports are disabled when the graph is empty. Search, highlight, collapse state, and simulation overlays are not in exports.
+The diagram items are disabled when the graph is empty. Search, highlight, collapse state, and simulation overlays are not in exports.
 
 ![The export menu](media/export-menu.png)
 
@@ -246,9 +304,11 @@ Diagram exports are disabled when the graph is empty. Search, highlight, collaps
 27 lessons: 8 beginner, 10 intermediate, 9 advanced. Each has eight parts: Concept, Example YAML, Live diagram, Resources, Execution flow, Experiment, Knowledge check, Practical challenge.
 
 - **Start lesson**, **Resume lesson**, or **Reload lesson** loads the lesson's own variant. Your Architecture Studio variant is preserved and restored when you go back.
+- An overall progress bar shows how far you have got across all lessons.
 - **Experiment** gives a find and replace to apply in the real editor, then shows what changed.
 - **Practical challenge** has a **Validate against the real graph** button. Some challenges need a helper or a cluster instead and say so.
-- **Mark part complete**, **Reset lesson**, **Reset all progress**.
+- **Mark part complete** (it shows **Part complete** once done), **Reset lesson**, **Reset all progress**.
+- A **Next** button moves to the next part, or to the next lesson after the last part. It reads **Next: <part name>** or **Next lesson: <lesson title>**.
 - Some lessons have a **Simulated cluster context** picker.
 
 Progress saves lesson, part, and answer ids only.
@@ -257,7 +317,9 @@ Progress saves lesson, part, and answer ids only.
 
 ## Simulation Lab
 
-Six scenarios run as pure functions on your current YAML: **Replica scaling**, **Pod failure**, **Scheduling**, **Networking**, **Storage**, **Configuration errors**. Pick a scenario, a **Resource**, and for scaling **Desired replicas** (0 to 100). Results show a summary, ordered steps with a status (`expected`, `blocked`, `unknown`) and evidence, and a graph. **Edit current YAML** opens the editor in the lab.
+Six scenarios run as pure functions on your current YAML: **Replica scaling**, **Pod failure**, **Scheduling**, **Networking**, **Storage**, **Configuration errors**. Pick a scenario, a **Resource**, and for scaling **Desired replicas** (0 to 100). Results show a summary, ordered steps with a status (`expected`, `blocked`, `unknown`) and evidence.
+
+The result shows a before-and-after diagram. It marks resources and relationships as added, removed, modified or unchanged. The text list is kept under **Resources and relationships as a list**. **Edit current YAML** opens the editor in the lab.
 
 Every result is labelled **Simulated**. Source YAML is unchanged, runtime state is shown as unknown, and overlays are not exported.
 
@@ -265,16 +327,20 @@ Every result is labelled **Simulated**. Source YAML is unchanged, runtime state 
 
 ## Helm and Kustomize
 
-Needs the optional helper. **Off by default.** Enable it with `npm run helper:dev -- --host 127.0.0.1 --port 5173` (needs Go) or `K8SCNVS_ENABLE_M5_HELPER=1` in the container.
+Needs the optional render helper. **Off by default.** Enable it with `npm run helper:dev -- --host 127.0.0.1 --port 5173` (needs Go) or `K8SCNVS_ENABLE_RENDER_HELPER=1` in the container.
 
-Open **Helm Explorer**. The status reads "Checking local helper...", then "Helper connected" or "Browser-only mode".
+Open **Helm Explorer**. The status in the page header reads "Checking for the helper…", then "Helper connected" or "Helper not running".
 
-- **Helm charts** tab: import a chart folder or archive (`.zip`, `.tgz`, `.tar`, `.tar.gz`). Set Release name, Namespace, Kubernetes version, API versions, tick Values overrides, name the Configuration, and click **Render chart**.
+If the helper is not running, the page shows a setup panel called **Turn on the render helper**. It has copyable commands for Docker and for source, and a **Check again** button. Start the helper, then click **Check again**. You can still import a chart while the helper is off.
+
+- **Helm charts** tab: **Import folder** or **Import archive** (`.zip`, `.tgz`, `.tar`, `.tar.gz`). Set Release name, Namespace, Kubernetes version and API versions, tick Values overrides, name the Configuration name, and click **Render chart**.
 - **Kustomize** tab: import a folder or archive, pick an **Overlay**, click **Render overlay**.
 - Edit values or source files in the built-in editor. Templates and patches stay separate from output.
-- Click **Cancel render** to stop. Renders time out after 15 seconds.
-- Named snapshots can be compared with **Compare renders**. The diff graph marks added, removed, and modified resources.
+- Click **Cancel render** to stop a render.
+- Named snapshots can be compared with **Compare renders** after you pick **Compare from** and **Compare to**. The diff graph marks added, removed, and modified resources.
 - **Open rendered architecture** creates a variant in Architecture Studio.
+
+A render stops after 10 seconds, and the page reports that the helper timed out after 15 seconds.
 
 Remote dependencies and bases are never downloaded; plugins, post-renderers, repository updates and cluster lookups are disabled. Rendered YAML aliases and merge keys are rejected. Render archives share the same size, count, depth, and ratio limits as imports, with an extra 16 MiB tar stream cap.
 
@@ -282,31 +348,35 @@ Remote dependencies and bases are never downloaded; plugins, post-renderers, rep
 
 ## Cluster Explorer
 
-Needs the optional cluster helper. **Off by default.** Start it with `npm run cluster:dev -- --host 127.0.0.1 --port 5173` or `K8SCNVS_ENABLE_CLUSTER_HELPER=1` in the container. The status reads "Cluster helper connected" when ready.
+Needs the optional cluster helper. **Off by default.** Start it with `npm run cluster:dev -- --host 127.0.0.1 --port 5173` or `K8SCNVS_ENABLE_CLUSTER_HELPER=1` in the container. The header reads "Helper connected" when it is ready.
+
+If the helper is not running, the page shows **Turn on the cluster helper**, with the same copyable commands and a **Check again** button.
 
 ### Credentials model
 
-Choose a source: **Kubeconfig file** or **Manual token**. Credentials stay in memory. They are not stored, logged, or sent to AI or telemetry. **Disconnect** clears them. See [CLUSTER_CREDENTIALS.md](CLUSTER_CREDENTIALS.md) for RBAC.
+Choose a source with **Kubeconfig file** or **Manual token**. Credentials stay in memory. They are not stored, logged, or sent to AI or telemetry. **Disconnect** clears them. See [CLUSTER_CREDENTIALS.md](CLUSTER_CREDENTIALS.md) for RBAC.
 
 A kubeconfig must use HTTPS, an inline CA (`certificate-authority-data`), and inline or token credentials. It is rejected if it has `insecure-skip-tls-verify`, `proxy-url`, a CA file path, a non-HTTPS server or one with userinfo, query, or fragment, an `auth-provider`, client certificate or key file paths, `tokenFile`, impersonation, or `exec` (except the confirmed cloud shapes below). It must also be 1 MiB or smaller, with every context resolving to a cluster and user, and valid namespaces. Details in [troubleshooting](TROUBLESHOOTING.md#kubeconfig-rejected).
 
+Use **Choose kubeconfig** to pick a file. When it loads, the page reports how many contexts it found, without storing the file.
+
 **Manual token** form: API server URL, CA certificate (PEM), ServiceAccount token (up to 4096 characters), and optional default namespace. **Connect with token** builds a kubeconfig in memory.
 
-**Cloud exec (NOT VERIFIED).** Only `gke-gcloud-auth-plugin` with `--use_application_default_credentials`, and a fixed `aws eks get-token` shape, are accepted. You must confirm the exact plan per context in the **Confirm cloud credential plugin** dialog. Real GKE and EKS are NOT VERIFIED. The container has no cloud CLIs.
+**Cloud exec (NOT VERIFIED).** Only `gke-gcloud-auth-plugin` with `--use_application_default_credentials`, and a fixed `aws eks get-token` shape, are accepted. You must confirm the exact plan per context in the **Confirm cloud credential plugin** dialog, with **Confirm and read snapshot** or **Cancel cloud exec**. Real GKE and EKS are NOT VERIFIED. The container has no cloud CLIs.
 
 ### What is read
 
-After picking a **Context** and an optional **Namespace**, click **Read cluster snapshot** (later **Refresh snapshot**). The helper does discovery, Get, List, and Watch only, over an allowlist of kinds:
+After picking a **Context** and an optional **Namespace (optional)**, click **Read cluster snapshot** (later **Refresh snapshot**). The helper does discovery, Get, List, and Watch only, over an allowlist of kinds:
 
 Pods, Services, Nodes, Namespaces, ConfigMaps, PersistentVolumeClaims, PersistentVolumes, ServiceAccounts, ResourceQuotas, LimitRanges, Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, EndpointSlices, Ingresses, NetworkPolicies, StorageClasses, HorizontalPodAutoscalers, PriorityClasses, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings.
 
-**Secrets are never read.** Nothing is written. A snapshot is capped at 500 resources and 8 MiB of source, and times out after 15 seconds. Missing RBAC permissions show as warnings. Each snapshot shows server version, observed time, and collection times.
+**Secrets are never read.** Nothing is written. A snapshot is capped at 500 resources and 8 MiB of source, and times out after 15 seconds. Missing RBAC permissions show as warnings that name the resource your identity may not list. Each snapshot shows server version, observed time, and collection times.
 
 The graph shows observed nodes, and a **Desired / observed drift** table compares them to your project: `matching`, `modified`, `desired-only`, `observed-only`, `stale`, `unknown`. Only field paths are shown, not values. Observed-only fields are not confirmed drift. An old snapshot is labelled stale.
 
 ### Watch limits
 
-**Start watch** opens typed watches. **Stop watch** closes them. Context and namespace are locked while a watch runs. The watch handles bookmarks, reconnects and resumes, HTTP 410 expiry (relist), and chunked relists. Status is shown as "Watch status". Limits: 1024 events and 9 MiB per connection, and 1 MiB per event. Hitting a limit stops the watch with a message.
+**Start watch** opens typed watches. **Stop watch** closes them. Context and namespace are locked while a watch runs. The status line reads **Watch status**. The watch handles bookmarks, reconnects and resumes, HTTP 410 expiry (relist), and chunked relists. Limits: 1024 events and 9 MiB per connection, and 1 MiB per event. Hitting a limit stops the watch with a message.
 
 ![Cluster Explorer](media/cluster-explorer.png)
 
@@ -314,8 +384,8 @@ The graph shows observed nodes, and a **Desired / observed drift** table compare
 
 Optional, off by default, and **Live AI is NOT VERIFIED** (fixture tests only). The **Grounded AI assistant** panel is in Cluster Explorer after a snapshot.
 
-- Providers: `ollama` (fixed `http://127.0.0.1:11434`, local processing) or `openai` (fixed `https://api.openai.com:443`, remote processing). There is no custom destination.
-- You pick up to 8 drift entries. Only those entries plus the current telemetry result can be included. Maximum context 64 KiB, question up to 2048 UTF-8 bytes. Requests time out after 35 seconds.
+- Providers: `ollama` (fixed `http://127.0.0.1:11434`, local processing) or `openai` (fixed `https://api.openai.com:443`, remote processing). The panel shows which one is in use. There is no custom destination.
+- You pick up to 8 drift entries under **Drift entries for AI context**. Only those entries plus the current telemetry result can be included. Maximum context 64 KiB, question up to 2048 UTF-8 bytes. Requests time out after 35 seconds.
 - Context is sanitised first: Secret and credential-like keys and values, kubeconfigs, tokens, PEM material, and last-applied configuration are dropped.
 - **Exact serialized AI context** shows what will be sent. You must tick the consent box for every request, then click **Send to AI**.
 - Answers are labelled **NOT VERIFIED** and show the real responding provider. There are no tools: no shell, no cluster writes, no network fetch, no project changes.
@@ -326,7 +396,7 @@ Optional, off by default, and **Live AI is NOT VERIFIED** (fixture tests only). 
 
 Set `K8SCNVS_PROMETHEUS_URL` and/or `K8SCNVS_OTEL_URL` when starting the cluster helper. Each must be an HTTP(S) literal-loopback origin with an explicit port, for example `http://127.0.0.1:9090`. `K8SCNVS_OTEL_URL` points at an OpenTelemetry Collector's Prometheus exporter.
 
-The **Measured telemetry** panel offers a **Telemetry provider**, **Recording window** (Instant or a range), **Step (seconds)**, and a **PromQL query**. Results show provider, query time, warnings, and a series table with allowlisted labels and the actual points. An **Observed traffic projection** is drawn only for series that resolve to observed resources. No series, empty points, unresolved series, and provider failures never appear as "zero traffic". Queries time out after 8 seconds and responses are capped at 1 MiB. Prometheus and OpenTelemetry overlays stay distinct.
+The **Measured telemetry** panel offers a **Telemetry provider**, a **Recording window** (Instant or a range), **Step (seconds)**, and a **PromQL query** field. Results show provider, query time, warnings, and a series table with allowlisted labels and the actual points. An **Observed traffic projection** is drawn only for series that resolve to observed resources. Series that do not resolve are listed as unresolved. No series, empty points, unresolved series, and provider failures never appear as "zero traffic". Queries time out after 8 seconds and responses are capped at 1 MiB. Prometheus and OpenTelemetry overlays stay distinct.
 
 ## Keyboard shortcuts
 
@@ -334,24 +404,29 @@ k8scnvs defines a small set. The editor also has Monaco's standard keys.
 
 | Keys | Where | Action |
 | --- | --- | --- |
+| Ctrl+K (⌘K on Mac) | everywhere | Search resources, pages, actions, graph views, examples and lessons. |
 | Tab / Shift+Tab | everywhere | Move focus. Nodes and edges are focusable. The first stop on the Architecture page is **Skip to YAML editor**. |
 | Ctrl+Space | editor | Suggest field names. They also appear as you type. Enter or Tab accepts one; Escape closes the list. |
-| Ctrl+M (Ctrl+Shift+M on Mac) | editor | Switch Tab between indenting and leaving the editor. |
+| Ctrl+M (Ctrl+Shift+M on Mac) | editor | Let Tab leave the YAML editor instead of indenting. |
+| Ctrl+H | editor | Find and replace (Monaco). |
 | Enter or Space | focused node or edge | Select it and open the inspector. |
-| Escape | inspector open | Close the inspector and return focus. |
-| Escape | mobile explorer open | Close the explorer. |
-| Left / Right | inspector, lesson, renderer tabs | Previous or next tab (wraps). |
+| Escape | menu, inspector or mobile explorer open | Close it and return focus. |
+| Left / Right | inspector, lesson, renderer tabs, source file tabs | Previous or next tab (wraps). |
 | Home / End | those tab lists | First or last tab. |
+| Arrow keys | selected resource on the diagram | Move it. |
+| Arrow keys, Home / End | editor position bar | Resize the diagram and editor. |
 | Shift-drag | canvas | Box-select. |
 | Ctrl or Cmd + click | canvas | Add to the selection. |
-| Ctrl+H | editor | Find and replace (Monaco). |
 
 ## Themes and accessibility
 
-- Dark and light themes, switched with the top bar button and remembered in the browser.
+- The theme follows your system setting until you pick one with the theme button in the top bar. After that, your choice is remembered in this browser.
+- Dark and light themes both have full contrast.
+- With the system setting for more contrast, the muted text and borders become stronger.
+- Reduced motion is respected: graph fits and CSS transitions are shortened. Reduced transparency is also respected.
 - Keyboard paths for the graph, inspector, tabs, and dialogs. Icon-only buttons have labels. Status messages use live regions.
-- Colour is never the only signal: nodes carry kind labels and edges carry types.
-- Reduced motion is respected (graph fits and CSS transitions). Automated axe checks cover the main pages in both themes. This is not a full accessibility audit.
+- Colour is never the only signal: resource cards carry their kind, and edges carry their types.
+- Automated axe checks cover the main pages in both themes. This is not a full accessibility audit.
 
 ![Dark and light themes](media/demo-theme.png)
 
@@ -371,7 +446,7 @@ Helpers are configured only by environment variables at start. These exist in th
 
 | Variable | Used by | Meaning |
 | --- | --- | --- |
-| `K8SCNVS_ENABLE_M5_HELPER` | container | `1` starts the Helm/Kustomize helper. Any other value does not. |
+| `K8SCNVS_ENABLE_RENDER_HELPER` | container | `1` starts the Helm/Kustomize helper. Any other value does not. |
 | `K8SCNVS_ENABLE_CLUSTER_HELPER` | container | `1` starts the cluster helper. Any other value does not. |
 | `K8SCNVS_PROMETHEUS_URL` | cluster helper | Prometheus origin, for example `http://127.0.0.1:9090`. |
 | `K8SCNVS_OTEL_URL` | cluster helper | OpenTelemetry Collector Prometheus exporter origin. |
@@ -391,7 +466,7 @@ In the container, the server listens on port 8080. Its helpers are on private co
 | ZIP / folder import | 10 MiB ZIP, 200 entries, 8 MiB total, 200:1 ratio, depth 10 |
 | Expected Pods | 100 per Deployment, 500 expected nodes overall, groups above 10 |
 | Zoom | 0.2 to 1.8 |
-| Helm render | 15 s timeout, 8 MiB output |
+| Helm render | 10 s helper deadline (the page waits up to 15 s), 8 MiB output |
 | Cluster snapshot | 500 resources, 15 s timeout, 8 MiB source |
 | Kubeconfig | 1 MiB |
 | Manual token | 4096 characters |

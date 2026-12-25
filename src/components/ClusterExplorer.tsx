@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Plug, RefreshCw, Unplug, Upload } from 'lucide-react'
+import { Plug, RefreshCw, Unplug, Upload } from 'lucide-react'
 import { checkClusterHealth, disconnectCluster, listClusterContexts, prepareCloudExec, snapshotCluster, watchCluster } from '../cluster/client'
 import { buildTokenKubeconfig } from '../cluster/kubeconfig'
 import { ClusterError } from '../cluster/types'
@@ -14,6 +14,7 @@ import { TelemetryPanel } from '../telemetry/TelemetryPanel'
 import { projectTelemetryTraffic } from '../telemetry/traffic'
 import type { TelemetryQueryResult } from '../telemetry/types'
 import { useWorkspaceStore } from '../store/workspace'
+import { HelperSetup } from './HelperSetup'
 import { ObservedGraphCanvas } from './ObservedGraphCanvas'
 import '../styles/cluster.css'
 
@@ -64,6 +65,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const mountedRef = useRef(true)
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
   const operationGenerationRef = useRef(0)
   const abortRef = useRef<AbortController | null>(null)
   const watchAbortRef = useRef<AbortController | null>(null)
@@ -111,6 +113,14 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     const interval = window.setInterval(() => setComparisonNow(Date.now()), 30_000)
     return () => window.clearInterval(interval)
   }, [snapshot])
+
+  async function recheckHelper() {
+    await checkClusterHealth()
+    if (!mountedRef.current) return
+    setHelperState('ready')
+    // The panel and its button are gone now, so keyboard focus needs a new home.
+    headingRef.current?.focus()
+  }
 
   const context = contexts.find((candidate) => candidate.name === selectedContext)
   const selectedCloudExecPlan = cloudExecPlans.find((plan) => plan.context === selectedContext)
@@ -504,22 +514,28 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
     <main className="cluster-workbench" data-helper={helperState} aria-label="Cluster Explorer">
       <header className="cluster-heading">
         <div>
-          <span className="eyebrow">Read-only observed state</span>
-          <h1>Cluster Explorer</h1>
-          <p>Discovery, Get, List and Watch only. Kubeconfigs stay in memory and are never shown or persisted.</p>
+          <h1 ref={headingRef} tabIndex={-1}>Cluster Explorer</h1>
+          <p>Read a live cluster with discovery, Get, List and Watch only, while your kubeconfig stays in memory and is never shown or saved.</p>
         </div>
         <span className={`helper-status ${helperState}`}>
-          {helperState === 'checking' ? 'Checking cluster helper…' : helperState === 'ready' ? 'Cluster helper connected' : 'Cluster helper unavailable'}
+          {helperState === 'checking' ? 'Checking for the helper…' : helperState === 'ready' ? 'Helper connected' : 'Helper not running'}
         </span>
       </header>
       {helperState === 'unavailable' && (
-        <div className="stale-banner" role="status">
-          <AlertTriangle size={17} aria-hidden="true" />
-          <div className="helper-setup">
-            <span>Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled.</span>
-            <p>With Docker, add <code>-e K8SCNVS_ENABLE_CLUSTER_HELPER=1</code> to your <code>docker run</code> command. From source, run <code>npm run cluster:dev</code>.</p>
-          </div>
-        </div>
+        <HelperSetup
+          title="Turn on the cluster helper"
+          status="Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled."
+          summary="A web page cannot safely call your API server with a kubeconfig, so a small helper on your machine does it for you."
+          benefits={[
+            'Read the live objects in a context you choose. Secrets are never read.',
+            'Start a watch to keep that snapshot up to date.',
+            'Compare the cluster with your project YAML to find drift.',
+          ]}
+          docker="docker run --rm -p 127.0.0.1:8080:8080 -e K8SCNVS_ENABLE_CLUSTER_HELPER=1 docker.io/kalyanreddy1009/k8scnvs:latest"
+          source="npm run cluster:dev"
+          privacy="Access is read-only, and credentials stay in memory."
+          onCheckAgain={recheckHelper}
+        />
       )}
       <section className="cluster-connection" aria-label="Cluster connection">
         <div className="cluster-file-actions" role="group" aria-label="Credential source">
@@ -609,7 +625,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
             <span>Observed at {snapshot.provenance.observedAt}</span>
             <span>Collection {snapshot.provenance.collectionStartedAt} → {snapshot.provenance.collectionCompletedAt}</span>
           </div>
-          {snapshot.warnings.length > 0 && <ul className="cluster-warnings">{snapshot.warnings.map((warning, index) => <li key={`${warning.code}-${index}`}>{warning.code}</li>)}</ul>}
+          {snapshot.warnings.length > 0 && <ul className="cluster-warnings">{snapshot.warnings.map((warning, index) => <li key={`${warning.code}-${index}`}>{warning.message} <code>{warning.code}</code></li>)}</ul>}
           {kubeconfig && <TelemetryPanel result={telemetryResult} traffic={telemetryTraffic} onResultChange={setTelemetryResult} />}
           {graph.nodes.length > 0 ? <ObservedGraphCanvas graph={graph} drift={drift} theme={theme} telemetryEdges={telemetryTraffic.edges} /> : <div className="empty-state"><strong>No observed resources in this snapshot.</strong><p>This is an API result, not a healthy empty cluster claim.</p></div>}
           {graph.diagnostics.length > 0 && <ul className="cluster-diagnostics">{graph.diagnostics.map((diagnostic) => <li key={diagnostic.id}>{diagnostic.message}</li>)}</ul>}

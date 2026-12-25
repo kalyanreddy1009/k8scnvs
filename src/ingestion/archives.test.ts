@@ -12,7 +12,7 @@ function randomTextBytes(length: number): Uint8Array {
   return randomBytes(length).map((byte) => 32 + (byte % 95))
 }
 
-describe('M2 safe ZIP ingestion', () => {
+describe('safe ZIP ingestion', () => {
   it('imports valid YAML with exact source and relative paths', async () => {
     const archive = zipSync({
       'workloads/deployment.yaml': strToU8(deployment),
@@ -70,7 +70,7 @@ describe('M2 safe ZIP ingestion', () => {
   }, 20000)
 })
 
-describe('M2 folder ingestion', () => {
+describe('folder ingestion', () => {
   it('continues to ignore non-YAML documentation', async () => {
     const yaml = new File([deployment], 'deployment.yaml')
     const readme = new File(['# ignored'], 'README.md')

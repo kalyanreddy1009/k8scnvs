@@ -9,12 +9,12 @@ const SPDX_LINE = 'SPDX-License-Identifier: AGPL-3.0-only'
 const SPDX_HEADER_LINES = 3
 const REQUIRED_FILES = ['LICENSE', 'NOTICE', 'COMMERCIAL-LICENSE.md', 'CLA.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/THIRD_PARTY_NOTICES.md']
 const LEGACY_NAME = /kubecanvas/i
-const LEGACY_NAME_ALLOWED = [/^docs\/[^/]+\.json$/, /^WORKLOG\.md$/, /^prompt\.md$/, /^src\/persistence\/legacyMigration(\.test)?\.ts$/, /^CHANGELOG\.md$/, /^scripts\/check-docs(\.test)?\.mjs$/, /^scripts\/check-svg-art(\.test)?\.mjs$/, /^docs\/M8_PLAN\.md$/]
+const LEGACY_NAME_ALLOWED = [/^src\/persistence\/legacyMigration(\.test)?\.ts$/, /^CHANGELOG\.md$/, /^scripts\/check-docs(\.test)?\.mjs$/, /^scripts\/check-svg-art(\.test)?\.mjs$/]
 const BINARY_FILE = /\.(png|jpe?g|gif|ico|woff2?|zip|tgz|gz)$/i
 const SOURCE_FILE = /^(src|scripts|helper|e2e[^/]*)\/.*\.(ts|tsx|mjs|js|go)$/
 const SOURCE_EXEMPT = [/^src\/schema\/compiled\//, /\/fixtures\//, /\/testdata\//, /\.d\.ts$/]
 const MARKDOWN_LINK = /\]\(([^)\s#]+)(?:#[^)]*)?\)|(?:src|srcset|href)="([^"#]+)"/g
-const LINKED_DOCS = ['README.md', 'docs/TUTORIAL.md', 'docs/USER_GUIDE.md', 'docs/TROUBLESHOOTING.md', 'docs/ARCHITECTURE.md', 'docs/DESIGN.md', 'docs/COMPLETENESS.md', 'docs/RELEASING.md', 'CONTRIBUTING.md', 'COMMERCIAL-LICENSE.md']
+const LINKED_DOCS = ['README.md', 'docs/TUTORIAL.md', 'docs/USER_GUIDE.md', 'docs/TROUBLESHOOTING.md', 'docs/ARCHITECTURE.md', 'docs/DESIGN.md', 'docs/RELEASING.md', 'docs/FEATURES.md', 'docs/PERFORMANCE.md', 'docs/ROADMAP.md', 'CONTRIBUTING.md', 'COMMERCIAL-LICENSE.md']
 
 export function trackedFiles(cwd = process.cwd()) {
   return execFileSync('git', ['ls-files', '-z'], { cwd, encoding: 'utf8' }).split('\0').filter(Boolean)

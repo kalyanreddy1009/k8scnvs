@@ -1,0 +1,141 @@
+/* Small controls shared by every page. */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.segmented button {
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 8px;
+  color: var(--secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface-hover);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu summary {
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-chevron {
+  margin-right: -3px;
+  opacity: 0.7;
+  transition: transform 160ms var(--ease-out);
+}
+
+.menu[open] .menu-chevron {
+  transform: rotate(180deg);
+}
+
+.menu-items {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  min-width: 248px;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  gap: 1px;
+  padding: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+  transform-origin: top right;
+  animation: pop-in 140ms var(--ease-out);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.menu-items button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  color: var(--text-soft);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.menu-items button:hover:not(:disabled),
+.menu-items button:focus-visible {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.menu-items button:active:not(:disabled) {
+  background: var(--selection-soft);
+}
+
+.menu-items button:disabled {
+  opacity: 0.45;
+}
+
+.menu-items svg {
+  flex: none;
+  color: var(--secondary);
+}
+
+.menu-item-hint {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.menu-section {
+  padding: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.menu-section:not(:first-child) {
+  margin-top: 5px;
+  border-top: 1px solid var(--border);
+}
+
+.compact-button {
+  min-height: 36px;
+  padding: 0 10px;
+}

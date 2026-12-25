@@ -1,0 +1,94 @@
+.workspace {
+  --explorer-width: 240px;
+  --inspector-width: 340px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--explorer-width) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.workspace.explorer-collapsed {
+  --explorer-width: 48px;
+}
+
+.workspace.inspector-open {
+  grid-template-columns: var(--explorer-width) minmax(0, 1fr) var(--inspector-width);
+}
+
+.editor-graph-column {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.editor-graph-column.editor-below {
+  grid-template-rows: minmax(200px, var(--graph-share)) 1px minmax(140px, var(--editor-share));
+}
+
+.editor-graph-column.editor-beside {
+  grid-template-columns: minmax(300px, var(--graph-share)) 1px minmax(260px, var(--editor-share));
+}
+
+.editor-graph-column.editor-hidden {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Hidden, not removed, so the editor keeps its undo history and scroll position. */
+.editor-graph-column.editor-hidden .source-editor {
+  display: none;
+}
+
+/* A thin line to look at and a wide strip to grab. */
+.split-handle {
+  position: relative;
+  z-index: 20;
+  background: var(--border-strong);
+  touch-action: none;
+}
+
+.split-handle::before,
+.split-handle::after {
+  position: absolute;
+  content: "";
+}
+
+.split-handle::after {
+  inset: 0;
+  transition: background-color 120ms ease-out;
+}
+
+.split-handle:is(:hover, :active, :focus-visible)::after {
+  background: var(--selection);
+}
+
+.split-handle:focus-visible {
+  outline: none;
+}
+
+.editor-below > .split-handle {
+  cursor: row-resize;
+}
+
+.editor-below > .split-handle::before {
+  inset: -6px 0;
+}
+
+.editor-below > .split-handle:is(:hover, :active, :focus-visible)::after {
+  inset: -1px 0;
+}
+
+.editor-beside > .split-handle {
+  cursor: col-resize;
+}
+
+.editor-beside > .split-handle::before {
+  inset: 0 -6px;
+}
+
+.editor-beside > .split-handle:is(:hover, :active, :focus-visible)::after {
+  inset: 0 -1px;
+}

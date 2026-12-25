@@ -141,7 +141,7 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
   }, [run, setNotice])
 
   const importDropped = useCallback(async (files: File[], hasFolder: boolean) => {
-    if (hasFolder) return setNotice({ text: 'Folders can’t be dropped here. Use Import folder instead.' })
+    if (hasFolder) return setNotice({ text: 'Folders can’t be dropped here. Choose Import, then Folder, instead.' })
     if (files.length === 1 && ZIP_NAME.test(files[0]!.name)) return importZip(files[0]!)
     if (files.length === 0 || !files.every((file) => YAML_NAME.test(file.name))) {
       return setNotice({ text: 'Drop .yaml or .yml files, or a single .zip archive.' })

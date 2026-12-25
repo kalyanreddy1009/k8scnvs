@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ResourceNode, ResourceRelationship } from '../core'
 import {
   applyDraggedPositions,
-  edgeLabelOffsets,
+  edgeLabelSlots,
   orderResourceNodes,
   mergeGraphLayouts,
   planGraphLayout,
   relationshipTypes,
   initialLayoutCommitEnds,
+  rememberByObject,
 } from './graphUtils'
 
 function resource(id: string, kind = 'Pod', name = id): ResourceNode {
@@ -30,7 +31,7 @@ function relationship(id: string, type: ResourceRelationship['type'] = 'selector
   return { id, source: 'service', target: id, type, label: type, explanation: type }
 }
 
-describe('M1.13 incremental graph layout', () => {
+describe('incremental graph layout', () => {
   it('preserves existing positions and lays out only new nodes without a full reset', () => {
     const current = [resource('pod-1'), resource('pod-2')]
     const result = planGraphLayout(
@@ -56,10 +57,10 @@ describe('M1.13 incremental graph layout', () => {
   })
 })
 
-describe('M5 large layout commit scheduling', () => {
-  it('uses 50-node chunks without a redundant full commit', () => {
-    expect(initialLayoutCommitEnds(500)).toEqual([50, 100, 150, 200, 250, 300, 350, 400, 450, 500])
-    expect(initialLayoutCommitEnds(201)).toEqual([50, 100, 150, 200, 201])
+describe('large layout commit scheduling', () => {
+  it('uses chunks of 40 cards without a redundant full commit', () => {
+    expect(initialLayoutCommitEnds(500)).toEqual([40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480, 500])
+    expect(initialLayoutCommitEnds(201)).toEqual([40, 80, 120, 160, 200, 201])
     expect(initialLayoutCommitEnds(200)).toEqual([])
   })
 })
@@ -73,7 +74,7 @@ describe('drags during a pending layout', () => {
   })
 })
 
-describe('M3 filtered layout preservation', () => {
+describe('filtered layout preservation', () => {
   it('keeps dragged positions for resources hidden by the current view', () => {
     expect(mergeGraphLayouts(
       { service: { x: 480, y: 320 }, pod: { x: 20, y: 40 } },
@@ -82,7 +83,7 @@ describe('M3 filtered layout preservation', () => {
   })
 })
 
-describe('M1.17 ordering, labels, and legend', () => {
+describe('ordering, labels, and legend', () => {
   it('orders Pods numerically from 1 through N', () => {
     const ordered = orderResourceNodes([
       resource('pod-10', 'Pod', 'web · expected Pod 10'),
@@ -96,15 +97,18 @@ describe('M1.17 ordering, labels, and legend', () => {
     ])
   })
 
-  it('assigns deterministic non-overlapping offsets to parallel edge labels', () => {
-    const offsets = edgeLabelOffsets([
-      relationship('edge-1'),
-      relationship('edge-2'),
-      relationship('edge-3'),
+  it('labels a fan-out from one resource once, on its middle edge', () => {
+    const slots = edgeLabelSlots(['edge-1', 'edge-2', 'edge-3'].map((id) => ({ ...relationship(id), target: `pod-${id}` })))
+    expect([...slots]).toEqual([['edge-2', 0]])
+  })
+
+  it('stacks the labels of different relationships that reach the same resource', () => {
+    const slots = edgeLabelSlots([
+      { ...relationship('edge-1'), source: 'service', target: 'pod', label: 'selects app=web' },
+      { ...relationship('edge-2'), source: 'replica-set', target: 'pod', label: 'expects 3 Pods' },
     ])
-    expect(offsets.get('edge-1')).toBeLessThan(0)
-    expect(offsets.get('edge-2')).toBe(0)
-    expect(offsets.get('edge-3')).toBeGreaterThan(0)
+    expect(slots.get('edge-1')).toBe(0)
+    expect(slots.get('edge-2')).toBe(1)
   })
 
   it('includes every displayed relationship type in the legend', () => {
@@ -113,5 +117,17 @@ describe('M1.17 ordering, labels, and legend', () => {
       relationship('edge-2', 'inferred'),
       relationship('edge-3', 'selector'),
     ])).toEqual(['inferred', 'selector'])
+  })
+})
+
+describe('rememberByObject', () => {
+  it('computes once per object and returns the same result for it', () => {
+    const compute = vi.fn((node: { id: string }) => ({ label: node.id }))
+    const remembered = rememberByObject(compute)
+    const node = { id: 'web' }
+
+    expect(remembered(node)).toBe(remembered(node))
+    expect(remembered({ id: 'web' })).not.toBe(remembered(node))
+    expect(compute).toHaveBeenCalledTimes(2)
   })
 })

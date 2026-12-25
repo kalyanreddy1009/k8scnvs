@@ -1,0 +1,60 @@
+.workspace-error {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  color: var(--error);
+  text-align: center;
+}
+
+.workspace-error h1 {
+  color: var(--text);
+  font-size: 20px;
+}
+
+.workspace-error p {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+
+.mobile-explorer-trigger {
+  display: none;
+}
+
+.mobile-explorer-dialog {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(88vw, 320px);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+}
+
+.mobile-explorer-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}

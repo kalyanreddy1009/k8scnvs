@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090a" />
+    <meta
+      name="description"
+      content="k8scnvs turns Kubernetes files into a diagram you can edit, check and test on your own computer. Free and open source."
+    />
+    <meta property="og:title" content="k8scnvs: see what your YAML builds" />
+    <meta property="og:description" content="Kubernetes files as a diagram you can edit, check and test on your own computer." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>k8scnvs: see what your YAML builds</title>
+    <link id="stills" rel="stylesheet" href="/src/welcome/still.css?no-inline" media="(prefers-reduced-motion: reduce), (scripting: none)" />
+    <script type="module" src="/src/welcome/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#inside">Skip the animated story</a>
+
+    <header class="site-header">
+      <a class="site-name" href="#top">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <g stroke-linecap="round" stroke-width="2.2">
+            <path stroke="var(--text)" d="M5.5 3.5v17" />
+            <path stroke="var(--selection)" d="M5.5 13.6 17.2 5.2M9 11.1l8.2 7.9" />
+          </g>
+          <circle fill="var(--mark-service)" cx="18" cy="4.8" r="2.7" />
+          <circle fill="var(--mark-workload)" cx="18" cy="19.4" r="2.7" />
+        </svg>
+        k8scnvs
+      </a>
+      <nav aria-label="On this page">
+        <a href="#inside">Inside</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#run">Run it</a>
+        <a href="https://github.com/kalyanreddy1009/k8scnvs">GitHub</a>
+      </nav>
+      <a class="action small" href="/">Open Studio</a>
+    </header>
+
+    <main id="top">
+      <section class="story" aria-label="How k8scnvs works">
+        <div class="story-stage" aria-hidden="true">
+          <picture class="story-poster">
+            <source media="(max-width: 760px), (max-aspect-ratio: 1/1)" srcset="/welcome/tall-1.webp" />
+            <img src="/welcome/wide-1.webp" alt="" width="1280" height="720" fetchpriority="high" />
+          </picture>
+          <canvas></canvas>
+          <div class="story-shade"></div>
+        </div>
+
+        <div class="beats">
+          <div class="beat" data-time="0">
+            <div class="beat-copy">
+              <h1>See what your YAML builds.</h1>
+              <p>k8scnvs turns Kubernetes files into a diagram you can edit, check and test. You don’t need a cluster.</p>
+              <div class="actions">
+                <a class="action" href="/">Open Studio</a>
+                <a class="action quiet" href="#run">Run it yourself</a>
+              </div>
+            </div>
+            <img class="beat-still" src="/welcome/wide-1.webp" alt="A Kubernetes file as a stack of four documents: Ingress, Service, Deployment and ConfigMap." width="1280" height="720" loading="lazy" />
+          </div>
+
+          <div class="beat" data-time="0.36">
+            <div class="beat-copy">
+              <h2>One file in. Every resource in its place.</h2>
+              <p>Drop in YAML files or a ZIP, or import a whole folder. Each document becomes a card, and the lines show what depends on what.</p>
+            </div>
+            <img class="beat-still" src="/welcome/wide-2.webp" alt="The four documents laid out as cards on a board, with two Pods between the Service and the Deployment." width="1280" height="720" loading="lazy" />
+          </div>
+
+          <div class="beat" data-time="0.5">
+            <div class="beat-copy">
+              <h2>The break shows up before you deploy.</h2>
+              <p>This Service looks for <code>app: missing</code>. No Pod carries that label, so its traffic has nowhere to go.</p>
+            </div>
+            <img class="beat-still" src="/welcome/wide-3.webp" alt="A red line leaves the Service and stops short of the two Pods." width="1280" height="720" loading="lazy" />
+          </div>
+
+          <div class="beat" data-time="0.7">
+            <div class="beat-copy">
+              <h2>Fix the line. Watch it connect.</h2>
+              <p>Edit the YAML beside the diagram. Your change is checked and drawn again as you type.</p>
+            </div>
+            <img class="beat-still" src="/welcome/wide-4.webp" alt="The red line is gone. The Service now reaches both Pods." width="1280" height="720" loading="lazy" />
+          </div>
+
+          <div class="beat" data-time="0.88">
+            <div class="beat-copy">
+              <h2>Test the change, not the cluster.</h2>
+              <p>Go from two Pods to five, or make one fail. Simulations run on the diagram and never touch a real system.</p>
+            </div>
+            <img class="beat-still" src="/welcome/wide-5.webp" alt="Three more Pods have joined, each linked to the Service and the Deployment." width="1280" height="720" loading="lazy" />
+          </div>
+
+          <div class="beat ending" data-time="1">
+            <div class="beat-copy">
+              <h2>Your whole system on one screen.</h2>
+              <p>This is what k8scnvs maps out. Here it is in the app.</p>
+            </div>
+            <img class="beat-still" src="/welcome/wide-6.webp" alt="The finished board from above: Ingress, Service, five Pods, Deployment and ConfigMap, all connected." width="1280" height="720" loading="lazy" />
+          </div>
+        </div>
+      </section>
+
+      <section class="inside" id="inside" aria-labelledby="inside-title">
+        <h2 class="visually-hidden" id="inside-title">Inside k8scnvs</h2>
+
+        <figure class="screen lead">
+          <img src="/welcome/app-studio.webp" alt="Architecture Studio: files on the left, the resource diagram in the middle and the YAML editor below it." width="1600" height="1000" loading="lazy" />
+          <figcaption>
+            <h3>Studio</h3>
+            <p>The diagram and the YAML stay in step. Select a card to see its settings, its links and the lines that define it.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="screen wide">
+          <img src="/welcome/app-simulation.webp" alt="Simulation Lab: scaling from three to five replicas, with each step explained and the new Pods marked in the diagram." width="1600" height="1000" loading="lazy" />
+          <figcaption>
+            <h3>Simulation Lab</h3>
+            <p>Scaling, Pod failure, scheduling, networking, storage and configuration. The diagram marks what would change.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="screen narrow">
+          <img src="/welcome/app-learning.webp" alt="Learning Lab: a lesson with its live diagram." width="1600" height="1000" loading="lazy" />
+          <figcaption>
+            <h3>Learning Lab</h3>
+            <p>27 lessons, from a first Pod to advanced topics. Each has a live diagram and a challenge.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="screen narrow">
+          <img src="/welcome/app-helm.webp" alt="Helm Explorer: the release settings of a chart on the left, and its values file on the right." width="1600" height="1000" loading="lazy" />
+          <figcaption>
+            <h3>Helm and Kustomize</h3>
+            <p>Render a chart or an overlay with the optional local helper, then open the result as a diagram.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="screen wide">
+          <img src="/welcome/app-cluster.webp" alt="Cluster Explorer: resources seen in a live cluster, compared with the project files." width="1600" height="1000" loading="lazy" />
+          <figcaption>
+            <h3>Cluster Explorer</h3>
+            <p>Compare your files with a live cluster and see what has drifted. It uses the optional local helper, and only ever reads.</p>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Your files stay with you.</h2>
+        <dl>
+          <div>
+            <dt>No account</dt>
+            <dd>Nothing to sign up for, and k8scnvs doesn’t track you.</dd>
+          </div>
+          <div>
+            <dt>Work stays in your browser</dt>
+            <dd>Editing, checking, lessons and simulations all run on your computer.</dd>
+          </div>
+          <div>
+            <dt>Secrets stay hidden</dt>
+            <dd>Secret values are removed from diagrams and reports, and aren’t saved unless you choose to.</dd>
+          </div>
+          <div>
+            <dt>Cluster and AI are your choice</dt>
+            <dd>Both are off until you turn them on. AI asks before every request it sends.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="run" id="run" aria-labelledby="run-title">
+        <div>
+          <h2 id="run-title">One command to run it anywhere.</h2>
+          <p>You need Docker. Then open <code>http://127.0.0.1:8080</code> in your browser.</p>
+        </div>
+        <div class="command">
+          <pre><code id="docker-command">docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:latest</code></pre>
+          <button class="action quiet small" type="button" data-copy="docker-command">Copy command</button>
+          <span class="command-status" role="status"></span>
+        </div>
+      </section>
+
+      <section class="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Good to know</h2>
+        <div>
+          <details>
+            <summary>Do I need a Kubernetes cluster?</summary>
+            <p>No. k8scnvs reads files. Connecting a cluster is optional, needs the local helper, and is only for comparing it with your files.</p>
+          </details>
+          <details>
+            <summary>Can it change my cluster?</summary>
+            <p>No. The cluster connection can only read, and there is no deploy button anywhere in the app.</p>
+          </details>
+          <details>
+            <summary>What can I open?</summary>
+            <p>YAML files, whole folders and ZIP archives. Helm charts and Kustomize overlays need the optional local helper. Common Kubernetes 1.34 resources are checked against their official schemas.</p>
+          </details>
+          <details>
+            <summary>What does it cost?</summary>
+            <p>Nothing. k8scnvs is open source under AGPL-3.0. If that licence doesn’t suit your company, a <a href="https://github.com/kalyanreddy1009/k8scnvs/blob/main/COMMERCIAL-LICENSE.md">commercial licence</a> is available.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="closing" aria-labelledby="closing-title">
+        <h2 id="closing-title">Open a file and look.</h2>
+        <p>New here? A sample shop is already loaded, so there is something to explore right away.</p>
+        <a class="action" href="/">Open Studio</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>k8scnvs is open source under AGPL-3.0.</p>
+      <nav aria-label="More about k8scnvs">
+        <a href="https://github.com/kalyanreddy1009/k8scnvs">Source code</a>
+        <a href="https://github.com/kalyanreddy1009/k8scnvs/blob/main/docs/USER_GUIDE.md">User guide</a>
+        <a href="https://github.com/kalyanreddy1009/k8scnvs/releases">Release notes</a>
+        <a href="https://github.com/kalyanreddy1009/k8scnvs/issues">Report a problem</a>
+      </nav>
+    </footer>
+  </body>
+</html>

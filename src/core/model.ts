@@ -88,6 +88,8 @@ export interface ResourceNode {
   stale?: boolean
   memberCount?: number
   members?: ResourceNode[]
+  /** Set when this stands in for a resource that others name but the project does not contain. */
+  missing?: { kind: string; name: string }
 }
 
 export interface ResourceRelationship {

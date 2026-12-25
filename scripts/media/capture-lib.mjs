@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 import { decodePng, downscale, encodeApng } from './apng.mjs'
@@ -14,6 +14,17 @@ export const PORT = 5191
 export const ORIGIN = `http://127.0.0.1:${PORT}`
 export const VIEWPORT = { width: 1280, height: 800 }
 export const RECORD_WIDTH = 960
+const WELCOME_OUT = join(ROOT, 'public', 'welcome')
+/** Screens the welcome page shows too, and the names of their pictures there. */
+const WELCOME_PICTURES = {
+  inspector: 'app-studio',
+  'simulation-lab': 'app-simulation',
+  'learning-lab': 'app-learning',
+  'helm-explorer': 'app-helm',
+  'cluster-explorer': 'app-cluster',
+}
+const WELCOME_SCALE = 1.25
+const WELCOME_QUALITY = 86
 const MIN_FRAME_INTERVAL_MS = 130
 const MAX_APNG_BYTES = 4 * 1024 * 1024
 
@@ -33,7 +44,7 @@ function newestMtime(path) {
 
 export function ensureBuild() {
   const index = join(ROOT, 'dist', 'index.html')
-  const sources = ['src', 'index.html', 'package.json', 'vite.config.ts'].map((p) => join(ROOT, p))
+  const sources = ['src', 'public', 'welcome', 'index.html', 'package.json', 'vite.config.ts'].map((p) => join(ROOT, p))
   if (existsSync(index) && statSync(index).mtimeMs >= Math.max(...sources.map(newestMtime))) {
     console.log('dist is current; skipping build')
     return
@@ -78,9 +89,10 @@ export async function launch() {
 
 /** Fresh isolated context and a loaded app in the requested theme. */
 export async function openApp(browser, theme) {
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: 'no-preference' })
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: 'no-preference', colorScheme: 'dark' })
   const page = await context.newPage()
-  await page.addInitScript(() => { try { localStorage.clear() } catch { /* ignore */ } })
+  // A new visitor would be sent to the welcome page.
+  await page.addInitScript(() => { try { localStorage.setItem('k8scnvs-welcomed', '1') } catch { /* ignore */ } })
   await page.goto(ORIGIN)
   await page.addStyleTag({ content: NO_BLINK_CSS })
   await page.locator('.monaco-editor .native-edit-context').waitFor({ state: 'attached' })
@@ -98,7 +110,7 @@ export async function setTheme(page, theme) {
 }
 
 export async function waitGraphReady(page) {
-  await page.locator('.graph-state').waitFor({ state: 'detached', timeout: 1500 }).catch(() => {})
+  await page.locator('.graph-state').waitFor({ state: 'detached', timeout: 15000 })
   await sleep(500)
 }
 
@@ -110,8 +122,18 @@ export async function nav(page, label) {
 
 export async function importFile(page, path) {
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles(path)
-  await page.locator('.react-flow__node').first().waitFor({ timeout: 15000 })
+  // The old diagram stays until the file is read, so the new tab is the sign that it has been.
+  await page.getByRole('tab', { name: basename(path) }).waitFor()
   await waitGraphReady(page)
+}
+
+/** The same screen, sharper and smaller to download. Playwright itself cannot write WebP. */
+async function welcomePicture(page, name) {
+  const session = await page.context().newCDPSession(page)
+  const { data } = await session.send('Page.captureScreenshot', {
+    format: 'webp', quality: WELCOME_QUALITY, clip: { x: 0, y: 0, ...VIEWPORT, scale: WELCOME_SCALE },
+  })
+  await writeFile(join(WELCOME_OUT, `${name}.webp`), Buffer.from(data, 'base64'))
 }
 
 export async function shot(page, name) {
@@ -119,6 +141,7 @@ export async function shot(page, name) {
   await sleep(350)
   const buffer = await page.screenshot({ type: 'png' })
   await writeFile(join(OUT, `${name}.png`), buffer)
+  if (WELCOME_PICTURES[name]) await welcomePicture(page, WELCOME_PICTURES[name])
   return buffer.length
 }
 

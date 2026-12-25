@@ -2,6 +2,7 @@
 import type { ResourceGraph, ResourceNode } from '../core'
 
 import type { GraphViewMode } from '../core/viewModes'
+import { kindLabel } from './resourceLabels'
 export type { GraphViewMode } from '../core/viewModes'
 
 export const GRAPH_VIEW_MODES: Array<{ id: GraphViewMode; label: string }> = [
@@ -42,7 +43,8 @@ function anchors(mode: GraphViewMode, source: ResourceNode, target: ResourceNode
 
 function matchesQuery(node: ResourceNode, query: string): boolean {
   if (!query) return true
-  const text = `${node.kind} ${node.name} ${node.namespace} ${Object.entries(node.labels).flat().join(' ')}`.toLocaleLowerCase()
+  // A missing resource is found by its real kind, and its old internal kind stays searchable too.
+  const text = `${kindLabel(node)} ${node.missing?.name ?? node.name} ${node.kind} ${node.name} ${node.namespace} ${Object.entries(node.labels).flat().join(' ')}`.toLocaleLowerCase()
   return text.includes(query)
 }
 

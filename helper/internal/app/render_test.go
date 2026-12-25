@@ -80,7 +80,7 @@ func TestStandardKustomizeOverlaysRenderFourResources(t *testing.T) {
 		{overlay: "production", replicas: "replicas: 4", mode: "mode: production", environment: "environment: production", image: "image: nginx:1.28"},
 	} {
 		t.Run(test.overlay, func(t *testing.T) {
-			req := fixtureEnvelope(t, "testdata/m5-kustomize", kustomizeRenderOperation, "overlays/"+test.overlay)
+			req := fixtureEnvelope(t, "testdata/kustomize", kustomizeRenderOperation, "overlays/"+test.overlay)
 			got, err := renderRequest(context.Background(), req)
 			if err != nil {
 				t.Fatalf("standard overlay render failed: %+v", err)
@@ -180,7 +180,7 @@ func TestKustomizeExternalJobFilesCannotBeRead(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			const canary = "EXTERNAL-JOB-FILE-CANARY"
-			outside, err := os.CreateTemp(os.TempDir(), "m5-kustomize-outside-*.yaml")
+			outside, err := os.CreateTemp(os.TempDir(), "render-kustomize-outside-*.yaml")
 			if err != nil {
 				t.Fatal(err)
 			}

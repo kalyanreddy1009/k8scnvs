@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Check, GraduationCap, RotateCcw } from 'lucide-react'
+import { ArrowRight, Check, GraduationCap, RotateCcw } from 'lucide-react'
 import { analyzeManifest, isCurrentAnalysis } from '../core'
 import { lessonCatalog } from '../learning/catalog'
 import { LESSON_PARTS } from '../learning/types'
@@ -11,13 +11,21 @@ import { useWorkspaceStore } from '../store/workspace'
 import { ChangeSummaryNotice } from './ChangeSummaryNotice'
 import { GraphCanvas } from './GraphCanvas'
 import { Inspector } from './Inspector'
+import { LessonProgress, OverallProgress } from './LessonProgress'
 import { SourceEditor } from './SourceEditor'
 
 function blankProgress(projectId: string): LearningProgressRecord {
   return { schemaVersion: 1, projectId, lessons: {} }
 }
 
-export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
+const lessonVariantName = (lessonId: string) => `lesson:${lessonId}`
+const contextFileName = (lessonId: string, contextId: string) => `${lessonId}-${contextId}.yaml`
+
+export function LearningLab({ theme, initialLessonId }: {
+  theme: 'dark' | 'light'
+  /** Opens this lesson instead of the one read last. */
+  initialLessonId?: string
+}) {
   const projectId = useWorkspaceStore((state) => state.projectId)
   const analysis = useWorkspaceStore((state) => state.currentAnalysis ?? state.lastValidAnalysis)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
@@ -31,15 +39,20 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
       return { record: blankProgress(projectId), error: error instanceof Error ? error.message : 'Learning progress could not be loaded.' }
     }
   })
-  const [lessonId, setLessonId] = useState(initial.record.lastLessonId ?? 'deployments')
+  const [lessonId, setLessonId] = useState(initialLessonId ?? initial.record.lastLessonId ?? 'deployments')
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null)
   const [activePart, setActivePart] = useState<LessonPartId>('concept')
-  const [contextId, setContextId] = useState<string | null>(null)
   const [progress, setProgress] = useState<LearningProgressRecord>(initial.record)
   const [notice, setNotice] = useState<string | null>(initial.error)
   const lesson = lessonCatalog.find((candidate) => candidate.id === lessonId) ?? lessonCatalog[0]!
   const lessonProgress = progress.lessons[lesson.id]
   const completedParts = lessonProgress?.completedParts ?? []
+  // The Projects dialog can open another variant while this page stays, so what is really open decides.
+  const started = useWorkspaceStore((state) => activeLessonId === lesson.id
+    && state.variants.find((variant) => variant.id === state.activeVariantId)?.name === lessonVariantName(lesson.id))
+  const loadedContext = useWorkspaceStore((state) => started
+    ? lesson.contexts?.find((context) => state.fileName === contextFileName(lesson.id, context.id))
+    : undefined)
   const contextAnalyses = useMemo(() => Object.fromEntries((lesson.contexts ?? []).map((context) => [
     context.id, analyzeManifest(context.source),
   ])), [lesson])
@@ -58,7 +71,6 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
   function chooseLesson(id: string) {
     setLessonId(id)
     setActivePart('concept')
-    setContextId(null)
     const next = lessonCatalog.find((candidate) => candidate.id === id)!
     setProgress((current) => ({ ...current, lastLessonId: id }))
     save(id, { completedParts: progress.lessons[id]?.completedParts ?? [] })
@@ -67,7 +79,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
 
   function startLesson() {
     const state = useWorkspaceStore.getState()
-    const variantName = `lesson:${lesson.id}`
+    const variantName = lessonVariantName(lesson.id)
     const existing = state.variants.find((variant) => variant.name === variantName)
     if (existing) {
       state.activateVariant(existing.id)
@@ -86,8 +98,11 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
   function chooseContext(id: string) {
     const context = lesson.contexts?.find((candidate) => candidate.id === id)
     if (!context) return
-    useWorkspaceStore.getState().importSource(`${lesson.id}-${id}.yaml`, context.source)
-    setContextId(id)
+    // An import replaces the open files, so the lesson's own copy has to be open, not the project.
+    if (!started) startLesson()
+    useWorkspaceStore.getState().importSource(contextFileName(lesson.id, id), context.source)
+    // The same context may be loaded already, and then nothing else would start the analysis.
+    useWorkspaceStore.getState().analyzeNow()
   }
 
   function markComplete(part: LessonPartId) {
@@ -142,23 +157,40 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
     document.getElementById(`lesson-tab-${part.id}`)?.focus()
   }
 
-  const showEditor = activeLessonId === lesson.id && ['example', 'experiment', 'challenge'].includes(activePart)
-  const showDiagram = activeLessonId === lesson.id && activePart === 'diagram'
+  const partIndex = LESSON_PARTS.findIndex((part) => part.id === activePart)
+  const nextPart = LESSON_PARTS[partIndex + 1]
+  const nextLesson = nextPart ? undefined : lessonCatalog[lessonCatalog.indexOf(lesson) + 1]
+
+  function goNext() {
+    // A question and a challenge are only complete once they are answered, so moving on does not mark them.
+    // Only the lesson on screen can be marked. A lesson that is not open yet has no part to complete.
+    if (started && activePart !== 'check' && activePart !== 'challenge' && !completedParts.includes(activePart)) markComplete(activePart)
+    if (nextPart) {
+      setActivePart(nextPart.id)
+      document.getElementById(`lesson-tab-${nextPart.id}`)?.focus()
+    } else if (nextLesson) {
+      chooseLesson(nextLesson.id)
+      document.getElementById('lesson-tab-concept')?.focus()
+    }
+  }
+
+  const showEditor = started && ['example', 'experiment', 'challenge'].includes(activePart)
+  const showDiagram = started && activePart === 'diagram'
 
   return (
     <main className="learning-lab" aria-label="Learning Lab">
       <header className="lab-heading">
         <div>
-          <span className="eyebrow">Lessons with live diagrams</span>
           <h1><GraduationCap size={24} aria-hidden="true" /> Learning Lab</h1>
+          <p className="lab-subtitle">Lessons with live diagrams.</p>
         </div>
         <button className="button secondary compact-button" type="button" onClick={() => resetProgress()}>
           <RotateCcw size={14} aria-hidden="true" /> Reset all progress
         </button>
       </header>
-      <div className="change-summary-slot"><ChangeSummaryNotice /></div>
       <div className="learning-layout">
         <aside className="curriculum" aria-label="Curriculum" tabIndex={0}>
+          <OverallProgress lessons={lessonCatalog} progress={progress} />
           {(['beginner', 'intermediate', 'advanced'] as const).map((level) => (
             <section key={level}>
               <h2>{level}</h2>
@@ -173,7 +205,7 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
                     onClick={() => chooseLesson(candidate.id)}
                   >
                     <span>{candidate.title}</span>
-                    <small>{complete}/8 parts</small>
+                    <LessonProgress completed={complete} />
                   </button>
                 )
               })}
@@ -184,21 +216,21 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
         <section className="lesson-workspace" aria-labelledby="lesson-title" tabIndex={0}>
           <div className="lesson-heading">
             <div>
-              <span className="eyebrow">{lesson.level} · {completedParts.length}/8 parts complete</span>
+              <span className="lesson-level">{lesson.level} · {completedParts.length}/8 parts complete</span>
               <h2 id="lesson-title">{lesson.title}</h2>
               <p>{lesson.summary}</p>
             </div>
             <div className="lesson-actions">
               <button className="button secondary compact-button" type="button" onClick={() => resetProgress(lesson.id)}>Reset lesson</button>
-              <button className="button primary compact-button" type="button" onClick={startLesson}>
-                {activeLessonId === lesson.id ? 'Reload lesson' : completedParts.length > 0 ? 'Resume lesson' : 'Start lesson'}
+              <button className={`button compact-button ${started ? 'secondary' : 'primary'}`} type="button" onClick={startLesson}>
+                {started ? 'Reload lesson' : completedParts.length > 0 ? 'Resume lesson' : 'Start lesson'}
               </button>
             </div>
           </div>
           <progress max={8} value={completedParts.length} aria-label={`${completedParts.length} of 8 lesson parts complete`} />
           {lesson.contexts && (
             <label className="context-picker">Simulated cluster context
-              <select value={contextId ?? lesson.contexts[0]!.id} onChange={(event) => chooseContext(event.target.value)}>
+              <select value={loadedContext?.id ?? lesson.contexts[0]!.id} onChange={(event) => chooseContext(event.target.value)}>
                 {lesson.contexts.map((context) => <option key={context.id} value={context.id}>{context.label}</option>)}
               </select>
             </label>
@@ -282,6 +314,12 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
             <button className="button secondary" type="button" onClick={() => markComplete(activePart)} disabled={completedParts.includes(activePart)}>
               {completedParts.includes(activePart) ? 'Part complete' : 'Mark part complete'}
             </button>
+            {(nextPart || nextLesson) && (
+              <button className="button primary lesson-next" type="button" onClick={goNext}>
+                {nextPart ? `Next: ${nextPart.label}` : `Next lesson: ${nextLesson!.title}`}
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            )}
             <span>Progress is saved only in this browser.</span>
           </div>
         </section>
@@ -289,14 +327,15 @@ export function LearningLab({ theme }: { theme: 'dark' | 'light' }) {
         <section className="lesson-live" aria-label="Lesson live workbench" tabIndex={0}>
           {showDiagram ? <GraphCanvas theme={theme} /> : null}
           {showEditor ? <SourceEditor theme={theme} /> : null}
-          {!showDiagram && !showEditor && activeLessonId === lesson.id && activePart === 'resources' ? <Inspector /> : null}
-          {!showDiagram && !showEditor && !(activeLessonId === lesson.id && activePart === 'resources') && (
+          {!showDiagram && !showEditor && started && activePart === 'resources' ? <Inspector /> : null}
+          {!showDiagram && !showEditor && !(started && activePart === 'resources') && (
             <div className="lesson-placeholder">
               <GraduationCap size={28} aria-hidden="true" />
-              <h3>{activeLessonId === lesson.id ? 'Lesson ready' : 'Start the lesson to try it yourself'}</h3>
-              <p>{activeLessonId === lesson.id ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'The lesson opens its own example YAML and live diagram. Your project stays as you left it.'}</p>
+              <h3>{started ? 'Lesson ready' : 'Start the lesson to try it yourself'}</h3>
+              <p>{started ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'The lesson opens its own example YAML and live diagram. Your project stays as you left it.'}</p>
             </div>
           )}
+          <ChangeSummaryNotice />
         </section>
       </div>
       {notice && <div className="lab-notice" role="status">{notice}</div>}

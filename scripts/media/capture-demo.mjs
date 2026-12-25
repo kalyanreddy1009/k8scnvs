@@ -2,8 +2,7 @@
 // Records the real k8scnvs app into APNG demos and PNG screenshots under docs/media.
 // Usage: node scripts/media/capture-demo.mjs [--no-build] [--cluster] [--only=name,name]
 // --cluster also records the cluster, watch and AI-consent media against a temporary kind cluster (needs Docker).
-import { copyFile, mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
   OUT, ensureBuild, importFile, launch, nav, openApp, record, shot, startHelperDev, startPreview, waitGraphReady,
@@ -11,7 +10,7 @@ import {
 
 const MISMATCH = 'testdata/selector-mismatch.yaml'
 const FOLDER = 'testdata/folder'
-const HELM_CHART = 'testdata/m5/helm/storefront'
+const HELM_CHART = 'testdata/render/helm/storefront'
 const only = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean)
 const withCluster = process.argv.includes('--cluster')
 const wanted = (name) => only.length === 0 || only.includes(name)
@@ -83,6 +82,7 @@ const recordings = {
       await sleep(900)
       await page.getByLabel('Choose a folder to import').setInputFiles(FOLDER)
       await page.getByRole('tab', { name: 'folder/deployment.yaml' }).waitFor()
+      await waitGraphReady(page)
       await sleep(1800)
       await page.getByRole('tab', { name: 'folder/service.yaml' }).click()
     }))
@@ -144,7 +144,20 @@ const statics = {
     await page.getByRole('complementary', { name: 'Selection inspector' }).waitFor()
     await page.getByRole('tab', { name: 'Relationships', exact: true }).click()
   },
-  views: async (page) => { await page.getByLabel('Graph view').selectOption('network'); await waitGraphReady(page) },
+  search: async (page) => {
+    await page.keyboard.press('Control+k')
+    await page.locator('.palette-search input').fill('service')
+  },
+  examples: async (page) => {
+    await page.getByLabel('Import files').click()
+    await page.getByRole('button', { name: 'Example projects', exact: true }).click()
+    await page.locator('.graph-thumbnail svg').nth(4).waitFor()
+  },
+  'editor-beside': async (page) => {
+    await page.getByRole('button', { name: 'Editor beside the diagram' }).click()
+    await page.getByRole('button', { name: 'Fit view' }).click()
+    await waitGraphReady(page)
+  },
   'export-menu': async (page) => { await page.getByLabel('Export project and diagram').click() },
   projects: async (page) => {
     await page.getByRole('button', { name: 'Manage saved projects' }).click()
@@ -167,19 +180,15 @@ const helperStatics = {
   'helm-explorer': openHelmRender,
 }
 
+/** The guides show one picture per screen, in the dark theme. demo-theme shows the light one. */
 async function captureStatics(browser, table) {
-  for (const theme of ['dark', 'light']) {
-    for (const [name, prepare] of Object.entries(table)) {
-      if (!wanted(name)) continue
-      await withApp(browser, theme, async (page) => {
-        await prepare(page)
-        const size = await shot(page, `${name}-${theme}`)
-        console.log(`screenshot ${name}-${theme}: ${(size / 1024).toFixed(0)} KB`)
-      })
-    }
-  }
-  for (const name of Object.keys(table)) {
-    if (wanted(name)) await copyFile(join(OUT, `${name}-dark.png`), join(OUT, `${name}.png`))
+  for (const [name, prepare] of Object.entries(table)) {
+    if (!wanted(name)) continue
+    await withApp(browser, 'dark', async (page) => {
+      await prepare(page)
+      const size = await shot(page, name)
+      console.log(`screenshot ${name}: ${(size / 1024).toFixed(0)} KB`)
+    })
   }
 }
 

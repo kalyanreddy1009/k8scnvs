@@ -36,6 +36,11 @@ for (const theme of ['dark', 'light'] as const) {
     await page.locator('.cluster-resource-details summary').click()
     await expect(page.getByText('Pending', { exact: true }).first()).toBeVisible()
     await expect(page.locator('.cluster-workbench')).not.toContainText('ENVTEST-SECRET-CANARY-5bd1')
+    // This page can be the first one opened, so its badges must not depend on styles another page loads.
+    await expect(page.locator('.observed-node .status-badge').first()).toHaveCSS('border-top-style', 'solid')
+    const legend = (await page.locator('.observed-graph-legend').boundingBox())!
+    const graph = (await page.locator('.observed-graph-canvas .react-flow').boundingBox())!
+    expect(graph.y).toBeGreaterThanOrEqual(legend.y + legend.height - 1)
     await analyzeAccessibility(page)
 
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
@@ -56,7 +61,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(row).not.toContainText('nginx:1.27')
     const node = page.locator('.observed-node').filter({ hasText: 'Deployment' })
     await expect(node).toHaveAttribute('data-drift-status', 'modified')
-    await expect(node.getByText('observed', { exact: true })).toBeVisible()
+    await expect(node.locator('.status-badge')).toHaveText('modified')
     await analyzeAccessibility(page)
   })
 

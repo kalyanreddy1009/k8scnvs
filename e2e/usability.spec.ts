@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, replaceInEditor } from './helpers'
+import { openApp, replaceInEditor, settledViewport } from './helpers'
 
 const EDITOR_INPUT = '.monaco-editor :is(.native-edit-context, textarea.inputarea)'
 
@@ -114,6 +114,37 @@ test('dropped files replace the project and the import can be undone', async ({ 
   await expect(page.getByRole('tab', { name: 'manifests/app.yaml' })).toBeVisible()
 })
 
+test('undoing an import puts cards back where they were placed by hand', async ({ page }) => {
+  await openApp(page)
+  // Undo is only offered for work of your own, so the example needs an edit.
+  await page.locator(EDITOR_INPUT).focus()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('\n# my own edit')
+  const places = () => page.locator('.react-flow__node').evaluateAll((cards) => Object.fromEntries(
+    cards.map((card) => [card.getAttribute('data-id'), (card as HTMLElement).style.transform]),
+  ))
+  await settledViewport(page)
+  const automatic = await places()
+  const card = await page.locator('.react-flow__node').first().boundingBox()
+  await page.mouse.move(card!.x + 40, card!.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(card!.x + 120, card!.y + 55, { steps: 6 })
+  await page.mouse.up()
+  const placedByHand = await places()
+  expect(placedByHand).not.toEqual(automatic)
+  const source = await page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    return useWorkspaceStore.getState().source
+  })
+
+  await dropFiles(page, [['newer.yaml', `${source}\n---\n${configMap('settings')}`]])
+  await expect(page.locator('.react-flow__node')).toHaveCount(7)
+  await page.getByRole('button', { name: 'Undo import' }).click()
+  await expect(page.locator('.react-flow__node')).toHaveCount(6)
+
+  await expect.poll(places).toEqual(placedByHand)
+})
+
 test('the keyboard can reach the editor directly and leave it again', async ({ page }) => {
   await openApp(page)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -147,7 +178,8 @@ test('many files keep readable tabs and a searched resource comes into view', as
   await page.locator('.workspace .resource-row').first().click()
 
   const tab = page.getByRole('tab', { name: 'item-27.yaml' })
-  await expect(tab).toBeInViewport({ ratio: 1 })
+  // WebKit scrolls in whole pixels, which can leave a fraction of one outside.
+  await expect(tab).toBeInViewport({ ratio: 0.99 })
   expect((await tab.boundingBox())!.width).toBeGreaterThan(80)
   const node = page.locator('.react-flow__node.selected')
   await expect(node).toBeInViewport({ ratio: 0.99 })
@@ -271,4 +303,41 @@ test('editing YAML in the Simulation Lab does not move its controls', async ({ p
   await replaceInEditor(page, 'replicas: 3', 'replicas: 5')
   await expect(page.locator('.change-summary')).toContainText('scaled from 3 to 5')
   expect(await top()).toBe(before)
+})
+
+test('375px: a change fits in the status bar and never pushes the page sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await replaceInEditor(page, 'replicas: 3', 'replicas: 2')
+  const review = page.getByText(/^Review changes \(\d+\)$/)
+  await expect(review).toBeVisible()
+  const missing = await review.evaluate((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    const { paddingRight } = getComputedStyle(element)
+    return text.getBoundingClientRect().right - (element.getBoundingClientRect().right - parseFloat(paddingRight))
+  })
+  expect(missing).toBeLessThanOrEqual(0.01)
+  await expect(page.getByRole('button', { name: 'Dismiss what changed' })).toBeInViewport({ ratio: 1 })
+
+  await review.click()
+  const list = page.locator('.change-status ul')
+  await expect(list).toBeInViewport({ ratio: 1 })
+})
+
+test('the diagram says it is reading, not that it is empty, until the YAML has been analysed', async ({ page }) => {
+  await openApp(page)
+  await page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    useWorkspaceStore.setState({ currentAnalysis: null, lastValidAnalysis: null })
+  })
+  await expect(page.locator('.graph-state')).toHaveText('Reading your YAML…')
+  await expect(page.getByText('No resources to display')).toHaveCount(0)
+
+  await page.evaluate(async () => {
+    const { useWorkspaceStore } = await import('/src/store/workspace.ts')
+    useWorkspaceStore.getState().analyzeNow()
+  })
+  await expect(page.locator('.react-flow__node')).toHaveCount(6)
+  await expect(page.locator('.graph-state')).toHaveCount(0)
 })

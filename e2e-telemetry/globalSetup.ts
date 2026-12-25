@@ -8,7 +8,7 @@ export default async function globalSetup() {
   try {
     await envtestSetup()
     const cleanup = await startTelemetryLifecycle()
-    ;(globalThis as Record<string, unknown>).__m6TelemetryCleanup = cleanup
+    ;(globalThis as Record<string, unknown>).__telemetryCleanup = cleanup
   } catch (error) {
     await envtestTeardown()
     throw error

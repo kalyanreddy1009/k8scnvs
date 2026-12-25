@@ -33,8 +33,8 @@ import (
 )
 
 const (
-	kindClusterName   = "k8scnvs-m6"
-	adminContext      = "kind-k8scnvs-m6"
+	kindClusterName   = "k8scnvs-kind"
+	adminContext      = "kind-k8scnvs-kind"
 	restrictedContext = "kind-check-restricted"
 	configMapGVR      = "v1/configmaps"
 	canaryName        = "canary"
@@ -97,7 +97,7 @@ func run() (runErr error) {
 	fmt.Printf("PASS admin-context version=%s\n", version.GitVersion)
 
 	createdNamespace, err := admin.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "k8scnvs-m6-check-"},
+		ObjectMeta: metav1.ObjectMeta{GenerateName: "k8scnvs-check-"},
 	}, metav1.CreateOptions{})
 	if err != nil {
 		return errors.New("fixture: isolated namespace creation failed")
@@ -125,7 +125,7 @@ func run() (runErr error) {
 	if err := waitForToken(ctx, admin, namespace, tokenSecret.Name); err != nil {
 		return err
 	}
-	temporaryDirectory, err = os.MkdirTemp("", "k8scnvs-m6-kind-check-")
+	temporaryDirectory, err = os.MkdirTemp("", "k8scnvs-kind-check-")
 	if err != nil {
 		return errors.New("restricted-kubeconfig: private temporary directory creation failed")
 	}

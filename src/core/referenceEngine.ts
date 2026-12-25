@@ -22,20 +22,19 @@ function hasReferenceGrant(source: NormalizedResource, reference: ResourceRefere
 function unresolved(
   source: NormalizedResource,
   reference: ResourceReference,
-  diagnostics: Diagnostic[],
   reason?: string,
-): { node: ResourceNode; edge: ResourceRelationship } {
+): { node: ResourceNode; edge: ResourceRelationship; diagnostic: Diagnostic } {
   const selectorText = reference.selector ? formatLabels(reference.selector.matchLabels ?? {}) : ''
   const targetName = reference.target.name || selectorText
   const targetId = `${resourceId(reference.target.apiVersion, reference.target.kind, reference.target.namespace, targetName)}/unresolved-${source.id}`
-  diagnostics.push({
-    id: `unresolved-${source.id}-${reference.path}`,
-    severity: 'warning',
-    message: `not found in this project: ${reason ?? `${reference.target.kind} "${targetName}"`} (${reference.path}).`,
-    ...source.source,
-    resourceId: source.id,
-  })
   return {
+    diagnostic: {
+      id: `unresolved-${source.id}-${reference.path}`,
+      severity: 'warning',
+      message: `not found in this project: ${reason ?? `${reference.target.kind} "${targetName}"`} (${reference.path}).`,
+      ...source.source,
+      resourceId: source.id,
+    },
     node: {
       id: targetId,
       kind: 'UnresolvedReference',
@@ -48,6 +47,7 @@ function unresolved(
       labels: {},
       containers: [],
       synthetic: true,
+      missing: { kind: reference.target.kind, name: targetName },
     },
     edge: relationship(
       source.id,
@@ -65,8 +65,19 @@ export function resolveResourceReferences(
   initialDiagnostics: Diagnostic[],
 ): { nodes: ResourceNode[]; edges: ResourceRelationship[]; diagnostics: Diagnostic[] } {
   const nodes = [...existingNodes]
-  const edges: ResourceRelationship[] = []
+  const edgesById = new Map<string, ResourceRelationship>()
   const diagnostics = [...initialDiagnostics]
+  // One resource can name another in several places. That is still one relationship, and one problem.
+  const addEdge = (edge: ResourceRelationship) => {
+    if (!edgesById.has(edge.id)) edgesById.set(edge.id, edge)
+  }
+  const addUnresolved = (source: NormalizedResource, reference: ResourceReference, reason?: string) => {
+    const { node, edge, diagnostic } = unresolved(source, reference, reason)
+    if (edgesById.has(edge.id)) return
+    nodesById.set(node.id, node)
+    addEdge(edge)
+    diagnostics.push(diagnostic)
+  }
   const nodesById = new Map(nodes.map((node) => [node.id, node]))
   const resourcesById = new Map(resources.map((resource) => [resource.id, resource]))
 
@@ -76,33 +87,28 @@ export function resolveResourceReferences(
     for (const reference of module.references(source, resources)) {
       if (reference.requiresGrant && reference.target.namespace !== source.namespace &&
         !hasReferenceGrant(source, reference, resources)) {
-        if (!reference.optional) {
-          const result = unresolved(source, reference, diagnostics, 'ReferenceGrant not found in this project')
-          nodesById.set(result.node.id, result.node)
-          edges.push(result.edge)
-        }
+        if (!reference.optional) addUnresolved(source, reference, 'ReferenceGrant not found in this project')
         continue
       }
 
       if (reference.type === 'selector') {
-        const matches = nodes.filter((node) => node.kind === 'Pod' && node.namespace === reference.target.namespace &&
+        const matches = nodes.filter((node) => (node.kind === 'Pod' || node.kind === 'PodGroup') && node.namespace === reference.target.namespace &&
           matchesLabelSelector(reference.selector ?? {}, node.labels))
         if (matches.length === 0) {
-          if (!reference.optional) {
-            const result = unresolved(source, reference, diagnostics)
-            nodesById.set(result.node.id, result.node)
-            edges.push(result.edge)
-          }
+          if (!reference.optional) addUnresolved(source, reference)
           continue
         }
         for (const match of matches) {
           const labels = formatLabels(reference.selector?.matchLabels ?? {})
-          edges.push(relationship(
+          const selected = match.kind === 'PodGroup'
+            ? 'an expandable group of expected Pods'
+            : `Pod "${displayName(match)}"`
+          addEdge(relationship(
             source.id,
             match.id,
             'selector',
             reference.label ?? `selects ${labels}`,
-            `${source.kind} "${displayName(source)}" selects Pod "${displayName(match)}" using ${labels} in the same namespace.`,
+            `${source.kind} "${displayName(source)}" selects ${selected} using ${labels} in the same namespace.`,
             reference.selector?.matchLabels,
           ))
         }
@@ -112,14 +118,10 @@ export function resolveResourceReferences(
       const targetId = resourceId(reference.target.apiVersion, reference.target.kind, reference.target.namespace, reference.target.name)
       const target = resourcesById.get(targetId) ?? nodesById.get(targetId)
       if (!target) {
-        if (!reference.optional) {
-          const result = unresolved(source, reference, diagnostics)
-          nodesById.set(result.node.id, result.node)
-          edges.push(result.edge)
-        }
+        if (!reference.optional) addUnresolved(source, reference)
         continue
       }
-      edges.push(relationship(
+      addEdge(relationship(
         source.id,
         targetId,
         reference.type ?? 'explicit',
@@ -129,5 +131,5 @@ export function resolveResourceReferences(
     }
   }
 
-  return { nodes: [...nodesById.values()], edges, diagnostics }
+  return { nodes: [...nodesById.values()], edges: [...edgesById.values()], diagnostics }
 }

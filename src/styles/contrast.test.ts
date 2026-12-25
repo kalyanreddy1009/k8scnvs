@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+const stylesDirectory = resolve(process.cwd(), 'src/styles')
+const stylesheets = readdirSync(stylesDirectory).filter((name) => name.endsWith('.css'))
+const tokens = readFileSync(resolve(stylesDirectory, 'tokens.css'), 'utf8')
 const editorSource = readFileSync(resolve(process.cwd(), 'src/components/monacoThemes.ts'), 'utf8')
 
 function rgb(hex: string): [number, number, number] {
@@ -31,10 +33,10 @@ function hexAfter(source: string, token: string): string {
   return match[1]
 }
 
-describe('M1.16 theme and editor contrast', () => {
+describe('theme and editor contrast', () => {
   it('keeps muted text at 4.5:1 or better in both themes', () => {
-    const darkMuted = hexAfter(css, '--muted')
-    const lightMuted = css.match(/\[data-theme="light"\][\s\S]*?--muted:\s*(#[0-9a-fA-F]{6})/)?.[1]
+    const darkMuted = hexAfter(tokens, '--muted')
+    const lightMuted = tokens.match(/\[data-theme="light"\][\s\S]*?--muted:\s*(#[0-9a-fA-F]{6})/)?.[1]
     expect(lightMuted).toBeDefined()
     expect(contrastRatio(darkMuted, '#111318')).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(lightMuted!, '#f7f7f4')).toBeGreaterThanOrEqual(4.5)
@@ -47,8 +49,12 @@ describe('M1.16 theme and editor contrast', () => {
     expect(contrastRatio(comments[1]!, '#f0f0ed')).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('supports increased contrast and never uses 10px text', () => {
-    expect(css).toContain('@media (prefers-contrast: more)')
-    expect(css).not.toContain('font-size: 10px')
+  it('supports increased contrast', () => {
+    expect(readFileSync(resolve(stylesDirectory, 'preferences.css'), 'utf8')).toContain('@media (prefers-contrast: more)')
+  })
+
+  it.each(stylesheets)('%s has no text smaller than 11px', (name) => {
+    const css = readFileSync(resolve(stylesDirectory, name), 'utf8')
+    expect(css.match(/font-size:\s*(?:\d|10)(?:\.\d+)?px/g) ?? []).toEqual([])
   })
 })

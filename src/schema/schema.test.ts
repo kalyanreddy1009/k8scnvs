@@ -39,7 +39,7 @@ spec:
           image: nginx:1.27
 `
 
-describe('M2 offline Kubernetes schemas', () => {
+describe('offline Kubernetes schemas', () => {
   it('accepts a valid Deployment with the bundled strict schema', async () => {
     await expect(validateManifestSchemas(deployment, 'deployment.yaml')).resolves.toEqual([])
   })
@@ -114,25 +114,25 @@ describe('schema load failures', () => {
     const second = await validateManifestSchemas(service, 'service.yaml', flaky)
 
     expect(first).toHaveLength(1)
-    expect(first[0]?.message).toContain('schema unavailable')
+    expect(first[0]).toMatchObject({ severity: 'warning', message: expect.stringContaining('could not be loaded') })
     expect(second).toEqual([])
     expect(attempts).toBe(2)
   })
 
-  it('reports unavailable only for the resource whose load failed and still validates the others', async () => {
+  it('reports a failed load only for the resource whose load failed and still validates the others', async () => {
     const failingConfigMap: ValidatorLoader = (key) => (key === 'v1/ConfigMap' ? Promise.reject(new Error('offline')) : loadCompiled(key))
     const source = `${deployment.replace('replicas: 2', 'replicas: "two"')}---\n${configMap}`
 
     const diagnostics = await validateManifestSchemas(source, 'mixed.yaml', failingConfigMap)
 
     expect(diagnostics.some((diagnostic) => diagnostic.severity === 'error' && diagnostic.path === 'spec.replicas')).toBe(true)
-    const unavailable = diagnostics.filter((diagnostic) => diagnostic.message.includes('schema unavailable'))
+    const unavailable = diagnostics.filter((diagnostic) => diagnostic.message.includes('could not be loaded'))
     expect(unavailable).toHaveLength(1)
-    expect(unavailable[0]).toMatchObject({ severity: 'info', document: 1, message: expect.stringContaining('v1 ConfigMap') })
+    expect(unavailable[0]).toMatchObject({ severity: 'warning', document: 1, message: expect.stringContaining('v1 ConfigMap') })
   })
 })
 
-describe('M2 YAML formatting', () => {
+describe('YAML formatting', () => {
   it('formats YAML locally while preserving comments and documents', () => {
     const formatted = formatManifest('# retained\napiVersion: v1\nkind: Pod\nmetadata:\n    name: web\n---\napiVersion: v1\nkind: Service\nmetadata:\n    name: web\n')
     expect(formatted).toContain('# retained')

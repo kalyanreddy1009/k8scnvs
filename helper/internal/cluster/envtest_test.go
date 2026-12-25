@@ -162,7 +162,13 @@ func TestEnvtestRestrictiveReadOnlyCollection(t *testing.T) {
 	}
 	accessWarning := false
 	for _, warning := range result.Warnings {
-		accessWarning = accessWarning || warning.Code == "ACCESS_DENIED"
+		if warning.Code != "ACCESS_DENIED" {
+			continue
+		}
+		accessWarning = true
+		if name := strings.TrimPrefix(warning.Message, "the supplied identity is not allowed to list "); name == "" || name == warning.Message {
+			t.Fatalf("access warning does not name the resource: %q", warning.Message)
+		}
 	}
 	if !accessWarning {
 		t.Fatal("restrictive RBAC partial availability was not reported")

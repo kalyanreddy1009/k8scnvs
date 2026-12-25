@@ -9,13 +9,13 @@ const unnamedResultLabel = 'Unnamed function result'
 const providerCases = [
   {
     provider: 'prometheus',
-    counter: 'm6_direct_requests_total',
-    histogram: 'm6_direct_request_duration_seconds_bucket',
+    counter: 'demo_direct_requests_total',
+    histogram: 'demo_direct_request_duration_seconds_bucket',
   },
   {
     provider: 'opentelemetry',
-    counter: 'm6_otel_requests_total',
-    histogram: 'm6_otel_request_duration_seconds_bucket',
+    counter: 'demo_otel_requests_total',
+    histogram: 'demo_otel_request_duration_seconds_bucket',
   },
 ] as const
 
@@ -39,7 +39,7 @@ async function selectProvider(page: Page, provider: TelemetryProviderId) {
   await expect(selector.locator('option')).toHaveCount(2)
   await selector.selectOption(provider)
   await expect(selector).toHaveValue(provider)
-  await expect(page.locator('.telemetry-destination code')).toHaveText(process.env.K8SCNVS_M6_PROMETHEUS_ORIGIN!)
+  await expect(page.locator('.telemetry-destination code')).toHaveText(process.env.K8SCNVS_TEST_PROMETHEUS_ORIGIN!)
 }
 
 async function runRangeQuery(page: Page, query: string) {
@@ -132,7 +132,7 @@ for (const theme of ['dark', 'light'] as const) {
       }
       await analyzeAccessibility(page)
 
-      await runRangeQuery(page, `m6_no_such_metric{${labels}}`)
+      await runRangeQuery(page, `demo_no_such_metric{${labels}}`)
       await expect(page.getByText('No series returned; observed traffic unavailable. This is not a claim of healthy zero traffic.', { exact: true })).toBeVisible()
       await expect(page.locator('.telemetry-table-scroll')).toHaveCount(0)
       await expect(page.locator('.telemetry-edge')).toHaveCount(0)

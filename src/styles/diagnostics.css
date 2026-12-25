@@ -1,0 +1,208 @@
+.diagnostics-panel {
+  flex: none;
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+}
+
+.diagnostics-panel.expanded {
+  height: 208px;
+  display: flex;
+  flex-direction: column;
+}
+
+.diagnostics-summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
+}
+
+.diagnostics-toggle {
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  color: var(--secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.diagnostics-toggle:hover {
+  color: var(--text-soft);
+}
+
+.diagnostics-toggle strong {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.error-copy { color: var(--error); }
+.warning-copy { color: var(--warning); }
+
+.resource-counts {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 16px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The last edit in one line, with its details opening upward over the page. */
+.change-summary.change-status {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 14px;
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--border-strong);
+  font-size: 12px;
+}
+
+.change-status > p {
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--text-soft);
+}
+
+.change-status details {
+  flex: none;
+  margin: 0;
+}
+
+.change-status summary {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--info);
+  list-style: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.change-status summary::-webkit-details-marker {
+  display: none;
+}
+
+.change-status summary:hover {
+  background: var(--surface-hover);
+}
+
+.change-status ul {
+  position: absolute;
+  z-index: 50;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(560px, 80vw);
+  max-height: 240px;
+  margin: 0;
+  padding: 12px 16px 12px 30px;
+  overflow: auto;
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+
+.change-status .icon-button {
+  min-width: 28px;
+  width: 28px;
+  min-height: 28px;
+  height: 28px;
+}
+
+.diagnostics-list {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+
+.diagnostic-row {
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.diagnostic-row.error > svg,
+.diagnostic-row.error .diagnostic-severity {
+  color: var(--error);
+}
+
+.diagnostic-row.warning > svg,
+.diagnostic-row.warning .diagnostic-severity {
+  color: var(--warning);
+}
+
+.diagnostic-row.info > svg,
+.diagnostic-row.info .diagnostic-severity {
+  color: var(--info);
+}
+
+.diagnostic-severity {
+  text-transform: capitalize;
+}
+
+.diagnostic-message {
+  min-width: 0;
+  color: var(--secondary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.source-location-button {
+  min-height: 40px;
+  padding: 0 8px;
+  color: var(--info);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.source-location-button:hover {
+  background: var(--surface-hover);
+}
+
+.diagnostic-location {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.diagnostics-clear {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.muted-copy {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -3,14 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f4" />
     <meta
       name="description"
-      content="k8scnvs is a local-first Kubernetes architecture visualizer and learning workbench."
+      content="See Kubernetes manifests as an interactive architecture. Edit, validate, simulate and learn, on your own machine."
     />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <title>k8scnvs</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>k8scnvs runs in your browser and needs JavaScript turned on.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
