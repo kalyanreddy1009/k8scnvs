@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.2.0",
+      "date": "2026-12-25",
+      "digest": "sha256:eb4b4cc380417d81354ee2e5d7579677743fe243b937cb2476eab625f9ef9fd3",
+      "tags": [
+        "1.2.0",
+        "1.2",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [
+          "new look, a welcome page and faster large imports"
+        ],
+        "fixes": [],
+        "performance": []
+      },
+      "commitCount": 1
+    },
+    {
       "version": "1.1.1",
       "date": "2026-12-24",
       "digest": "sha256:3a50aa9b6f49c56c44c6cfc946cc816010610f7167540ee9ff984f5e675d7d6f",
