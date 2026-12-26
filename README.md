@@ -25,7 +25,7 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 <!-- RELEASE-BANNER:END -->
 
 <p>
-<a href="docs/media/launch.mp4"><b>▶ Watch the film</b></a> ·
+<a href="#the-film"><b>▶ Watch the film</b></a> ·
 <a href="#-quick-start"><b>Quick start</b></a> ·
 <a href="#-see-it-in-action"><b>Demo</b></a> ·
 <a href="#-features"><b>Features</b></a> ·
@@ -120,6 +120,21 @@ Production build: `npm run build && npm run preview -- --host 127.0.0.1 --port 4
 New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import to a live cluster in 11 short lessons.
 
 ## 🎬 See it in action
+
+### The film
+
+75 seconds, from a YAML file being typed to the finished app. Turn the sound on.
+
+| Version | Size |
+|---|---|
+| [4K, 120 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-4k120.mp4) | 571 MB |
+| [4K, 60 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-4k60.mp4) | 511 MB |
+| [1080p, 120 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p120.mp4) | 278 MB |
+| [1080p, 60 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p60.mp4) | 27 MB |
+
+The links download the film. Pick 1080p at 60 fps if you just want a quick look.
+
+### In the app
 
 <table>
 <tr>

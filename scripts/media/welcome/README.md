@@ -5,8 +5,7 @@ The film on the welcome page is rendered once and packed for the browser. Every 
 ## Requirements
 
 - [Blender](https://www.blender.org/) 4.5 for `film.py`. It uses an NVIDIA GPU (OptiX or CUDA) when Blender finds one, and renders on the CPU otherwise, which is much slower.
-- Python 3 with OpenCV, `imagecodecs` and NumPy, and Pillow for `trailer.py`.
-- `ffmpeg` on the path, for the launch video only.
+- Python 3 with OpenCV, `imagecodecs` and NumPy.
 - A `fonts` folder with the Latin 500-weight files of Geist and JetBrains Mono, saved as `sans.ttf` and `mono.ttf`.
 
 ## Steps
@@ -55,10 +54,6 @@ python masters.py graded masters
 python pack.py masters ../../../public/welcome
 ```
 
-For the launch video, cut it from the still moments and the pictures of the app. Pass the masters, the folder with the app pictures, the folder with `sans.ttf`, the output file and an optional width. The last card shows `logo.png`, which is the logo of the app as a wide picture without a ground.
-
-```sh
-python trailer.py masters ../../../public/welcome fonts launch.mp4 1920
-```
-
 The pictures of the app further down the welcome page come from `npm run media:capture`.
+
+The launch film in `docs/media/launch.mp4` is a separate piece and is not made here. Its music and sound effects are synthesised from scratch, with no samples or recordings.
