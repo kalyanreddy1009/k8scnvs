@@ -125,14 +125,16 @@ New here? The **[tutorial](docs/TUTORIAL.md)** walks you from your first import 
 
 75 seconds, from a YAML file being typed to the finished app. Turn the sound on.
 
+https://github.com/user-attachments/assets/f079317c-8621-4675-a26b-6fdd53206780
+
+This player shows a 720p copy. Download the film to see it in full quality:
+
 | Version | Size |
 |---|---|
 | [4K, 120 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-4k120.mp4) | 571 MB |
 | [4K, 60 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-4k60.mp4) | 511 MB |
 | [1080p, 120 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p120.mp4) | 278 MB |
 | [1080p, 60 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p60.mp4) | 27 MB |
-
-The links download the film. Pick 1080p at 60 fps if you just want a quick look.
 
 ### In the app
 
