@@ -43,7 +43,7 @@ describe('HelperSetup', () => {
     renderSetup()
     const picture = document.querySelector('.helper-guide-about img')!
     expect(picture.getAttribute('alt')).toBe('')
-    expect(picture.getAttribute('src')).toContain('welcome/still/helm-100-wide-1280.avif')
+    expect(picture.getAttribute('src')).toContain('welcome/still/helm-100-wide-1920.avif')
 
     fireEvent.load(picture)
 

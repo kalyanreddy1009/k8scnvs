@@ -6,6 +6,8 @@ const LONGEST_FRAME_MS = 250
 const PACE_STEPS = 120
 /** A computer that is slow from its first step never shows its screen's pace, so no screen counts as slower than this. */
 const COMMON_PACE_MS = 1000 / 60
+/** Steps this short are smooth on any screen. A faster screen is no reason to show a less sharp picture. */
+const SMOOTH_MS = 1000 / 75
 /** This many slow steps in a row make the picture smaller. */
 const SLOW_STEPS = 20
 const SLOW_BY = 1.6
@@ -36,6 +38,11 @@ export class Quality {
   #wait = CALM_STEPS
   #trial: { before: number; previous: number; steps: number[] } | undefined
 
+  /** The share while the page rests. There is more time for each picture then, and more time to look at it. */
+  get atRest(): number {
+    return Math.min(1, this.value / SMALLER)
+  }
+
   /**
    * Takes the time between two steps of the animation, and whether something was drawn in between.
    * Returns true when the canvas should change size.
@@ -49,7 +56,7 @@ export class Quality {
   }
 
   #watch(milliseconds: number): boolean {
-    const pace = Math.max(this.#normal, Math.min(COMMON_PACE_MS, ...this.#recent))
+    const pace = Math.max(this.#normal, SMOOTH_MS, Math.min(COMMON_PACE_MS, ...this.#recent))
     if (milliseconds <= pace * SLOW_BY) {
       this.#slow = []
       return this.#reconsider()

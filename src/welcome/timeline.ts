@@ -4,12 +4,16 @@
 export interface Beat {
   /** The scroll position at which its words, or its screen, sit where they are easiest to read. */
   rest: number
+  /** The scroll position up to which they stay there. The picture holds still for as long. */
+  until?: number
   /** Which shot of the film to show then. */
   shot: string
   /** The moment of that shot, from 0 to 1. */
   time: number
   /** True when there is a large still of this moment. */
   still?: boolean
+  /** True when the shot plays from here to the next beat, under words that stay in place. */
+  plays?: boolean
 }
 
 /** What to show: one picture of one shot, or two shots while one dissolves into the other. */
@@ -27,10 +31,6 @@ export type LastFrame = (shot: string) => number | undefined
 
 /** The share of the way to the next beat during which the picture holds still, so there is time to read. */
 const HOLD = 0.14
-/** Words are fully visible within the first distance from where they are read, and gone at the second. In screen heights. */
-const CLEAR_WITHIN = 0.26
-const GONE_AT = 0.46
-
 export const clamp = (value: number) => Math.min(1, Math.max(0, value))
 export const ease = (value: number) => value * value * (3 - 2 * value)
 
@@ -39,9 +39,12 @@ export function positionAt(beats: readonly Beat[], scroll: number): number {
   const next = beats.findIndex((beat) => beat.rest > scroll)
   if (next === 0) return 0
   if (next === -1) return Math.max(0, beats.length - 1)
-  const from = beats[next - 1]!.rest
-  const way = (scroll - from) / (beats[next]!.rest - from)
-  return next - 1 + ease(clamp((way - HOLD) / (1 - 2 * HOLD)))
+  const { rest, until = rest, plays } = beats[next - 1]!
+  const way = clamp((scroll - until) / (beats[next]!.rest - until))
+  // Nothing else moves while a shot plays, so it answers from the first step to the last one.
+  if (plays) return next - 1 + way
+  const hold = until > rest ? 0 : HOLD
+  return next - 1 + ease(clamp((way - hold) / (1 - 2 * hold)))
 }
 
 function frameOf(beat: Beat, lastFrame: LastFrame): number {
@@ -76,10 +79,4 @@ export function settle(beats: readonly Beat[], position: number, lastFrame: Last
   const frames = frameOf(here.to, lastFrame) - first
   if (frames === 0) return position
   return position - here.way + Math.round(here.way * frames) / frames
-}
-
-/** How visible words are when the page is this far, in pixels, from where they are read. */
-export function textOpacity(distance: number, screenHeight: number): number {
-  const screens = Math.abs(distance) / screenHeight
-  return 1 - ease(clamp((screens - CLEAR_WITHIN) / (GONE_AT - CLEAR_WITHIN)))
 }

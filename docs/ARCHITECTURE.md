@@ -435,7 +435,7 @@ src/
   observed/                  # Observed identity and six-state drift projection
   telemetry/                 # Typed provider client and measured-traffic projection
   ai/                        # Sanitized context, consented client and assistant UI
-  welcome/                   # The welcome film: timeline, reel, stills and frame pack, without React
+  welcome/                   # The welcome page: scenes that take turns, and the film behind them, without React
   App.tsx                    # Theme, debounce, workspace composition
   main.tsx                   # Local font imports and React entry
   index.css                  # tokens.css and component stylesheets, imported here

@@ -31,7 +31,7 @@ ON_THE_PAGE = {
     'simulate-100', 'learn-100', 'helm-100', 'cluster-100',
 }
 WEBP_WIDTH, WEBP_QUALITY = 1280, 82
-SPEED = 5
+SPEED = 6
 WORKERS = 2
 
 

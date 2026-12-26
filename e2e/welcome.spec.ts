@@ -7,10 +7,26 @@ const studio = (page: Page) => page.locator('.react-flow__node').first()
 const film = (page: Page) => page.locator('.film')
 const stage = (page: Page) => page.locator('.film-stage')
 
-/** Scrolls to where some words are read. Held words stay in place for a while, so that is the middle of their part. */
-async function read(page: Page, heading: string) {
-  await page.getByRole('heading', { name: heading })
-    .evaluate((words) => (words.closest('.hold') ?? words).scrollIntoView({ block: 'center', behavior: 'instant' }))
+const words = (page: Page, heading: string) => page.getByRole('heading', { name: heading, exact: true })
+
+/** Scrolls to a place in the scene of a heading: 0 is where it has just arrived, 1 is where it starts to leave. */
+async function read(page: Page, heading: string, place = 0.5) {
+  await words(page, heading).evaluate((element, share) => {
+    const scene = element.closest<HTMLElement>('.scene')!
+    if (!scene.closest('.is-flowing')) {
+      scene.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return
+    }
+    const screens = (name: string) => Number(getComputedStyle(scene).getPropertyValue(name)) / 100 * window.innerHeight
+    window.scrollTo({ top: scene.getBoundingClientRect().top + window.scrollY + screens('--in') + share * screens('--hold'), behavior: 'instant' })
+  }, place)
+}
+
+/** The words have arrived: they are fully visible, in the place the page gives them. */
+async function arrived(page: Page, heading: string) {
+  await expect(words(page, heading)).toHaveCSS('opacity', '1')
+  await expect(words(page, heading)).toHaveCSS('transform', 'none')
+  await expect(words(page, heading)).toBeInViewport({ ratio: 1 })
 }
 
 /**
@@ -18,7 +34,7 @@ async function read(page: Page, heading: string) {
  * (Safari can from 16.4 on). The page shows its still pictures there, so a test of the film has nothing to test.
  */
 async function filmPlays(page: Page) {
-  const still = '/welcome/still/journey-000-tall-540.avif'
+  const still = '/welcome/still/journey-000-tall-1080.avif'
   // A missing file must fail here, and not look like a browser that cannot read it.
   expect((await page.request.get(still)).ok()).toBe(true)
   const readsAvif = page.context().browser()?.browserType().name() !== 'webkit' || await page.evaluate((file) => {
@@ -82,17 +98,70 @@ for (const { name, viewport } of [
 
     await read(page, 'The break shows up before you deploy.')
     await expect(film(page)).toHaveAttribute('data-moment', /^journey:[1-9]\d*$/)
-    await expect(page.locator('.beat-copy', { hasText: 'app: missing' })).toHaveCSS('opacity', '1')
-    await expect(page.locator('.beat-copy', { hasText: 'See what your YAML builds.' })).toHaveCSS('opacity', '0')
+    await arrived(page, 'The break shows up before you deploy.')
+    await expect(words(page, 'See what your YAML builds.')).toHaveCSS('opacity', '0')
 
     // A chapter further down brings its own shot, and its screenshot follows it.
     await read(page, 'Open a chart and see what’s inside.')
     await expect(film(page)).toHaveAttribute('data-moment', /^helm:\d+$/)
-    await page.locator('.screen[data-shot="helm"] .glass').evaluate((pane) => pane.scrollIntoView({ block: 'center', behavior: 'instant' }))
-    await expect.poll(() => stage(page).evaluate((element) => Number(element.style.getPropertyValue('--covered')))).toBeGreaterThan(0.5)
+    await read(page, 'Helm and Kustomize')
+    await expect.poll(() => stage(page).evaluate((element) => Number(element.style.getPropertyValue('--dimness')))).toBeGreaterThan(0.5)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     expect(errors).toEqual([])
+  })
+
+  test(`the scenes take turns in place on a ${name}, and come from different sides`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/welcome/')
+    await filmPlays(page)
+    const heading = 'Test the change, not the cluster.'
+    const placeOf = async () => (await words(page, heading).boundingBox())!
+
+    // While the page scrolls through a scene, what is being read does not move.
+    await read(page, heading, 0.1)
+    await arrived(page, heading)
+    const early = await placeOf()
+    await read(page, heading, 0.95)
+    await page.waitForTimeout(700)
+    expect(await placeOf()).toEqual(early)
+
+    // A page that stops between two scenes goes on to the next one by itself.
+    await read(page, heading, 2.2)
+    await arrived(page, 'Your whole system on one screen.')
+
+    // The app is built from panels on their way in, and is one picture once they have joined.
+    const app = page.locator('.screen .glass').first()
+    const panels = app.locator('.tile')
+    await read(page, 'Studio')
+    await expect.poll(() => panels.evaluateAll((all) => new Set(all.map((panel) => panel.style.transform)).size), { intervals: [50] }).toBeGreaterThan(3)
+    await expect(app).toHaveClass(/is-built/)
+    await expect(app.getByRole('img')).toHaveCSS('opacity', '1')
+    await expect(panels.first()).toHaveCSS('opacity', '0')
+  })
+
+  test(`links and the keyboard lead to scenes that have arrived on a ${name}`, async ({ page, browserName }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/welcome/#privacy')
+    await filmPlays(page)
+    await expect(film(page)).toHaveClass(/is-flowing/)
+    await arrived(page, 'Your files stay with you.')
+
+    await page.goto('/welcome/')
+    await filmPlays(page)
+    await page.getByRole('link', { name: 'Run it yourself' }).click()
+    await arrived(page, 'One command to run it anywhere.')
+
+    await page.getByRole('link', { name: 'Skip the animated story' }).focus()
+    await page.keyboard.press('Enter')
+    await arrived(page, 'Studio')
+
+    // WebKit moves through links with Option and Tab, as Safari does.
+    await read(page, 'Good to know')
+    await page.locator('summary').last().focus()
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
+    await expect(page.getByRole('main').getByRole('link', { name: 'Open Studio' }).last()).toBeFocused()
+    await arrived(page, 'Open a file and look.')
   })
 
   test(`the welcome page passes axe on a ${name}`, async ({ page }) => {
@@ -102,6 +171,30 @@ for (const { name, viewport } of [
     await analyzeAccessibility(page)
   })
 }
+
+test('a reader who has read a scene goes on, or back, with one turn of the wheel', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  await expect(film(page)).toHaveClass(/is-flowing/)
+  await page.mouse.move(640, 400)
+  const place = () => page.evaluate(() => window.scrollY)
+  /** Once the scene has been there for a moment, the page moves up to its edge, unseen, and stays there. */
+  const readsIt = async (heading: string) => {
+    await arrived(page, heading)
+    await expect.poll(async () => {
+      const before = await place()
+      await page.waitForTimeout(900)
+      return await place() === before
+    }).toBe(true)
+  }
+  await page.mouse.wheel(0, 100)
+  await readsIt('One file in. Every resource in its place.')
+  await page.mouse.wheel(0, 100)
+  await readsIt('The break shows up before you deploy.')
+  await page.mouse.wheel(0, -100)
+  await arrived(page, 'One file in. Every resource in its place.')
+})
 
 test('keeps playing when the window changes to the other layout', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -175,7 +268,7 @@ test('shows still pictures when the moving ones cannot load', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect(page.locator('.beat-still').first()).toBeVisible()
-  await expect(page.locator('.beat-copy').first()).toHaveCSS('opacity', '1')
+  await expect(words(page, 'See what your YAML builds.')).toHaveCSS('opacity', '1')
 })
 
 test('leaves out a chapter that cannot load and plays the rest', async ({ page }) => {
@@ -183,7 +276,7 @@ test('leaves out a chapter that cannot load and plays the rest', async ({ page }
   await page.goto('/welcome/')
   await filmPlays(page)
   await read(page, 'See a failure before it happens.')
-  await expect(page.locator('.beat-copy', { hasText: 'Take one Pod down.' })).toHaveCSS('opacity', '1')
+  await arrived(page, 'See a failure before it happens.')
   await read(page, 'Learn it one step at a time.')
   await expect(film(page)).toHaveAttribute('data-moment', /^learn:\d+$/)
   await expect(stage(page)).toBeVisible()
@@ -194,7 +287,24 @@ test('keeps the words readable when they are taller than the screen', async ({ p
   await page.goto('/welcome/')
   await filmPlays(page)
   await page.getByRole('main').getByRole('link', { name: 'Open Studio' }).first().evaluate((link) => link.scrollIntoView({ block: 'end', behavior: 'instant' }))
-  await expect(page.locator('.beat-copy').first()).toHaveCSS('opacity', '1')
+  // The page is an ordinary one then, so nothing is cut off and nothing fades.
+  await expect(film(page)).not.toHaveClass(/is-flowing/)
+  await expect(words(page, 'See what your YAML builds.')).toHaveCSS('opacity', '1')
+})
+
+test('an answer that needs more room than the screen turns the page into an ordinary one', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  await expect(film(page)).toHaveClass(/is-flowing/)
+  await read(page, 'Good to know')
+  await arrived(page, 'Good to know')
+  await page.setViewportSize({ width: 390, height: 560 })
+  await arrived(page, 'Good to know')
+  await expect(film(page)).toHaveClass(/is-flowing/)
+  await page.getByText('What can I open?').click()
+  await expect(film(page)).not.toHaveClass(/is-flowing/)
+  await expect(page.getByText('whole folders and ZIP archives')).toBeInViewport()
 })
 
 test('the drifting mist can be paused, and the page still scrolls', async ({ page }) => {

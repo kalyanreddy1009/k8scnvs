@@ -52,7 +52,7 @@
     <main class="film" id="top">
       <div class="film-stage" aria-hidden="true">
         <picture class="film-poster">
-          <source media="(max-width: 760px), (max-aspect-ratio: 1/1)" type="image/avif" srcset="/welcome/still/journey-000-tall-540.avif" />
+          <source media="(max-width: 760px), (max-aspect-ratio: 1/1)" type="image/avif" srcset="/welcome/still/journey-000-tall-1080.avif" />
           <source type="image/avif" srcset="/welcome/still/journey-000-wide-1920.avif 1920w, /welcome/still/journey-000-wide-2560.avif 2560w" sizes="100vw" />
           <img src="/welcome/still/journey-000-wide-1280.webp" alt="" width="1920" height="1080" fetchpriority="high" />
         </picture>
@@ -67,236 +67,274 @@
 
       <div class="film-page">
         <section aria-label="How k8scnvs works">
-          <div class="beat opening" data-shot="journey" data-time="0">
-            <div class="beat-copy">
-              <h1>See what your YAML builds.</h1>
-              <p>k8scnvs turns Kubernetes files into a diagram you can edit, check and test. You don’t need a cluster.</p>
-              <div class="actions">
-                <a class="action" href="/">Open Studio</a>
-                <a class="action quiet" href="#run">Run it yourself</a>
+          <div class="scene beat opening" data-shot="journey" data-time="0">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h1 data-from="here">See what your YAML builds.</h1>
+                <p data-from="here">k8scnvs turns Kubernetes files into a diagram you can edit, check and test. You don’t need a cluster.</p>
+                <div class="actions" data-from="here">
+                  <a class="action" href="/">Open Studio</a>
+                  <a class="action quiet" href="#run">Run it yourself</a>
+                </div>
               </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-000-wide-1920.avif 1920w, /welcome/still/journey-000-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-000-wide-1280.webp" alt="A Kubernetes file as one tall wall of dark glass on a misty plain, with four documents etched into it. One person stands in front." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-000-wide-1920.avif 1920w, /welcome/still/journey-000-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-000-wide-1280.webp" alt="A Kubernetes file as one tall wall of dark glass on a misty plain, with four documents etched into it. One person stands in front." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
 
-          <div class="beat" data-shot="journey" data-time="0.36">
-            <div class="beat-copy">
-              <h2>One file in. Every resource in its place.</h2>
-              <p>Drop in YAML files or a ZIP, or import a whole folder. Each document becomes a card, and the lines show what depends on what.</p>
+          <div class="scene beat" data-shot="journey" data-time="0.36">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="left">One file in. Every resource in its place.</h2>
+                <p data-from="right">Drop in YAML files or a ZIP, or import a whole folder. Each document becomes a card, and the lines show what depends on what.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-036-wide-1920.avif 1920w, /welcome/still/journey-036-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-036-wide-1280.webp" alt="The wall has opened into four towers of glass in golden haze: Ingress, Service, Deployment and ConfigMap, with two Pods between them." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-036-wide-1920.avif 1920w, /welcome/still/journey-036-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-036-wide-1280.webp" alt="The wall has opened into four towers of glass in golden haze: Ingress, Service, Deployment and ConfigMap, with two Pods between them." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
 
-          <div class="beat" data-shot="journey" data-time="0.5">
-            <div class="beat-copy">
-              <h2>The break shows up before you deploy.</h2>
-              <p>This Service looks for <code>app: missing</code>. No Pod carries that label, so its traffic has nowhere to go.</p>
+          <div class="scene beat" data-shot="journey" data-time="0.5">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="above">The break shows up before you deploy.</h2>
+                <p data-from="left">This Service looks for <code>app: missing</code>. No Pod carries that label, so its traffic has nowhere to go.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-050-wide-1920.avif 1920w, /welcome/still/journey-050-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-050-wide-1280.webp" alt="The air has turned red. A line of light leaves the Service and stops short of the two Pods." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-050-wide-1920.avif 1920w, /welcome/still/journey-050-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-050-wide-1280.webp" alt="The air has turned red. A line of light leaves the Service and stops short of the two Pods." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
 
-          <div class="beat" data-shot="journey" data-time="0.7">
-            <div class="beat-copy">
-              <h2>Fix the line. Watch it connect.</h2>
-              <p>Edit the YAML beside the diagram. Your change is checked and drawn again as you type.</p>
+          <div class="scene beat" data-shot="journey" data-time="0.7">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="right">Fix the line. Watch it connect.</h2>
+                <p data-from="left">Edit the YAML beside the diagram. Your change is checked and drawn again as you type.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-070-wide-1920.avif 1920w, /welcome/still/journey-070-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-070-wide-1280.webp" alt="The air is clear again. The line now reaches both Pods, and they are lit." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-070-wide-1920.avif 1920w, /welcome/still/journey-070-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-070-wide-1280.webp" alt="The air is clear again. The line now reaches both Pods, and they are lit." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
 
-          <div class="beat" data-shot="journey" data-time="0.88">
-            <div class="beat-copy">
-              <h2>Test the change, not the cluster.</h2>
-              <p>Go from two Pods to five, or make one fail. Simulations run on the diagram and never touch a real system.</p>
+          <div class="scene beat" data-shot="journey" data-time="0.88">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="below">Test the change, not the cluster.</h2>
+                <p data-from="right">Go from two Pods to five, or make one fail. Simulations run on the diagram and never touch a real system.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-088-wide-1920.avif 1920w, /welcome/still/journey-088-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-088-wide-1280.webp" alt="Morning light. Three more Pods have risen from the sand, each linked to the Service and the Deployment." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-088-wide-1920.avif 1920w, /welcome/still/journey-088-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-088-wide-1280.webp" alt="Morning light. Three more Pods have risen from the sand, each linked to the Service and the Deployment." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
 
-          <div class="beat above" data-shot="journey" data-time="1">
-            <div class="beat-copy">
-              <h2>Your whole system on one screen.</h2>
-              <p>This is what k8scnvs maps out. Here it is in the app.</p>
+          <div class="scene beat above" data-shot="journey" data-time="1">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="near">Your whole system on one screen.</h2>
+                <p data-from="above">This is what k8scnvs maps out. Here it is in the app.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/journey-100-wide-1920.avif 1920w, /welcome/still/journey-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/journey-100-wide-1280.webp" alt="Seen from above, the lines of light on the ground form a diagram: Ingress, Service, five Pods, Deployment and ConfigMap." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/journey-100-wide-1920.avif 1920w, /welcome/still/journey-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
-              <img class="beat-still" src="/welcome/still/journey-100-wide-1280.webp" alt="Seen from above, the lines of light on the ground form a diagram: Ingress, Service, five Pods, Deployment and ConfigMap." width="1920" height="1080" loading="lazy" />
-            </picture>
           </div>
         </section>
 
         <section id="inside" aria-labelledby="inside-title">
           <h2 class="visually-hidden" id="inside-title">Inside k8scnvs</h2>
-          <figure class="screen pane" data-shot="journey" data-time="1">
-            <div class="glass">
-              <img src="/welcome/app-studio.webp" srcset="/welcome/app-studio.webp 1600w, /welcome/app-studio-large.webp 3200w" sizes="min(100vw, 77.5rem, 118vh)" alt="Architecture Studio: files on the left, the resource diagram in the middle and the YAML editor below it." width="1600" height="1000" loading="lazy" />
-            </div>
-            <figcaption>
-              <h3>Studio</h3>
-              <p>The diagram and the YAML stay in step. Select a card to see its settings, its links and the lines that define it.</p>
-            </figcaption>
-          </figure>
-
-          <div class="beat hold" data-shot="simulate" data-time="0 1">
-            <div class="beat-copy">
-              <h2>See a failure before it happens.</h2>
-              <p>Take one Pod down. k8scnvs shows what Kubernetes is expected to do next, step by step, and says so when something can’t be known from the files.</p>
-            </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/simulate-100-wide-1280.avif" />
-              <img class="beat-still" src="/welcome/still/simulate-100-wide-1280.webp" alt="Five Pods in blue dusk. One went dark and sank into the ground, and a new one stands in its place." width="1280" height="720" loading="lazy" />
-            </picture>
+          <div class="scene screen pane" data-shot="journey" data-time="1">
+            <figure class="scene-stage">
+              <div class="glass" data-from="here">
+                <div class="window"><img data-tiles="studio" src="/welcome/app-studio.webp" srcset="/welcome/app-studio.webp 1600w, /welcome/app-studio-large.webp 3200w" sizes="(max-width: 760px) 100vw, min(74vw, 130vh)" alt="Architecture Studio: files on the left, the resource diagram in the middle and the YAML editor below it." width="1600" height="1000" loading="lazy" /></div>
+              </div>
+              <figcaption>
+                <h3 data-from="left">Studio</h3>
+                <p data-from="below">The diagram and the YAML stay in step. Select a card to see its settings, its links and the lines that define it.</p>
+              </figcaption>
+            </figure>
           </div>
 
-          <figure class="screen pane" data-shot="simulate" data-time="1">
-            <div class="glass">
-              <img src="/welcome/app-simulation.webp" srcset="/welcome/app-simulation.webp 1600w, /welcome/app-simulation-large.webp 3200w" sizes="min(100vw, 77.5rem, 118vh)" alt="Simulation Lab: scaling from three to five replicas, with each step explained and the new Pods marked in the diagram." width="1600" height="1000" loading="lazy" />
+          <div class="scene beat hold" data-shot="simulate" data-time="0 1">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="left">See a failure before it happens.</h2>
+                <p data-from="right">Take one Pod down. k8scnvs shows what Kubernetes is expected to do next, step by step, and says so when something can’t be known from the files.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/simulate-100-wide-1920.avif 1920w, /welcome/still/simulate-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/simulate-100-wide-1280.webp" alt="Five Pods in blue dusk. One went dark and sank into the ground, and a new one stands in its place." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <figcaption>
-              <h3>Simulation Lab</h3>
-              <p>Scaling, Pod failure, scheduling, networking, storage and configuration. The diagram marks what would change.</p>
-            </figcaption>
-          </figure>
-
-          <div class="beat hold" data-shot="learn" data-time="0 1">
-            <div class="beat-copy">
-              <h2>Learn it one step at a time.</h2>
-              <p>27 lessons, from a first Pod to advanced topics. Each has a live diagram and a challenge to solve.</p>
-            </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/learn-100-wide-1280.avif" />
-              <img class="beat-still" src="/welcome/still/learn-100-wide-1280.webp" alt="A long stairway of 27 glass steps climbs into golden light. A small figure is part of the way up." width="1280" height="720" loading="lazy" />
-            </picture>
           </div>
 
-          <figure class="screen pane" data-shot="learn" data-time="1">
-            <div class="glass">
-              <img src="/welcome/app-learning.webp" srcset="/welcome/app-learning.webp 1600w, /welcome/app-learning-large.webp 3200w" sizes="min(100vw, 77.5rem, 118vh)" alt="Learning Lab: a lesson with its live diagram." width="1600" height="1000" loading="lazy" />
-            </div>
-            <figcaption>
-              <h3>Learning Lab</h3>
-              <p>Change the YAML in a lesson and the diagram answers. Nothing you break here can hurt anything.</p>
-            </figcaption>
-          </figure>
-
-          <div class="beat hold" data-shot="helm" data-time="0 1">
-            <div class="beat-copy">
-              <h2>Open a chart and see what’s inside.</h2>
-              <p>Behind one name there can be a whole stack of resources. Render it, and every one of them gets its place in the diagram.</p>
-            </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/helm-100-wide-1280.avif" />
-              <img class="beat-still" src="/welcome/still/helm-100-wide-1280.webp" alt="One sheet of glass marked Chart has opened like a hand of cards into the resources behind it." width="1280" height="720" loading="lazy" />
-            </picture>
+          <div class="scene screen flip pane" data-shot="simulate" data-time="1">
+            <figure class="scene-stage">
+              <div class="glass" data-from="here">
+                <div class="window"><img data-tiles="simulation" src="/welcome/app-simulation.webp" srcset="/welcome/app-simulation.webp 1600w, /welcome/app-simulation-large.webp 3200w" sizes="(max-width: 760px) 100vw, min(74vw, 130vh)" alt="Simulation Lab: scaling from three to five replicas, with each step explained and the new Pods marked in the diagram." width="1600" height="1000" loading="lazy" /></div>
+              </div>
+              <figcaption>
+                <h3 data-from="right">Simulation Lab</h3>
+                <p data-from="below">Scaling, Pod failure, scheduling, networking, storage and configuration. The diagram marks what would change.</p>
+              </figcaption>
+            </figure>
           </div>
 
-          <figure class="screen pane" data-shot="helm" data-time="1">
-            <div class="glass">
-              <img src="/welcome/app-helm.webp" srcset="/welcome/app-helm.webp 1600w, /welcome/app-helm-large.webp 3200w" sizes="min(100vw, 77.5rem, 118vh)" alt="Helm Explorer: the release settings of a chart on the left, and its values file on the right." width="1600" height="1000" loading="lazy" />
+          <div class="scene beat hold" data-shot="learn" data-time="0 1">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="below">Learn it one step at a time.</h2>
+                <p data-from="left">27 lessons, from a first Pod to advanced topics. Each has a live diagram and a challenge to solve.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/learn-100-wide-1920.avif 1920w, /welcome/still/learn-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/learn-100-wide-1280.webp" alt="A long stairway of 27 glass steps climbs into golden light. A small figure is part of the way up." width="1920" height="1080" loading="lazy" />
+              </picture>
             </div>
-            <figcaption>
-              <h3>Helm and Kustomize</h3>
-              <p>Render a chart or an overlay with the optional local helper, then open the result as a diagram.</p>
-            </figcaption>
-          </figure>
-
-          <div class="beat hold" data-shot="cluster" data-time="0 1">
-            <div class="beat-copy">
-              <h2>What you wrote, and what is running.</h2>
-              <p>Your files stand above the water. The cluster is the reflection. Where the two don’t match, you see it.</p>
-            </div>
-            <picture>
-              <source type="image/avif" srcset="/welcome/still/cluster-100-wide-1280.avif" />
-              <img class="beat-still" src="/welcome/still/cluster-100-wide-1280.webp" alt="Four towers beside still water. In the reflection one of them is shorter and marked in red." width="1280" height="720" loading="lazy" />
-            </picture>
           </div>
 
-          <figure class="screen pane" data-shot="cluster" data-time="1">
-            <div class="glass">
-              <img src="/welcome/app-cluster.webp" srcset="/welcome/app-cluster.webp 1600w, /welcome/app-cluster-large.webp 3200w" sizes="min(100vw, 77.5rem, 118vh)" alt="Cluster Explorer: resources seen in a live cluster, compared with the project files." width="1600" height="1000" loading="lazy" />
-            </div>
-            <figcaption>
-              <h3>Cluster Explorer</h3>
-              <p>Compare your files with a live cluster and see what has drifted. It uses the optional local helper, and only ever reads.</p>
-            </figcaption>
-          </figure>
-        </section>
-
-        <section class="privacy pane" id="privacy" aria-labelledby="privacy-title" data-shot="plate" data-time="1">
-          <h2 id="privacy-title">Your files stay with you.</h2>
-          <dl>
-            <div class="glass">
-              <dt>No account</dt>
-              <dd>Nothing to sign up for, and k8scnvs doesn’t track you.</dd>
-            </div>
-            <div class="glass">
-              <dt>Work stays in your browser</dt>
-              <dd>Editing, checking, lessons and simulations all run on your computer.</dd>
-            </div>
-            <div class="glass">
-              <dt>Secrets stay hidden</dt>
-              <dd>Secret values are removed from diagrams and reports, and aren’t saved unless you choose to.</dd>
-            </div>
-            <div class="glass">
-              <dt>Cluster and AI are your choice</dt>
-              <dd>Both are off until you turn them on. AI asks before every request it sends.</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="run pane" id="run" aria-labelledby="run-title" data-shot="plate" data-time="1">
-          <div>
-            <h2 id="run-title">One command to run it anywhere.</h2>
-            <p>You need Docker. Then open <code>http://127.0.0.1:8080</code> in your browser.</p>
+          <div class="scene screen pane" data-shot="learn" data-time="1">
+            <figure class="scene-stage">
+              <div class="glass" data-from="here">
+                <div class="window"><img data-tiles="learning" src="/welcome/app-learning.webp" srcset="/welcome/app-learning.webp 1600w, /welcome/app-learning-large.webp 3200w" sizes="(max-width: 760px) 100vw, min(74vw, 130vh)" alt="Learning Lab: a lesson with its live diagram." width="1600" height="1000" loading="lazy" /></div>
+              </div>
+              <figcaption>
+                <h3 data-from="left">Learning Lab</h3>
+                <p data-from="below">Change the YAML in a lesson and the diagram answers. Nothing you break here can hurt anything.</p>
+              </figcaption>
+            </figure>
           </div>
-          <div class="command glass">
-            <pre><code id="docker-command">docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:latest</code></pre>
-            <button class="action quiet small" type="button" data-copy="docker-command">Copy command</button>
-            <span class="command-status" role="status"></span>
+
+          <div class="scene beat hold" data-shot="helm" data-time="0 1">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="far">Open a chart and see what’s inside.</h2>
+                <p data-from="below">Behind one name there can be a whole stack of resources. Render it, and every one of them gets its place in the diagram.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/helm-100-wide-1920.avif 1920w, /welcome/still/helm-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/helm-100-wide-1280.webp" alt="One sheet of glass marked Chart has opened like a hand of cards into the resources behind it." width="1920" height="1080" loading="lazy" />
+              </picture>
+            </div>
+          </div>
+
+          <div class="scene screen flip pane" data-shot="helm" data-time="1">
+            <figure class="scene-stage">
+              <div class="glass" data-from="here">
+                <div class="window"><img data-tiles="helm" src="/welcome/app-helm.webp" srcset="/welcome/app-helm.webp 1600w, /welcome/app-helm-large.webp 3200w" sizes="(max-width: 760px) 100vw, min(74vw, 130vh)" alt="Helm Explorer: the release settings of a chart on the left, and its values file on the right." width="1600" height="1000" loading="lazy" /></div>
+              </div>
+              <figcaption>
+                <h3 data-from="right">Helm and Kustomize</h3>
+                <p data-from="below">Render a chart or an overlay with the optional local helper, then open the result as a diagram.</p>
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="scene beat hold" data-shot="cluster" data-time="0 1">
+            <div class="scene-stage">
+              <div class="beat-copy">
+                <h2 data-from="above">What you wrote, and what is running.</h2>
+                <p data-from="below">Your files stand above the water. The cluster is the reflection. Where the two don’t match, you see it.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="/welcome/still/cluster-100-wide-1920.avif 1920w, /welcome/still/cluster-100-wide-2560.avif 2560w" sizes="(max-width: 760px) 100vw, 58vw" />
+                <img class="beat-still" src="/welcome/still/cluster-100-wide-1280.webp" alt="Four towers beside still water. In the reflection one of them is shorter and marked in red." width="1920" height="1080" loading="lazy" />
+              </picture>
+            </div>
+          </div>
+
+          <div class="scene screen pane" data-shot="cluster" data-time="1">
+            <figure class="scene-stage">
+              <div class="glass" data-from="here">
+                <div class="window"><img data-tiles="cluster" src="/welcome/app-cluster.webp" srcset="/welcome/app-cluster.webp 1600w, /welcome/app-cluster-large.webp 3200w" sizes="(max-width: 760px) 100vw, min(74vw, 130vh)" alt="Cluster Explorer: resources seen in a live cluster, compared with the project files." width="1600" height="1000" loading="lazy" /></div>
+              </div>
+              <figcaption>
+                <h3 data-from="left">Cluster Explorer</h3>
+                <p data-from="below">Compare your files with a live cluster and see what has drifted. It uses the optional local helper, and only ever reads.</p>
+              </figcaption>
+            </figure>
           </div>
         </section>
 
-        <section class="questions pane" aria-labelledby="questions-title" data-shot="plate" data-time="1">
-          <h2 id="questions-title">Good to know</h2>
-          <div class="glass">
-            <details>
-              <summary>Do I need a Kubernetes cluster?</summary>
-              <p>No. k8scnvs reads files. Connecting a cluster is optional, needs the local helper, and is only for comparing it with your files.</p>
-            </details>
-            <details>
-              <summary>Can it change my cluster?</summary>
-              <p>No. The cluster connection can only read, and there is no deploy button anywhere in the app.</p>
-            </details>
-            <details>
-              <summary>What can I open?</summary>
-              <p>YAML files, whole folders and ZIP archives. Helm charts and Kustomize overlays need the optional local helper. Common Kubernetes 1.34 resources are checked against their official schemas.</p>
-            </details>
-            <details>
-              <summary>What does it cost?</summary>
-              <p>Nothing. k8scnvs is open source under AGPL-3.0. If that licence doesn’t suit your company, a <a href="https://github.com/kalyanreddy1009/k8scnvs/blob/main/COMMERCIAL-LICENSE.md">commercial licence</a> is available.</p>
-            </details>
+        <section class="scene privacy pane" id="privacy" aria-labelledby="privacy-title" data-shot="plate" data-time="1">
+          <div class="scene-stage">
+            <h2 id="privacy-title" data-from="far">Your files stay with you.</h2>
+            <dl>
+              <div class="glass" data-from="left">
+                <dt>No account</dt>
+                <dd>Nothing to sign up for, and k8scnvs doesn’t track you.</dd>
+              </div>
+              <div class="glass" data-from="above">
+                <dt>Work stays in your browser</dt>
+                <dd>Editing, checking, lessons and simulations all run on your computer.</dd>
+              </div>
+              <div class="glass" data-from="below">
+                <dt>Secrets stay hidden</dt>
+                <dd>Secret values are removed from diagrams and reports, and aren’t saved unless you choose to.</dd>
+              </div>
+              <div class="glass" data-from="right">
+                <dt>Cluster and AI are your choice</dt>
+                <dd>Both are off until you turn them on. AI asks before every request it sends.</dd>
+              </div>
+            </dl>
           </div>
         </section>
 
-        <section class="closing" aria-labelledby="closing-title" data-shot="journey" data-time="0.17">
-          <div class="beat-copy">
-            <h2 id="closing-title">Open a file and look.</h2>
-            <p>New here? A sample shop is already loaded, so there is something to explore right away.</p>
-            <div class="actions">
-              <a class="action" href="/">Open Studio</a>
+        <section class="scene run pane" id="run" aria-labelledby="run-title" data-shot="plate" data-time="1">
+          <div class="scene-stage">
+            <div>
+              <h2 id="run-title" data-from="left">One command to run it anywhere.</h2>
+              <p data-from="below">You need Docker. Then open <code>http://127.0.0.1:8080</code> in your browser.</p>
+            </div>
+            <div class="command glass" data-from="right">
+              <pre><code id="docker-command">docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:latest</code></pre>
+              <button class="action quiet small" type="button" data-copy="docker-command">Copy command</button>
+              <span class="command-status" role="status"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene questions pane" aria-labelledby="questions-title" data-shot="plate" data-time="1">
+          <div class="scene-stage">
+            <h2 id="questions-title" data-from="above">Good to know</h2>
+            <div class="glass" data-from="below">
+              <details name="questions">
+                <summary>Do I need a Kubernetes cluster?</summary>
+                <p>No. k8scnvs reads files. Connecting a cluster is optional, needs the local helper, and is only for comparing it with your files.</p>
+              </details>
+              <details name="questions">
+                <summary>Can it change my cluster?</summary>
+                <p>No. The cluster connection can only read, and there is no deploy button anywhere in the app.</p>
+              </details>
+              <details name="questions">
+                <summary>What can I open?</summary>
+                <p>YAML files, whole folders and ZIP archives. Helm charts and Kustomize overlays need the optional local helper. Common Kubernetes 1.34 resources are checked against their official schemas.</p>
+              </details>
+              <details name="questions">
+                <summary>What does it cost?</summary>
+                <p>Nothing. k8scnvs is open source under AGPL-3.0. If that licence doesn’t suit your company, a <a href="https://github.com/kalyanreddy1009/k8scnvs/blob/main/COMMERCIAL-LICENSE.md">commercial licence</a> is available.</p>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene closing" aria-labelledby="closing-title" data-shot="journey" data-time="0.17">
+          <div class="scene-stage">
+            <div class="beat-copy">
+              <h2 id="closing-title" data-from="far">Open a file and look.</h2>
+              <p data-from="left">New here? A sample shop is already loaded, so there is something to explore right away.</p>
+              <div class="actions" data-from="below">
+                <a class="action" href="/">Open Studio</a>
+              </div>
             </div>
           </div>
         </section>

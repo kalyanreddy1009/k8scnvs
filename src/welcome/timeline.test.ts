@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
-import { momentAt, positionAt, settle, textOpacity } from './timeline'
+import { momentAt, positionAt, settle } from './timeline'
 
 const beats = [
   { rest: 0, shot: 'journey', time: 0 },
@@ -21,6 +21,18 @@ describe('positionAt', () => {
     beats.forEach(({ rest }, index) => expect(positionAt(beats, rest)).toBeCloseTo(index))
     expect(positionAt(beats, 900)).toBeCloseTo(1)
     expect(positionAt(beats, 1200)).toBeCloseTo(1)
+  })
+
+  it('answers every step while a shot plays under words that stay', () => {
+    const playing = [{ rest: 0, shot: 'helm', time: 0, plays: true }, { rest: 1000, shot: 'helm', time: 1 }]
+    for (const scroll of [0, 100, 500, 900, 1000]) expect(positionAt(playing, scroll)).toBeCloseTo(scroll / 1000)
+  })
+
+  it('holds still from where the words arrive to where they leave, and moves right after that', () => {
+    const staying = [{ rest: 0, until: 400, shot: 'journey', time: 0 }, { rest: 1400, until: 1800, shot: 'journey', time: 1 }]
+    for (const scroll of [0, 200, 400]) expect(positionAt(staying, scroll)).toBe(0)
+    expect(positionAt(staying, 500)).toBeGreaterThan(0.02)
+    for (const scroll of [1400, 1600, 1800]) expect(positionAt(staying, scroll)).toBe(1)
   })
 
   it('only moves forward while scrolling down', () => {
@@ -71,14 +83,5 @@ describe('settle', () => {
   it('leaves a dissolve, and a shot that is still loading, where they are', () => {
     expect(settle(beats, 2.4, lastFrame)).toBe(2.4)
     expect(settle(beats, 0.4, () => undefined)).toBe(0.4)
-  })
-})
-
-describe('textOpacity', () => {
-  it('is full where the text is read, gone half a screen away, and the same in both directions', () => {
-    expect(textOpacity(0, 800)).toBe(1)
-    expect(textOpacity(200, 800)).toBe(1)
-    expect(textOpacity(400, 800)).toBe(0)
-    expect(textOpacity(-290, 800)).toBe(textOpacity(290, 800))
   })
 })

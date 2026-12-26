@@ -4,15 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { FilmPlate } from './FilmPlate'
 
 describe('FilmPlate', () => {
-  it('offers no srcset or sizes for a plate still, which exists in one width only', () => {
+  it('falls back to the smallest still, and fills the window unless told otherwise', () => {
     const { container } = render(<FilmPlate still="plate-000" />)
     const image = container.querySelector('img')!
-    expect(image.getAttribute('src')).toMatch(/\/welcome\/still\/plate-000-wide-1280\.avif$/)
-    expect(image.hasAttribute('srcset')).toBe(false)
-    expect(image.hasAttribute('sizes')).toBe(false)
+    expect(image.getAttribute('src')).toMatch(/\/welcome\/still\/plate-000-wide-1920\.avif$/)
+    expect(image.getAttribute('sizes')).toBe('100vw')
   })
 
-  it('offers the 1920 and 2560 pixel journey stills, and no wider', () => {
+  it('offers the 1920 and 2560 pixel stills, and no wider', () => {
     const { container } = render(<FilmPlate still="journey-036" sizes="50vw" />)
     const image = container.querySelector('img')!
     expect(image.getAttribute('srcset')).toMatch(

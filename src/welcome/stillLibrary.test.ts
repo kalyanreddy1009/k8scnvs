@@ -68,18 +68,19 @@ describe('StillLibrary.get', () => {
 
   it.each([
     [1280, 1920],
-    [1920, 1920],
-    [1921, 2560],
+    [1600, 1920],
+    [1601, 2560],
+    [1920, 2560],
     [2560, 2560],
     [7680, 2560],
-  ])('asks for the smallest width that covers a %i pixel canvas, which is %i', (canvasWidth, width) => {
+  ])('asks for the smallest width with a fifth more pixels than a canvas of %i, which is %i', (canvasWidth, width) => {
     makeLibrary().get(journeyStill, true, canvasWidth)
     expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}journey-036-wide-${width}.avif`, expect.anything())
   })
 
-  it('asks for the only width a moment has, however wide the canvas', () => {
+  it('asks for the largest width there is, however wide the canvas', () => {
     makeLibrary().get(helmStill, true, 3840)
-    expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}helm-100-wide-1280.avif`, expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}helm-100-wide-2560.avif`, expect.anything())
   })
 
   it('returns the picture once it has loaded, and says so once', async () => {
@@ -87,7 +88,7 @@ describe('StillLibrary.get', () => {
     const library = makeLibrary('wide', onReady)
     expect(library.get(journeyStill, true, 1920)).toBeUndefined()
     await flush()
-    expect(pictureOf(library.get(journeyStill, true, 1920))?.source).toBe(`${FOLDER}journey-036-wide-1920.avif`)
+    expect(pictureOf(library.get(journeyStill, true, 1920))?.source).toBe(`${FOLDER}journey-036-wide-2560.avif`)
     expect(onReady).toHaveBeenCalledTimes(1)
   })
 
@@ -108,7 +109,7 @@ describe('StillLibrary.get', () => {
     expect(library.get(helmStill, true, 1920)).toBeUndefined()
     expect(old.close).toHaveBeenCalledTimes(1)
     await flush()
-    expect(pictureOf(library.get(helmStill, true, 1920))?.source).toBe(`${FOLDER}helm-100-wide-1280.avif`)
+    expect(pictureOf(library.get(helmStill, true, 1920))?.source).toBe(`${FOLDER}helm-100-wide-2560.avif`)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 

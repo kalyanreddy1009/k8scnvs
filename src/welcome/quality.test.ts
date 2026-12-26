@@ -19,6 +19,25 @@ describe('Quality', () => {
     expect(quality.value).toBe(1)
   })
 
+  it('keeps every pixel on a fast screen that shows fifty pictures a second', () => {
+    const quality = new Quality()
+    run(quality, 120, 7, false)
+    expect(run(quality, 300, 20)).not.toContain(true)
+    expect(quality.value).toBe(1)
+  })
+
+  it('uses more of the pixels while the page rests than while it moves', () => {
+    const quality = new Quality()
+    expect(quality.atRest).toBe(1)
+    run(quality, 20, SLOW_STEP)
+    run(quality, 23, FULL_PACE)
+    expect(quality.value).toBe(0.75)
+    expect(quality.atRest).toBe(1)
+    run(quality, 20, SLOW_STEP)
+    expect(quality.atRest).toBeCloseTo(0.75)
+    expect(quality.value).toBeCloseTo(0.5625)
+  })
+
   it('does not lower the quality for good after one very short step, once normal steps resume', () => {
     const quality = new Quality()
     run(quality, 1, 5)

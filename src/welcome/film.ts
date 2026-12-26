@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { coveredShare, fadeWords, measurePage } from './passages'
-import type { PageLayout } from './passages'
+import { Flow } from './flow'
+import type { Bookmark } from './flow'
+import { Glide } from './glide'
+import { watchHand } from './hand'
 import { createProjector } from './projector'
 import type { Framing, Projector } from './projector'
 import { Quality } from './quality'
 import { Reel } from './reel'
 import { StillLibrary } from './stillLibrary'
 import { momentAt, positionAt, settle } from './timeline'
-import type { Moment } from './timeline'
+import type { Beat, Moment } from './timeline'
 
 /** Keep in step with the same query in welcome.css and welcome/index.html. */
 export const TALL_SCREEN = '(max-width: 760px), (max-aspect-ratio: 1/1)'
@@ -31,6 +33,15 @@ const ARRIVAL_SECONDS = 2.4
 /** A link that jumps further than this, in beats, cuts to the new scene instead of racing through the film. */
 const LONGEST_FOLLOW = 1.6
 const CUT_SECONDS = 1
+/** A link that jumps further than this, in screens, is not a journey. The new scene comes in from this close instead. */
+const LONGEST_GLIDE = 2.5
+const GLIDE_AFTER_JUMP = 0.7
+/** A finger already moves the page smoothly, so the scenes stay closer to it than to a mouse wheel. */
+const TOUCH_RESPONSE_SECONDS = 0.34
+/** The page has stopped when it has not moved for this long. */
+const STOPPED_MS = 140
+/** A scene that has been there for this long after that has been seen, so it stands ready to leave. */
+const SEEN_MS = 600
 /** While only mist and grain move, half the pictures a second are plenty. */
 const QUIET_FRAME_MS = 30
 /** After this long without a touch the mist and the grain rest too, so an open page does not keep a graphics card busy. */
@@ -45,6 +56,8 @@ export interface Film {
   setLive: (live: boolean) => void
   /** False when this computer shows the pictures without any movement of their own. */
   readonly canLive: boolean
+  /** Where the reader is, for a film that starts again in another layout. */
+  readonly bookmark: Bookmark | undefined
 }
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
@@ -60,7 +73,7 @@ const describe = ({ shot, frame, next }: Moment) =>
  * Ties the rendered film to the scroll position.
  * onFail is called when it cannot be shown, after everything here has stopped.
  */
-export function startFilm(root: HTMLElement, onFail: () => void): Film | undefined {
+export function startFilm(root: HTMLElement, onFail: () => void, mark?: Bookmark): Film | undefined {
   const stage = required<HTMLElement>(root, '.film-stage')
   const canvas = required<HTMLCanvasElement>(root, '.film-stage canvas')
   const tall = window.matchMedia(TALL_SCREEN).matches
@@ -75,9 +88,12 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
   const reels = new Map<string, Reel>()
   const stills = new StillLibrary(`${folder}still/`, layout, projector.widest, schedule)
   const listeners = new AbortController()
-  let page: PageLayout = { beats: [], passages: [], panes: [] }
+  const flow = new Flow(root, mark)
+  const glide = new Glide(window.matchMedia('(pointer: coarse)').matches ? TOUCH_RESPONSE_SECONDS : undefined)
+  let beats: Beat[] = []
   let live = projector.live
   let playing = false
+  let placed = false
   let target = 0
   let shown = 0
   let covered = 0
@@ -87,6 +103,10 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
   const quality = new Quality()
   /** When the last step was. Undefined after a pause, when the time since then says nothing. */
   let previous: number | undefined
+  let resting = true
+  let direction = 1
+  let lastScroll = window.scrollY
+  let stopping: ReturnType<typeof setTimeout> | undefined
   let lastDrawn = 0
   let lastTouched = performance.now()
   let request = 0
@@ -96,18 +116,30 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
   const lastFrame = (shot: string) => reels.get(shot)?.last
 
   function measure() {
-    page = measurePage(root, stage.clientHeight)
-    for (const { shot } of page.beats) {
+    beats = flow.measure(stage.clientWidth, stage.clientHeight)
+    // The scenes have only just found their places, so a link to one of them is followed again.
+    if (!placed && !mark) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    for (const { shot } of beats) {
       if (!reels.has(shot)) reels.set(shot, new Reel(`${folder}${shot}-${layout}${size}.bin`, follow))
     }
     follow()
     if (!playing) shown = target
+    // Places of another layout say nothing here, so there is no way to glide from them.
+    if (flow.rearranged) glide.jump(window.scrollY)
+    placed = true
+    present()
   }
 
-  /** As many pixels as the screen has, or fewer on a computer that cannot keep up. */
+  /** Moves the scenes to where the glide is, and lets the film step back behind what is being read. */
+  function present() {
+    covered = flow.show(glide.value, window.scrollY)
+    stage.style.setProperty('--dimness', flow.dimness.toFixed(3))
+  }
+
+  /** As many pixels as the screen has, or fewer while something moves on a computer that cannot keep up. */
   function fitCanvas() {
     const widest = Math.min(WIDEST_CANVAS, projector!.widest) / Math.max(stage.clientWidth, stage.clientHeight)
-    const density = Math.min(window.devicePixelRatio, widest) * quality.value
+    const density = Math.min(window.devicePixelRatio, widest) * (resting ? quality.atRest : quality.value)
     const width = Math.round(stage.clientWidth * density)
     const height = Math.round(stage.clientHeight * density)
     if (canvas.width === width && canvas.height === height) return
@@ -122,25 +154,65 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
     if (leaveOutFailedShots()) return
     // Also when nothing but the density changed: the window may have moved to another screen.
     fitCanvas()
-    const screen = stage.clientHeight
-    fadeWords(page.passages, window.scrollY, screen)
-    covered = coveredShare(page.panes, window.scrollY, screen)
-    stage.style.setProperty('--covered', covered.toFixed(3))
-    target = settle(page.beats, positionAt(page.beats, window.scrollY), lastFrame)
+    const away = window.scrollY - glide.value
+    if (placed && Math.abs(away) > LONGEST_GLIDE * stage.clientHeight) {
+      glide.jump(window.scrollY - Math.sign(away) * GLIDE_AFTER_JUMP * stage.clientHeight)
+    }
+    glide.aim(window.scrollY)
+    target = settle(beats, positionAt(beats, window.scrollY), lastFrame)
     fetchAround(target)
     wake()
   }
 
+  function onScroll() {
+    // Browsers round scroll positions, so less than a pixel is no movement.
+    if (Math.abs(window.scrollY - lastScroll) >= 1) direction = Math.sign(window.scrollY - lastScroll)
+    lastScroll = window.scrollY
+    follow()
+    waitForStop()
+  }
+
+  function waitForStop() {
+    clearTimeout(stopping)
+    stopping = setTimeout(finishScene, STOPPED_MS)
+  }
+
+  /**
+   * A page that stops between two scenes goes on to one of them. Nothing on the screen moves with the page, so only the
+   * scrollbar jumps. The scenes glide there from where they are.
+   */
+  function finishScene() {
+    if (isHeld()) return
+    const rest = flow.restNear(window.scrollY, direction)
+    if (rest === undefined) stopping = setTimeout(standReady, SEEN_MS)
+    else jumpTo(rest)
+  }
+
+  /**
+   * A scene stays for a while, so that someone who scrolls steadily can read it. For someone who has stopped to read it,
+   * that would only be a stretch in which nothing answers.
+   */
+  function standReady() {
+    const ready = isHeld() ? undefined : flow.standReady(window.scrollY, direction)
+    if (ready !== undefined) jumpTo(ready)
+  }
+
+  /** The reader is still going the way they were, also when this jumps back. */
+  function jumpTo(top: number) {
+    lastScroll = top
+    window.scrollTo({ top, behavior: 'instant' })
+  }
+
   /** The film goes on without a shot that cannot be loaded, but not without the one it opens with. Returns true when it ended. */
   function leaveOutFailedShots(): boolean {
-    const opening = page.beats[0] && reels.get(page.beats[0].shot)
+    const opening = beats[0] && reels.get(beats[0].shot)
     if (opening?.failure) {
       fail(opening.failure)
       return true
     }
-    const beats = page.beats.filter(({ shot }) => !reels.get(shot)?.failure)
-    if (beats.length < page.beats.length) {
-      page = { ...page, beats }
+    const loaded = beats.filter(({ shot }) => !reels.get(shot)?.failure)
+    if (loaded.length < beats.length) {
+      beats = loaded
       // The places in the film are numbered anew.
       shown = positionAt(beats, window.scrollY)
     }
@@ -154,7 +226,7 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
 
   /** The shots on screen and the next one load. The others free their memory. */
   function fetchAround(position: number) {
-    const near = new Set(page.beats.slice(Math.max(0, Math.floor(position) - 1), Math.ceil(position) + 3).map(({ shot }) => shot))
+    const near = new Set(beats.slice(Math.max(0, Math.floor(position) - 1), Math.ceil(position) + 3).map(({ shot }) => shot))
     for (const [shot, reel] of reels) {
       if (near.has(shot)) reel.load()
       else reel.rest()
@@ -173,6 +245,9 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
     const time = Math.min(LONGEST_STEP_SECONDS, (passed ?? FIRST_STEP_MS) / 1000)
     const drewLast = previous !== undefined && previous === lastDrawn
     previous = now
+    if (!glide.resting) glide.step(time)
+    // The page can also move under a glide that rests, when a scene is held back by a fast scroll.
+    present()
     if (Math.abs(target - shown) > LONGEST_FOLLOW) cutTo(target, now)
     // Based on elapsed time, so it feels the same on a 60 Hz and a 144 Hz screen.
     shown += (target - shown) * (1 - Math.exp(-FOLLOW_RATE * time))
@@ -181,8 +256,12 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
     if (Math.abs(covered - blur) < 0.004) blur = covered
     const drifting = live && now - lastTouched < IDLE_MS
     if (drifting) seconds += time
-    const moving = shown !== target || blur !== covered
-    if (playing && projector!.live && passed !== undefined && quality.step(passed, drewLast)) fitCanvas()
+    const moving = shown !== target || blur !== covered || !glide.resting
+    const paced = playing && moving && projector!.live && passed !== undefined && quality.step(passed, drewLast)
+    if (paced || resting === moving) {
+      resting = !moving
+      fitCanvas()
+    }
 
     // Only while the mist drifts, because then there is another step, and with it another chance to draw.
     const skip = drifting && !moving && now - lastDrawn < QUIET_FRAME_MS
@@ -199,15 +278,15 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
 
   /** Draws the moment. Returns whether something in it is still changing. */
   function draw(now: number, time: number): boolean {
-    const moment = momentAt(page.beats, shown, lastFrame)
+    const moment = momentAt(beats, shown, lastFrame)
     const reel = moment && reels.get(moment.shot)
     if (!moment || !reel) return false
     const pictures = reel.at(moment.frame)
     const next = moment.next && reels.get(moment.next.shot)?.at(moment.next.frame)
     // The reel says when there is something to show.
     if (!pictures) return false
-    const resting = shown === target && !moment.next
-    const still = resting ? stills.get(page.beats[Math.round(shown)]!, Math.abs(shown - Math.round(shown)) < ARRIVED, canvas.width) : undefined
+    const arrived = shown === target && !moment.next
+    const still = arrived ? stills.get(beats[Math.round(shown)]!, Math.abs(shown - Math.round(shown)) < ARRIVED, canvas.width) : undefined
     sharpness = still ? Math.min(1, sharpness + time * SHARPEN_PER_SECOND) : 0
     const arrival = Math.min(1, (now - arrivalStart) / 1000 / arrivalSeconds)
     projector!.draw({
@@ -237,6 +316,7 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
 
   function stop() {
     listeners.abort()
+    clearTimeout(stopping)
     resize.disconnect()
     cancelAnimationFrame(request)
     for (const reel of reels.values()) reel.close()
@@ -244,7 +324,8 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
     projector!.close()
     root.classList.remove('is-playing')
     delete root.dataset.moment
-    for (const { copy } of page.passages) copy.style.removeProperty('opacity')
+    flow.stop()
+    stage.style.removeProperty('--dimness')
   }
 
   const resize = new ResizeObserver(() => {
@@ -254,9 +335,20 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
   })
   resize.observe(root)
   resize.observe(stage)
-  window.addEventListener('scroll', follow, { passive: true, signal: listeners.signal })
-  // A window that moves to a sharper screen keeps its size, so the observer above does not notice.
-  window.addEventListener('resize', follow, { passive: true, signal: listeners.signal })
+  // A font that arrives late or larger text changes what fits, but not the size of a scene.
+  for (const content of root.querySelectorAll('.scene-stage > *')) resize.observe(content)
+  const isHeld = watchHand(waitForStop, listeners.signal)
+  window.addEventListener('scroll', onScroll, { passive: true, signal: listeners.signal })
+  // A shorter page moves the scroll position. This comes before the scroll event for that, so the reader's place is not
+  // read from the new position and the old scenes. A window that only moves to a sharper screen, or a phone that hides
+  // its toolbar, leaves the scenes where they are.
+  window.addEventListener('resize', () => (flow.measured(stage.clientWidth, stage.clientHeight) ? follow() : measure()), { passive: true, signal: listeners.signal })
+  // An answer that opens may need more room than one screen has. The page is an ordinary one then, and shows the answer.
+  root.addEventListener('toggle', ({ target }) => {
+    measure()
+    if (root.classList.contains('is-flowing') || !(target instanceof HTMLDetailsElement) || !target.open) return
+    target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, { capture: true, signal: listeners.signal })
   window.addEventListener('pointermove', () => {
     if (live) wake()
   }, { passive: true, signal: listeners.signal })
@@ -264,6 +356,9 @@ export function startFilm(root: HTMLElement, onFail: () => void): Film | undefin
   return {
     stop,
     canLive: projector.live,
+    get bookmark() {
+      return flow.bookmark
+    },
     setLive(wanted) {
       live = wanted && projector.live
       wake()

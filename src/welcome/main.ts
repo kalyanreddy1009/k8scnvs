@@ -32,8 +32,9 @@ function connectFilm(root: HTMLElement, button: HTMLButtonElement): void {
     describeButton()
   }
   function restart() {
+    const mark = film?.bookmark
     film?.stop()
-    film = failed || reducedMotion.matches ? undefined : startFilm(root, fail)
+    film = failed || reducedMotion.matches ? undefined : startFilm(root, fail, mark)
     film?.setLive(live)
     describeButton()
   }

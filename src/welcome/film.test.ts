@@ -10,7 +10,12 @@ const world = vi.hoisted(() => ({
   failing: new Set<string>(),
   reels: new Map<string, unknown>(),
   projector: undefined as unknown,
-  layout: { beats: [] as unknown[], passages: [] as unknown[], panes: [] as unknown[] },
+  beats: [] as unknown[],
+  rest: undefined as number | undefined,
+  ready: undefined as number | undefined,
+  measured: false,
+  rearranged: true,
+  flow: undefined as unknown,
 }))
 
 vi.mock('./projector', () => ({
@@ -42,10 +47,35 @@ vi.mock('./reel', () => {
   return { Reel: FakeReel }
 })
 
-vi.mock('./passages', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>()
-  return { ...actual, measurePage: vi.fn(() => world.layout) }
-})
+vi.mock('./flow', () => ({
+  /** The scenes themselves have their own tests. This one only says where the moments of the film are. */
+  Flow: class {
+    bookmark = { scene: 1, share: 0.5 }
+    dimness = 0.4
+    get rearranged() {
+      return world.rearranged
+    }
+
+    measure = vi.fn(() => world.beats)
+    show = vi.fn(() => 0)
+    restNear = vi.fn(() => world.rest)
+    standReady = vi.fn(() => world.ready)
+    measured = vi.fn(() => world.measured)
+    stop = vi.fn()
+
+    constructor() {
+      world.flow = this
+    }
+  },
+}))
+
+interface FakeFlow {
+  measure: ReturnType<typeof vi.fn>
+  show: ReturnType<typeof vi.fn>
+  restNear: ReturnType<typeof vi.fn>
+  standReady: ReturnType<typeof vi.fn>
+  stop: ReturnType<typeof vi.fn>
+}
 
 interface FakeReel {
   shot: string
@@ -73,6 +103,9 @@ interface DrawnView {
 
 const reelOf = (shot: string) => world.reels.get(shot) as FakeReel
 const projectorOf = () => world.projector as FakeProjector
+const flowOf = () => world.flow as FakeFlow
+/** Where the scenes were told to be, one number for each step. */
+const glided = () => flowOf().show.mock.calls.map(([place]) => place as number)
 const frames = () => projectorOf().draw.mock.calls.map(([view]) => view as DrawnView)
 const SHOTS = ['journey', 'helm', 'learn']
 
@@ -117,12 +150,12 @@ const beat = (shot: string, rest: number, still = false) => ({ rest, shot, time:
 
 /** Three chapters, one after another. Only the first has no still picture. */
 function threeShots() {
-  world.layout = { beats: [beat('journey', 0), beat('helm', 1000), beat('learn', 2000)], passages: [], panes: [] }
+  world.beats = [beat('journey', 0), beat('helm', 1000), beat('learn', 2000)]
 }
 
 /** One moment with a still picture, which only a page at rest can show. */
 function withStill() {
-  world.layout = { beats: [beat('journey', 0, true)], passages: [], panes: [] }
+  world.beats = [beat('journey', 0, true)]
 }
 
 let root: HTMLElement
@@ -136,6 +169,10 @@ beforeEach(() => {
   world.failing = new Set()
   world.reels = new Map()
   world.projector = undefined
+  world.rest = undefined
+  world.ready = undefined
+  world.measured = false
+  world.rearranged = true
   resizeObservers.length = 0
   vi.clearAllMocks()
   threeShots()
@@ -312,6 +349,167 @@ describe('startFilm', () => {
     expect(resizeObservers[0]!.disconnect).toHaveBeenCalled()
     expect(queue).toHaveLength(0)
     warn.mockRestore()
+  })
+
+  it('moves the scenes smoothly to the place the page has jumped to, and stops there exactly', () => {
+    start()
+    runFor(100)
+    window.scrollY = 300
+    window.dispatchEvent(new Event('scroll'))
+    flowOf().show.mockClear()
+    runFor(3000)
+    const places = glided()
+    expect(places[0]).toBeGreaterThan(0)
+    expect(places[0]).toBeLessThan(30)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+    expect(places.at(-1)).toBe(300)
+  })
+
+  it('comes in from nearby after a link that jumps far, from the side it came from', () => {
+    start()
+    runFor(100)
+    window.scrollY = 5000
+    window.dispatchEvent(new Event('scroll'))
+    flowOf().show.mockClear()
+    advance(16)
+    expect(glided()[0]).toBeGreaterThan(5000 - 0.7 * 800)
+    expect(glided()[0]).toBeLessThan(5000)
+  })
+
+  describe('when the page stops between two scenes', () => {
+    const scrollTo = vi.fn()
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      vi.stubGlobal('scrollTo', scrollTo)
+      scrollTo.mockClear()
+      world.rest = 500
+      start()
+      window.scrollY = 300
+      window.dispatchEvent(new Event('scroll'))
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('goes on to one of them, once, in the direction it was going', () => {
+      vi.advanceTimersByTime(100)
+      expect(scrollTo).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(100)
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 500, behavior: 'instant' })
+      expect(flowOf().restNear).toHaveBeenLastCalledWith(300, 1)
+    })
+
+    it('stands ready a moment after the scene is there, and still knows where the reader was going', () => {
+      world.rest = undefined
+      world.ready = 390
+      vi.advanceTimersByTime(700)
+      expect(scrollTo).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(100)
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 390, behavior: 'instant' })
+      window.scrollY = 390
+      window.dispatchEvent(new Event('scroll'))
+      window.scrollY = 380
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(200)
+      expect(flowOf().restNear).toHaveBeenLastCalledWith(380, -1)
+    })
+
+    it('does not take its own jump back for a change of direction', () => {
+      world.rest = 290
+      vi.advanceTimersByTime(200)
+      window.scrollY = 290
+      window.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(200)
+      expect(flowOf().restNear).toHaveBeenLastCalledWith(290, 1)
+    })
+
+    it.each([
+      ['finger', new Event('touchstart'), Object.assign(new Event('touchend'), { touches: [] })],
+      ['mouse button', new MouseEvent('mousedown'), new MouseEvent('mousemove', { buttons: 0 })],
+    ])('waits until the %s that holds it lets go', (_hand, press, release) => {
+      window.dispatchEvent(press)
+      vi.advanceTimersByTime(1000)
+      expect(scrollTo).not.toHaveBeenCalled()
+      window.dispatchEvent(release)
+      vi.advanceTimersByTime(200)
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing any more once the film has stopped', () => {
+      films.at(-1)!.stop()
+      vi.advanceTimersByTime(1000)
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+  })
+
+  it.each([[true, 5], [false, 0]])('when the scenes have other places is %s, they are at place %i right away', (rearranged, place) => {
+    start()
+    runUntilIdle()
+    world.rearranged = rearranged
+    flowOf().measure.mockImplementation(() => {
+      window.scrollY = 5
+      return world.beats
+    })
+    resizeObservers[0]!.callback()
+    expect(glided().at(-1)).toBe(place)
+  })
+
+  it.each([[false, 1], [true, 0]])('when the page still flows is %s, it moves %i times to an answer that opens', (flowing, times) => {
+    root.insertAdjacentHTML('beforeend', '<details open><summary>What?</summary>This.</details>')
+    start()
+    root.classList.toggle('is-flowing', flowing)
+    const answer = root.querySelector('details')!
+    answer.scrollIntoView = vi.fn()
+    answer.dispatchEvent(new Event('toggle'))
+    expect(answer.scrollIntoView).toHaveBeenCalledTimes(times)
+  })
+
+  it('measures the scenes again before it looks at a scroll position that a smaller window has moved', () => {
+    start()
+    runUntilIdle()
+    const { measure, show } = flowOf()
+    measure.mockClear()
+    show.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    expect(measure).toHaveBeenCalledTimes(1)
+    expect(measure.mock.invocationCallOrder[0]).toBeLessThan(show.mock.invocationCallOrder[0]!)
+  })
+
+  it('leaves the scenes where they are when only the toolbar of a phone comes or goes', () => {
+    start()
+    world.measured = true
+    flowOf().measure.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    expect(flowOf().measure).not.toHaveBeenCalled()
+  })
+
+  it('dims the film as far as the scenes say, and takes that back when it stops', () => {
+    const { film } = start()
+    expect(stage.style.getPropertyValue('--dimness')).toBe('0.400')
+    film.stop()
+    expect(stage.style.getPropertyValue('--dimness')).toBe('')
+    expect(flowOf().stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws with fewer pixels only while something moves on a slow computer', () => {
+    const { film } = start()
+    const canvas = root.querySelector('canvas')!
+    runFor(3000, 40)
+    const full = canvas.width
+    for (let scroll = 100; scroll <= 1000; scroll += 25) {
+      window.scrollY = scroll
+      window.dispatchEvent(new Event('scroll'))
+      advance(40)
+    }
+    expect(canvas.width).toBe(full * 0.75)
+    film.setLive(false)
+    runUntilIdle(16)
+    expect(canvas.width).toBe(full)
+  })
+
+  it('says where the reader is, for the film that takes over in another layout', () => {
+    expect(start().film.bookmark).toEqual({ scene: 1, share: 0.5 })
   })
 
   it('stop() leaves no animation, closes the reels and projector, and later scrolling does nothing', () => {

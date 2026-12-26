@@ -2,6 +2,9 @@
 import type { Beat } from './timeline'
 import { stillWidths } from './stillWidths'
 
+/** A picture with somewhat more pixels than the canvas looks sharper than one with exactly as many. */
+const SPARE = 1.2
+
 /** The name of the still for a beat, as pack.py writes it. */
 export function stillName({ shot, time }: Pick<Beat, 'shot' | 'time'>): string {
   return `${shot}-${String(Math.round(time * 100)).padStart(3, '0')}`
@@ -33,7 +36,7 @@ export class StillLibrary {
     if (!exactlyThere || !beat.still) return undefined
     // There are no tall stills for phones: the moving pictures already have about as many pixels as their screens.
     const widths = this.#layout === 'wide' ? stillWidths(beat.shot).filter((width) => width <= this.#widest) : []
-    const width = widths.find((candidate) => candidate >= canvasWidth) ?? widths.at(-1)
+    const width = widths.find((candidate) => candidate >= canvasWidth * SPARE) ?? widths.at(-1)
     if (!width) return undefined
     const url = `${this.#folder}${stillName(beat)}-${this.#layout}-${width}.avif`
     if (url !== this.#url) void this.#load(url)

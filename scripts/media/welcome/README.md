@@ -42,7 +42,9 @@ blender -b --python film.py -- --shot plate --layout wide --times 0,0.5,1 --widt
 ```
 
 Then grade, encode and pack. The last command writes to the repository's `public/welcome` folder.
-A still is only written in widths its picture really has. The stills in the repository are 2560 pixels wide for the journey and 1280 for the other shots. The ten stills on the welcome page also get a WebP copy, for browsers that cannot read AVIF. After packing wider ones:
+A still is only written in widths its picture really has. The ten stills on the welcome page also get a WebP copy, for browsers that cannot read AVIF.
+
+The pictures in the repository now are not full renders yet. They were rendered smaller, mostly 1280 pixels wide, and enlarged to 2560 (1080 for the tall ones) with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN). Some frames between two renders were made with [RIFE](https://github.com/hzwer/Practical-RIFE). The letters on the glass were then drawn again from the scene itself, so they are exact. Full renders from `film.py` can replace them shot by shot. After packing stills in other widths:
 
 - Remove the old files of the same moment from `public/welcome/still`.
 - Update the list in `src/welcome/stillWidths.ts`. A test compares it with the folder.

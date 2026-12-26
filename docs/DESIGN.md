@@ -212,7 +212,7 @@ The full contract, including usage rules and every component pattern, is in [DES
 | Grid and radius | 4 px base grid (`--space-1` to `--space-6`); radius 6 px controls, 8 px nodes, 10 px panels, 4 px badges |
 | Layout | 56 px top bar, about 232 px explorer, flexible centre, about 320 px inspector shown only on selection |
 | Fonts | Geist Variable for UI and JetBrains Mono Variable for YAML and identifiers, bundled locally with system fallbacks |
-| Motion | 120 to 160 ms ease-out for controls, `transform` and `opacity` only. Motion explains a change, plays once, and is off under reduced motion: cards rise, new links draw, the canvas turns red haze while there are errors, and the Studio cross-fades from the welcome page. No animated fake traffic |
+| Motion | 120 to 160 ms ease-out for controls, `transform` and `opacity` only. Motion explains a change, plays once, and is off under reduced motion: cards rise, new links draw, the canvas turns red haze while there are errors, and the Studio cross-fades from the welcome page. On the welcome page, scrolling moves scenes in and out in place. No animated fake traffic |
 
 Colour tokens, as specified in the design system:
 
