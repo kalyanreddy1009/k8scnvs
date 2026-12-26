@@ -161,6 +161,12 @@
   background: var(--canvas);
 }
 
+/* The canvas colour is painted underneath, so React Flow lets the weather show through. */
+.graph-canvas .react-flow {
+  --xy-background-color: transparent;
+  background: transparent;
+}
+
 .react-flow {
   --xy-background-color: var(--canvas);
   --xy-node-background-color: var(--surface-raised);
@@ -440,8 +446,9 @@
   stroke-dasharray: 2 4;
 }
 
+/* Links are cyan already, so a chosen one takes the colour of the text instead. */
 .resource-edge.selected {
-  stroke: var(--selection);
+  stroke: var(--text);
   stroke-width: 2.5;
 }
 
@@ -514,10 +521,11 @@
 /* Panels that float over the diagram. */
 .canvas-controls,
 .graph-legend {
-  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  background: var(--glass);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-edge);
   border-radius: var(--radius-panel);
-  backdrop-filter: blur(12px);
+  backdrop-filter: var(--glass-blur);
 }
 
 .canvas-controls-panel,
@@ -647,20 +655,15 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .canvas-controls,
-  .graph-legend {
-    background: var(--surface-raised);
-    backdrop-filter: none;
-  }
-}
-
 .graph-minimap {
   width: 120px !important;
   height: 72px !important;
   overflow: hidden;
+  background: var(--glass);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-edge);
   border-radius: 8px;
+  backdrop-filter: var(--glass-blur);
 }
 
 .graph-minimap .react-flow__minimap-svg {
@@ -676,10 +679,12 @@
   top: 16px;
   padding: 9px 12px;
   color: var(--secondary);
-  background: var(--surface-raised);
+  background: var(--glass);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-edge);
   border-radius: var(--radius-control);
   font-size: 12px;
+  backdrop-filter: var(--glass-blur);
   transform: translateX(-50%);
 }
 
@@ -697,7 +702,22 @@
   text-align: center;
   background: var(--canvas);
   border: 0;
+  backdrop-filter: none;
   transform: none;
+}
+
+/* The film behind an empty project is kept low enough for the words over it. */
+.explicit-state > .film-plate {
+  opacity: 0.16;
+  mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 20%, transparent 100%);
+}
+
+:root[data-theme="light"] .explicit-state > .film-plate {
+  opacity: 0.1;
+}
+
+.explicit-state > :not(.film-plate) {
+  position: relative;
 }
 
 /* Direct text only: a button brings its own colours. */

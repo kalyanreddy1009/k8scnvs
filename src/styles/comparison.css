@@ -25,6 +25,38 @@
   --status: var(--error);
   border-style: dashed;
   box-shadow: none;
+  opacity: 0.85;
+}
+
+/*
+ * A removed card starts a little high and at full strength, then settles back to how it rests. The wrapper moves, so
+ * that the handles its links are measured from move with it.
+ */
+.react-flow__node.leaving {
+  animation: card-sink 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.react-flow__node.leaving > .render-diff-node {
+  animation: card-dim 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes card-sink {
+  from {
+    translate: 0 -6px;
+  }
+}
+
+@keyframes card-dim {
+  from {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.leaving,
+  .react-flow__node.leaving > .render-diff-node {
+    animation: none;
+  }
 }
 
 /* Secondary text loses too much contrast on the tints. */

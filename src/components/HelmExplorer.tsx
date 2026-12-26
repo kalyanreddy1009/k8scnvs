@@ -308,6 +308,7 @@ export function HelmExplorer({ theme, onOpenArchitecture }: {
       {helperState === 'unavailable' && (
         <HelperSetup
           title="Turn on the render helper"
+          still="helm-100"
           status="Local rendering helper is unavailable. Start k8scnvs with the helper enabled."
           summary="Helm and Kustomize are Go libraries, so a small helper on your machine runs them. You can already import a chart below and read its files."
           benefits={[

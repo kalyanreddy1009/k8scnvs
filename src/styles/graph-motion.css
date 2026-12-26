@@ -1,0 +1,146 @@
+/* Faint weather between the canvas colour and the diagram. Strengths are chosen so text on it keeps 4.5:1. */
+.canvas-atmosphere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The mask and blend sit on each still: on the box they would stop the light theme blending with the canvas. */
+.canvas-atmosphere .film-plate {
+  opacity: 0;
+  mask-image: radial-gradient(ellipse 80% 90% at 50% 20%, #000 30%, transparent 100%);
+  transition: opacity 900ms ease;
+}
+
+.canvas-atmosphere[data-weather="calm"] .weather-calm {
+  opacity: 0.11;
+}
+
+.canvas-atmosphere[data-weather="fault"] .weather-fault {
+  opacity: 0.17;
+}
+
+/* The red still is added with the first error, and fades in like any later one. */
+@starting-style {
+  .canvas-atmosphere[data-weather="fault"] .weather-fault {
+    opacity: 0;
+  }
+}
+
+/* The film is dark. Its shadows are lifted here, or they would grey a light canvas and the text on it. */
+:root[data-theme="light"] :is(.canvas-atmosphere, .explicit-state) .film-plate {
+  filter: contrast(0.2) brightness(1.8);
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme="light"] .canvas-atmosphere[data-weather="calm"] .weather-calm {
+  opacity: 0.1;
+}
+
+:root[data-theme="light"] .canvas-atmosphere[data-weather="fault"] .weather-fault {
+  opacity: 0.13;
+}
+
+/*
+ * A card that is new rises into place. The whole wrapper moves, by `translate`, because React Flow measures where the
+ * handles sit inside it: moving the card alone would leave its links and arrowheads behind. `transform` stays React
+ * Flow's. Without the animation the card is simply there.
+ */
+.react-flow__node.arriving {
+  animation: card-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: min(var(--order, 0) * 28ms, 420ms);
+}
+
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* A new link draws itself once, then one glint of light runs along it. */
+.edge-draw {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 28;
+  stroke-dasharray: 1;
+  animation: edge-draw 700ms ease-out backwards;
+  animation-delay: min(var(--order, 0) * 28ms, 420ms);
+}
+
+.edge-pulse {
+  fill: none;
+  stroke: var(--selection);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.16 2;
+  opacity: 0;
+  pointer-events: none;
+  animation: edge-pulse 600ms ease-in-out backwards;
+  animation-delay: calc(700ms + min(var(--order, 0) * 28ms, 420ms));
+}
+
+.edge-pulse.dimmed {
+  visibility: hidden;
+}
+
+@keyframes edge-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes edge-pulse {
+  from {
+    stroke-dashoffset: 0.16;
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 0.9;
+  }
+
+  to {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+/* A delay would hold a card invisible, so reduced motion drops the animations altogether. */
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.arriving,
+  .edge-draw,
+  .edge-pulse {
+    animation: none;
+  }
+}
+
+/* A line of light along the lower edge says the work is still going on. */
+.graph-state:not(.explicit-state) {
+  overflow: hidden;
+}
+
+.graph-state:not(.explicit-state)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--selection), transparent);
+  transform: translateX(-100%);
+  animation: state-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes state-sweep {
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-state:not(.explicit-state)::after {
+    transform: translateX(75%);
+    animation: none;
+  }
+}

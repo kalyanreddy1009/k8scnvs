@@ -6,7 +6,7 @@ k8scnvs is a **local-first Kubernetes architecture workbench**, not a dashboard 
 
 - **Graph first:** the graph receives the largest area and strongest contrast. Editor, inspector, and diagnostics use quieter surfaces and hairline separators; do not turn every section into an equal-emphasis card.
 - **Dense, not cramped:** use short labels, aligned values, and progressive disclosure without hiding provenance or diagnostics.
-- **Instrument, not spectacle:** no illustrations, glassmorphism, gradients, glow, decorative shadows, or animated fake traffic.
+- **Instrument, not spectacle:** atmosphere appears in a few places only, as described in section 3. Glass is for things that float. No decorative shadows, and no animated fake traffic.
 - **Semantics before decoration:** resource category colours are stable. Shape, icon, and words carry the same meaning as colour.
 - **Desktop-first, narrower-width usable:** keep a usable graph and reachable editing, inspection, and diagnostic controls rather than shrinking the whole workbench.
 
@@ -29,57 +29,80 @@ The stylesheets do not define spacing tokens. Use multiples of 4px, as the exist
 
 The tokens are defined in `src/styles/tokens.css`. Dark is the default. The light theme is set by `data-theme="light"` on the root element. Components must use these tokens rather than one-off hex values.
 
+Dark surfaces are a cool near-black. The theme colour is the ice cyan of the links in the logo. The main action and the selection use it (`--action` and `--selection`). In the light theme the same roles are a deep teal. `--selection` is a little darker than `--action` there, because it also colours small text. Links on the canvas are cyan too, so a selected link takes the text colour and a thicker line. Errors, warnings and healthy states keep their own colours.
+
 ```css
 :root {
-  --canvas: #08090a;
-  --surface: #111318;
-  --surface-raised: #191c22;
-  --surface-hover: #20242c;
-  --editor: #0d0f12;
-  --text: #f4f5f7;
-  --text-soft: #d9dde3;
-  --secondary: #9aa2af;
-  --muted: #8792a3;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.13);
-  --selection: #879be0;
-  --selection-soft: rgba(113, 132, 204, 0.16);
+  --font-sans: "Geist Variable", "Geist", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", monospace;
+  --canvas: #080b0d;
+  --surface: #0f1316;
+  --surface-raised: #171c20;
+  --surface-hover: #20272b;
+  --editor: #0b0e10;
+  --text: #f3f1ec;
+  --text-soft: #d6dbdb;
+  --secondary: #a0a9ac;
+  --muted: #919b9f;
+  --border: rgba(226, 244, 248, 0.075);
+  --border-strong: rgba(226, 244, 248, 0.14);
+  --selection: #8fe6f2;
+  --selection-soft: rgba(143, 230, 242, 0.12);
+  /* The main button, in the ice cyan of the links in the logo. */
+  --action: #8fe6f2;
+  --action-hover: #b8f1f9;
+  --action-text: #071a1e;
+  /* Panes that float over the diagram, and only those. */
+  --glass: rgba(15, 19, 22, 0.62);
+  --glass-edge: rgba(226, 244, 248, 0.2);
+  --glass-blur: blur(20px) saturate(140%);
   --error: #e78383;
   --warning: #d7b85c;
   --info: #7fa8d8;
   --added: #5fb48d;
-  --minimap-mask: rgba(8, 9, 10, 0.72);
-  --minimap-background: #111318;
-  --graph-dot: #30353e;
+  --minimap-mask: rgba(8, 11, 13, 0.72);
+  --minimap-background: #0f1316;
+  --graph-dot: #2f373b;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --shadow-node: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 12px rgb(0 0 0 / 18%);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 24%), 0 16px 40px rgb(0 0 0 / 38%);
   --tint: 18%;
-  --mark-service: #55c4d8;
-  --mark-workload: #6f9ff8;
+  --rail-width: 72px;
+  --brand-accent: #8fe6f2;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="light"] {
-  --canvas: #eeefec;
-  --surface: #f7f7f4;
+  --canvas: #edf1f1;
+  --surface: #f6f9f9;
   --surface-raised: #ffffff;
-  --surface-hover: #eceeea;
-  --editor: #fafaf8;
-  --text: #24272c;
-  --text-soft: #373c44;
-  --secondary: #5f6875;
-  --muted: #68717d;
-  --border: rgba(20, 25, 32, 0.11);
-  --border-strong: rgba(20, 25, 32, 0.2);
-  --selection: #536bb5;
-  --selection-soft: rgba(83, 107, 181, 0.12);
+  --surface-hover: #e7eded;
+  --editor: #f9fbfb;
+  --text: #1f272b;
+  --text-soft: #333c42;
+  --secondary: #525c62;
+  --muted: #5b666c;
+  --border: rgba(14, 40, 48, 0.12);
+  --border-strong: rgba(14, 40, 48, 0.21);
+  --selection: #0b7184;
+  --selection-soft: rgba(14, 127, 148, 0.1);
+  --action: #0e7f94;
+  --action-hover: #0b6d80;
+  --action-text: #ffffff;
+  --glass: rgba(249, 251, 251, 0.7);
+  --glass-edge: rgba(255, 255, 255, 0.9);
   --error: #b54343;
   --warning: #866313;
   --info: #426d9e;
-  --added: #2c7a56;
-  --minimap-mask: rgba(247, 247, 244, 0.72);
-  --minimap-background: #f7f7f4;
-  --graph-dot: #c9ccc7;
+  --added: #297451;
+  --minimap-mask: rgba(246, 249, 249, 0.72);
+  --minimap-background: #f6f9f9;
+  --graph-dot: #c3cbcb;
+  --shadow-node: 0 1px 2px rgb(20 25 32 / 8%), 0 4px 12px rgb(20 25 32 / 6%);
+  --shadow-pop: 0 2px 6px rgb(20 25 32 / 10%), 0 16px 40px rgb(20 25 32 / 18%);
   --tint: 12%;
-  --mark-service: #0b8ea2;
-  --mark-workload: #2468b4;
+  --brand-accent: #0e7f94;
 }
 ```
 
@@ -89,6 +112,13 @@ Other tokens in the same file:
 - Radius: `--radius-control` (6px) and `--radius-panel` (10px).
 - Motion: `--ease-out` is `cubic-bezier(0.2, 0.8, 0.2, 1)`.
 - Fonts: `--font-sans` and `--font-mono` (see section 4).
+- Glass: `--glass`, `--glass-edge` and `--glass-blur`. See the glass rule below.
+
+Usage rules for the new tokens:
+
+- **Action:** `--action` with `--action-text` is the one main button on a screen. Hover uses `--action-hover`.
+- **Glass** is only for things that float: menus, the command palette, the canvas toolbars and legend, and the welcome page header and panels. It is never behind the editor, the diagnostics list, the inspector or form fields. With `prefers-contrast: more` or `prefers-reduced-transparency: reduce`, glass becomes solid `--surface-raised`.
+- **Atmosphere** is faint film stills, and only in these places: behind the diagram (opacity 0.11 in dark and 0.10 in light, and 0.17 and 0.13 while the project has errors), in empty and start panels, in the About header, and on the welcome page. Never behind the editor, the diagnostics list, the inspector or form fields. Text on any of these keeps 4.5:1 contrast.
 
 Usage rules:
 
@@ -148,7 +178,7 @@ Use Geist for interface text. Use JetBrains Mono for YAML, resource names, `apiV
 | Resize bar | Drag to resize, or use the arrow keys, Home and End. Double-click resets. |
 | Dialog | Modal, with a title, a close button labelled with its name, and focus returned to the opener when it closes. |
 | Focus | A visible outline on buttons, links, inputs, selects and summaries when focused with the keyboard. Do not remove it. |
-| Empty state | Centred in its region, with a short title, one explanation and at most one primary action. Do not show decorative resources. |
+| Empty state | Centred in its region, with a short title, one explanation and at most one primary action. Do not show resources as decoration. A still from the film may sit behind the words, and nothing else. |
 
 ## 7. Responsive layout
 
@@ -163,20 +193,40 @@ The breakpoints are in `src/styles/responsive.css`.
 
 - Standard transitions run for 120 to 160 ms with the `--ease-out` curve. Only `transform` and `opacity` animate for panels and menus.
 - Direct manipulation such as pan, zoom, drag and source navigation is immediate.
-- No animated edges, particles, pulses or looping graph motion.
-- With `prefers-reduced-motion: reduce`, transitions are effectively removed. Functionality must not depend on animation.
+- No animated fake traffic. No edge runs as if traffic were moving along it, and no particles. Motion is used only to explain a change, as set out below.
+- With `prefers-reduced-motion: reduce`, transitions are effectively removed, and so is all the motion below. Functionality must not depend on animation.
 - With `prefers-contrast: more`, muted text and borders become stronger. With `prefers-reduced-transparency: reduce`, translucent surfaces are made opaque.
 - Never use colour alone for category, provenance, selection or severity. Keep the text, the icons and the dashed or dotted borders.
 - Graph information must also be reachable from the resource list and the inspector, with keyboard-focusable controls. Canvas-only hover information is not enough.
 
+### Motion that explains
+
+Each of these plays once, and never replays when the view changes. The motion for cards and links is limited to 40 new items at once. A larger change, such as an import, appears without motion.
+
+| Place | What it shows | Why it helps |
+| --- | --- | --- |
+| Diagram cards | A new card rises into place once, one after another. | The eye finds what an edit added. |
+| Diagram links | A new link draws itself once, with one light pulse along it. Links on the first diagram of a project appear whole. | Shows which connection is new. |
+| Simulation Lab and comparisons | Added cards rise, and removed cards sink and fade once. | Shows what a scenario or a comparison changed. |
+| Canvas | While the project has errors, the canvas turns to a red haze. The Diagnostics bar lists the errors. | The same fact as the words, shown as weather. |
+| Reading YAML | A light line sweeps along the status panel while the YAML is read or the layout is worked out. | Shows that work is in progress. |
+| Studio | Opening the Studio from the welcome page cross-fades from the welcome page. | Keeps the reader in place. |
+
+The reading sweep is the one motion that repeats. It repeats only while its status is on screen, and under reduced motion it rests at a fixed point.
+
+Parts of the app that stay still: the Monaco editor, the diagnostics list, the inspector and the resource list.
+
 ## 9. Welcome page
 
-The page at `/welcome/` introduces k8scnvs to a new visitor. It has its own HTML file (`welcome/index.html`), its own styles (`src/welcome/welcome.css`) and no React. It shares the colour and type tokens with the app and is always dark, like its pictures.
+The page at `/welcome/` introduces k8scnvs to a new visitor. It has its own HTML file (`welcome/index.html`), its own styles (`src/welcome/welcome.css`) and no React. It shares the colour and type tokens with the app and is always dark, like its film. Its header and panels are glass, because they float over the picture.
 
-- **One idea:** a rendered story of one YAML file becoming a working system, tied to the scroll position. Everything around it stays quiet.
-- **Words are real text** in the HTML. They scroll normally over the picture, so they can be selected, searched and read without JavaScript.
+- **One stage:** a single full-screen film sits behind the page, and scrolling moves through it. The shots are `journey`, which carries the whole story, then the chapters `simulate`, `learn`, `helm` and `cluster`, and `plate`, the empty plain behind the later sections.
+- **Hours carry meaning:** a cool grey dawn before the file opens, amber as it opens, red at the broken link, clear after the fix, and morning light once the system works.
+- **Scroll drives time.** Only the mist and the grain move by themselves. The pause button, labelled **Pause background motion**, stops them. Scrolling always works.
+- **Large stills load at rest.** When the page rests on a moment, the still for that moment loads in the largest width that exists for it, now up to 2560 pixels wide, so the picture is sharp on a large screen. Stills are never enlarged; `src/welcome/stillWidths.ts` lists the widths.
+- **Words are real text** in the HTML. They fade as the picture is reached, and they can be selected, searched and read without JavaScript.
 - **Claims must be true.** Every sentence matches something documented in the [user guide](USER_GUIDE.md). No invented numbers, customers or quotes.
-- **Still pictures** replace the moving ones for reduced motion, for data saving, without JavaScript, and when the pictures cannot load. The styles are in `src/welcome/still.css`.
-- **The picture follows the page** and comes to rest on one sharp frame. Nothing plays by itself.
-- **Nothing is cut off.** Wide screens show the whole 16:9 picture, as large as it fits, with faded edges. Phones have their own tall version.
+- **Still pictures** replace the moving film for reduced motion, for data saving, without JavaScript, and when the film cannot load. The styles are in `src/welcome/still.css`. Each still on the page also has a WebP copy for browsers that cannot read AVIF, such as Safari before 16.4. Those browsers never play the film.
+- **Phones and portrait windows** get their own tall version of the film and the stills, at 760 pixels wide or less, or when the window is taller than it is wide.
+- **Contrast:** text on the page keeps at least 4.5:1 against the brightest frame it sits over.
 - **How the pictures are made** is described in [scripts/media/welcome](../scripts/media/welcome/README.md).

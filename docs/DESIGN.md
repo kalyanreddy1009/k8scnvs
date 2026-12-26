@@ -208,47 +208,51 @@ The full contract, including usage rules and every component pattern, is in [DES
 
 | Area | Contract |
 | --- | --- |
-| Character | Local-first workbench, graph first, dense but not cramped, no gradients, glow, glassmorphism, or animated fake traffic |
+| Character | Local-first workbench, graph first, dense but not cramped. Atmosphere only behind the diagram, in empty and start panels, the About header and the welcome page. Glass only on floating surfaces. No animated fake traffic |
 | Grid and radius | 4 px base grid (`--space-1` to `--space-6`); radius 6 px controls, 8 px nodes, 10 px panels, 4 px badges |
 | Layout | 56 px top bar, about 232 px explorer, flexible centre, about 320 px inspector shown only on selection |
 | Fonts | Geist Variable for UI and JetBrains Mono Variable for YAML and identifiers, bundled locally with system fallbacks |
-| Motion | 150 ms ease-out, `transform` and `opacity` only, no animated edges or looping graph motion |
+| Motion | 120 to 160 ms ease-out for controls, `transform` and `opacity` only. Motion explains a change, plays once, and is off under reduced motion: cards rise, new links draw, the canvas turns red haze while there are errors, and the Studio cross-fades from the welcome page. No animated fake traffic |
 
 Colour tokens, as specified in the design system:
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| canvas | `#08090a` | `#f3f2ef` |
-| surface | `#111318` | `#ffffff` |
-| raised | `#191c22` | `#f7f7f5` |
-| text primary | `#f4f5f7` | `#181b20` |
-| text secondary | `#9aa2af` | `#4f5967` |
-| accent | `#7c83db` | `#4f56b8` |
-| focus | `#aab2ff` | `#3547c5` |
+| `--canvas` | `#080b0d` | `#edf1f1` |
+| `--surface` | `#0f1316` | `#f6f9f9` |
+| `--surface-raised` | `#171c20` | `#ffffff` |
+| `--text` | `#f3f1ec` | `#1f272b` |
+| `--secondary` | `#a0a9ac` | `#525c62` |
+| `--selection` | `#8fe6f2` | `#0b7184` |
+| `--action` | `#8fe6f2` | `#0e7f94` |
+| `--error` | `#e78383` | `#b54343` |
+| `--warning` | `#d7b85c` | `#866313` |
+| `--info` | `#7fa8d8` | `#426d9e` |
+| `--added` | `#5fb48d` | `#297451` |
 
 Resource category colours (dark / light) keep a stable meaning and always travel with an icon, shape, and word:
 
 | Category | Dark | Light |
 | --- | --- | --- |
-| Workload | `#69a9ff` | `#2468b4` |
-| Network | `#4cc9d8` | `#087788` |
-| Storage | `#f59e62` | `#a64b12` |
-| Configuration | `#e3b341` | `#7c5800` |
-| RBAC and security | `#c39af5` | `#7952a8` |
+| Workload | `#6f9ff8` | `#2468b4` |
+| Network | `#55c4d8` | `#087788` |
+| Storage | `#d89b5b` | `#a64b12` |
+| Configuration | `#d7b85c` | `#7c5800` |
+| RBAC and security | `#b697e6` | `#7952a8` |
 
 Provenance is encoded by outline as well as text: declared resources are solid and labelled **Declared**, expected resources are dashed and labelled **Expected**, and simulated results are always labelled **Simulated**.
 
-Note on implementation: the live tokens in [`src/styles/tokens.css`](../src/styles/tokens.css) use their own short names (`--canvas`, `--surface`, `--surface-raised`, `--text`, `--secondary`, `--selection`) and some values differ from the table above (for example the light canvas is `#eeefec`, and the dark category colours are `#6f9ff8`, `#55c4d8`, `#d89b5b`, `#d7b85c`, and `#b697e6`). The design system document is the specification; the divergence is listed in [Features](FEATURES.md).
+The colour values above are the ones in [`src/styles/tokens.css`](../src/styles/tokens.css) and [`src/components/resourceCategories.ts`](../src/components/resourceCategories.ts). The full token list, with the role of each token, is in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) section 3.
 
 ## 6. Accessibility commitments
 
 | Commitment | How it is met | Evidence |
 | --- | --- | --- |
 | Keyboard | Nodes and edges open with Enter or Space, Escape closes the inspector and restores focus, inspector and renderer tabs use roving tabindex with Arrow, Home and End, the mobile explorer is a native modal dialog with an Escape path | `e2e/workflows.spec.ts`, `src/components/Inspector.tabs.test.tsx`, `src/App.test.tsx` |
-| Reduced motion | A `prefers-reduced-motion: reduce` rule shortens transitions and animations to 0.01 ms; graph fitting is instant; behaviour does not depend on animation | [`src/styles/preferences.css`](../src/styles/preferences.css), `e2e/reduced-motion.spec.ts` |
+| Reduced motion | A `prefers-reduced-motion: reduce` rule shortens transitions and animations to 0.01 ms. Card arrivals, link draws, removed-card sinks and the Studio cross-fade are removed, and the reading sweep rests at a fixed point. Graph fitting is instant. The welcome page shows still pictures. Behaviour does not depend on animation | [`src/styles/preferences.css`](../src/styles/preferences.css), [`src/styles/graph.css`](../src/styles/graph.css), `e2e/reduced-motion.spec.ts` |
 | Contrast | Meaningful small text is held to 4.5:1 in both themes; a `prefers-contrast: more` block raises muted, secondary, and border tokens | `src/styles/contrast.test.ts`, axe checks at 375, 768, and 1280 px in both themes |
 | Themes | Dark and light, switched from the top bar, with matching Monaco themes | [`src/components/monacoThemes.ts`](../src/components/monacoThemes.ts), `e2e/responsive.spec.ts` |
 | Not colour alone | Category, provenance, severity, and drift states always include an icon, outline style, or text | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) sections 3 and 5 |
 | Names and targets | Icon-only controls have accessible names; the design system sets 40 px hit areas for icon buttons and tabs | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) section 6 |
 
-Not covered: there is no dedicated `forced-colors` stylesheet and no `prefers-reduced-transparency` handling (the product uses no translucent materials). Accessibility testing is automated axe plus focused keyboard tests in Chromium only; it makes no claim of exhaustive or cross-browser coverage.
+Not covered: there is no dedicated `forced-colors` stylesheet. Accessibility testing is automated axe plus focused keyboard tests in Chromium only; it makes no claim of exhaustive or cross-browser coverage.

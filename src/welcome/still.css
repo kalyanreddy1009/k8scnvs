@@ -1,16 +1,14 @@
 /*
- * The story as still pictures: for reduced motion, without JavaScript, when saving data, and when the
- * moving pictures cannot load. Every rule starts with #top, so it wins whichever stylesheet loads last.
+ * The film as still pictures: for reduced motion, without JavaScript, when saving data, and when it
+ * cannot load. Every rule starts with #top, so it wins whichever stylesheet loads last.
  */
-#top .story-stage {
+#top .film-stage {
   display: none;
 }
 
-#top .beats {
-  display: grid;
-  gap: clamp(72px, 10vw, 136px);
+#top .film-page {
   margin-top: 0;
-  padding: 128px 0 clamp(96px, 12vw, 168px);
+  padding-top: 128px;
 }
 
 #top .beat {
@@ -21,12 +19,22 @@
   align-items: center;
   gap: 32px clamp(32px, 5vw, 72px);
   padding-top: 0;
-  padding-bottom: 0;
-  text-align: left;
+  padding-bottom: clamp(72px, 10vw, 136px);
 }
 
-#top .beat-copy {
+#top .beat .beat-copy {
+  position: static;
   width: 100%;
+}
+
+#top .screen {
+  padding-top: 0;
+  padding-bottom: clamp(96px, 14vw, 200px);
+}
+
+#top .closing {
+  min-height: 0;
+  padding-block: 12vw;
 }
 
 #top .beat-still {

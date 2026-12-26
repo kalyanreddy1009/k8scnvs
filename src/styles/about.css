@@ -14,14 +14,49 @@
   background: rgb(0 0 0 / 60%);
 }
 
+/* A header picture that reaches the dialog's edges. It stays dark with light text in the light theme too. */
 .about-heading {
+  position: relative;
+  min-height: 132px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 14px;
-  margin-bottom: 18px;
+  margin: -24px -24px 18px;
+  padding: 16px 24px;
+  isolation: isolate;
+  color: #fff;
+  background: #0d1012;
 }
 
-.about-heading > div {
+.about-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.about-scene .film-plate {
+  object-position: 50% 45%;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.about-scene.is-loaded .film-plate {
+  opacity: 1;
+}
+
+/*
+ * Dark enough behind the name that its text passes 4.5:1 even over a pure white picture, and lighter to the right,
+ * where the towers stand. The name ends well inside the dark part.
+ */
+.about-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #484848, #606060 240px, #d8d8d8 380px);
+  mix-blend-mode: multiply;
+}
+
+.about-title {
+  position: relative;
   flex: 1;
 }
 
@@ -31,17 +66,38 @@
 }
 
 .about-heading .icon-button {
-  align-self: flex-start;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  color: #fff;
+  background: rgb(13 16 18 / 72%);
+}
+
+.about-heading .icon-button:hover:not(:disabled) {
+  background: #0d1012;
+}
+
+.about-heading .icon-button:focus-visible {
+  outline-color: #fff;
 }
 
 .about-mark {
+  position: relative;
   width: 52px;
   height: 52px;
   display: grid;
   place-items: center;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
+  background: rgb(13 16 18 / 72%);
+  border: 1px solid rgb(255 255 255 / 24%);
   border-radius: 12px;
+}
+
+/* The mark's own ink follows the theme, and here the ground is dark in both. */
+.about-mark {
+  --brand-ink: #fff;
+  --brand-accent: #8fe6f2;
 }
 
 .about-dialog p {
@@ -53,6 +109,10 @@
 .about-dialog .about-licence {
   color: var(--secondary);
   font-size: 12px;
+}
+
+.about-dialog .about-heading .about-version {
+  color: #e2e0db;
 }
 
 .about-dialog h3 {
@@ -108,6 +168,13 @@
 
 .about-links a:hover {
   text-decoration-color: currentcolor;
+}
+
+/* A short window keeps more room for the text below the picture. */
+@media (max-height: 420px) {
+  .about-heading {
+    min-height: 96px;
+  }
 }
 
 @media (max-width: 480px) {

@@ -14,6 +14,7 @@ import { TelemetryPanel } from '../telemetry/TelemetryPanel'
 import { projectTelemetryTraffic } from '../telemetry/traffic'
 import type { TelemetryQueryResult } from '../telemetry/types'
 import { useWorkspaceStore } from '../store/workspace'
+import { FilmPlate } from './FilmPlate'
 import { HelperSetup } from './HelperSetup'
 import { ObservedGraphCanvas } from './ObservedGraphCanvas'
 import '../styles/cluster.css'
@@ -524,6 +525,7 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
       {helperState === 'unavailable' && (
         <HelperSetup
           title="Turn on the cluster helper"
+          still="cluster-100"
           status="Cluster helper is unavailable. Start k8scnvs with the cluster helper enabled."
           summary="A web page cannot safely call your API server with a kubeconfig, so a small helper on your machine does it for you."
           benefits={[
@@ -678,8 +680,13 @@ export function ClusterExplorer({ theme }: { theme: 'dark' | 'light' }) {
         </section>
       ) : (
         <div className="cluster-empty">
-          <strong>No observed snapshot</strong>
-          <p>Select a kubeconfig and context to read actual API objects. Static status, simulations, and desired state are not presented as observed evidence.</p>
+          <div className="cluster-empty-scene" onLoad={(event) => event.currentTarget.classList.add('is-loaded')}>
+            <FilmPlate still="cluster-100" sizes="(max-width: 900px) 100vw, calc(100vw - 100px)" />
+          </div>
+          <div className="cluster-empty-words">
+            <strong>No observed snapshot</strong>
+            <p>Select a kubeconfig and context to read actual API objects. Static status, simulations, and desired state are not presented as observed evidence.</p>
+          </div>
         </div>
       )}
       <dialog

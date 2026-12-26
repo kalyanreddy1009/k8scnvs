@@ -5,10 +5,12 @@ import { ArrowRight, Check, GraduationCap, RotateCcw } from 'lucide-react'
 import { analyzeManifest, isCurrentAnalysis } from '../core'
 import { lessonCatalog } from '../learning/catalog'
 import { LESSON_PARTS } from '../learning/types'
-import type { LessonPartId, LearningProgressRecord } from '../learning/types'
+import type { LessonLevel, LessonPartId, LearningProgressRecord } from '../learning/types'
 import { loadLearningProgress, resetLearningProgress, updateLessonProgress } from '../learning/progress'
 import { useWorkspaceStore } from '../store/workspace'
 import { ChangeSummaryNotice } from './ChangeSummaryNotice'
+import { FilmPlate } from './FilmPlate'
+import type { FilmStill } from './FilmPlate'
 import { GraphCanvas } from './GraphCanvas'
 import { Inspector } from './Inspector'
 import { LessonProgress, OverallProgress } from './LessonProgress'
@@ -20,6 +22,38 @@ function blankProgress(projectId: string): LearningProgressRecord {
 
 const lessonVariantName = (lessonId: string) => `lesson:${lessonId}`
 const contextFileName = (lessonId: string, contextId: string) => `${lessonId}-${contextId}.yaml`
+
+const levelStills: Readonly<Record<LessonLevel, FilmStill>> = {
+  beginner: 'journey-000',
+  intermediate: 'journey-070',
+  advanced: 'learn-100',
+}
+
+/** What the workbench shows before there is anything to work on. */
+function LessonScene({ still, title, text }: { still: FilmStill; title: string; text: string }) {
+  // Only the stills that were asked for are downloaded, and the one on screen stays until the next has arrived.
+  const [wanted, setWanted] = useState<readonly FilmStill[]>([still])
+  const [arrived, setArrived] = useState<readonly FilmStill[]>([])
+  const [front, setFront] = useState(still)
+  if (!wanted.includes(still)) setWanted([...wanted, still])
+  if (front !== still && arrived.includes(still)) setFront(still)
+  const arrive = (name: FilmStill) => setArrived((current) => current.includes(name) ? current : [...current, name])
+
+  return (
+    <div className={`lesson-placeholder${arrived.length > 1 ? ' is-crossfading' : ''}`}>
+      {wanted.map((name) => (
+        <div key={name} data-still={name} onLoad={() => arrive(name)}
+          className={`lesson-still${name === front && arrived.includes(name) ? ' is-shown' : ''}`}>
+          <FilmPlate still={name} sizes="(max-width: 900px) 100vw, 50vw" />
+        </div>
+      ))}
+      <div className="lesson-words">
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+    </div>
+  )
+}
 
 export function LearningLab({ theme, initialLessonId }: {
   theme: 'dark' | 'light'
@@ -329,11 +363,11 @@ export function LearningLab({ theme, initialLessonId }: {
           {showEditor ? <SourceEditor theme={theme} /> : null}
           {!showDiagram && !showEditor && started && activePart === 'resources' ? <Inspector /> : null}
           {!showDiagram && !showEditor && !(started && activePart === 'resources') && (
-            <div className="lesson-placeholder">
-              <GraduationCap size={28} aria-hidden="true" />
-              <h3>{started ? 'Lesson ready' : 'Start the lesson to try it yourself'}</h3>
-              <p>{started ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'The lesson opens its own example YAML and live diagram. Your project stays as you left it.'}</p>
-            </div>
+            <LessonScene
+              still={levelStills[lesson.level]}
+              title={started ? 'Lesson ready' : 'Start the lesson to try it yourself'}
+              text={started ? 'Choose Example YAML, Live diagram, Experiment, or Practical challenge to open the live workbench.' : 'The lesson opens its own example YAML and live diagram. Your project stays as you left it.'}
+            />
           )}
           <ChangeSummaryNotice />
         </section>

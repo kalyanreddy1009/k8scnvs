@@ -7,14 +7,17 @@
   padding: 0;
   overflow: hidden;
   color: var(--text);
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 78%, transparent);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-edge);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass-blur);
 }
 
 .palette::backdrop {
   background: rgb(0 0 0 / 50%);
+  backdrop-filter: blur(3px);
 }
 
 .palette[open] {

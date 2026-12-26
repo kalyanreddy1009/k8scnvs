@@ -40,27 +40,41 @@
   flex: none;
 }
 
-.brand-mark-stem {
-  stroke: var(--text);
+/* The same three parts in the mark and in the name: ink, links and the lit edge. */
+.brand-ink {
+  fill: var(--brand-ink, var(--text));
 }
 
-.brand-mark-branch {
-  stroke: var(--secondary);
+.brand-lit {
+  fill: var(--brand-accent);
 }
 
-.brand-mark-service {
-  fill: var(--mark-service);
+.brand-links {
+  fill: none;
+  stroke: var(--brand-accent);
+  stroke-width: 4.6;
 }
 
-.brand-mark-workload {
-  fill: var(--mark-workload);
+.brand-word {
+  width: auto;
+  height: 20px;
+  flex: none;
+  margin-left: -6px;
 }
 
-.brand-name {
-  margin-left: -4px;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+.brand-stroke {
+  fill: none;
+  stroke: var(--brand-ink, var(--text));
+  stroke-width: 9.5;
+}
+
+/* Forced colours leave the fill and stroke of a drawing alone. */
+@media (forced-colors: active) {
+  .brand-mark,
+  .brand-word {
+    --brand-ink: CanvasText;
+    --brand-accent: CanvasText;
+  }
 }
 
 .project-button {
@@ -194,9 +208,9 @@
 }
 
 .button.primary {
-  background: var(--text);
-  color: var(--canvas);
-  border-color: var(--text);
+  background: var(--action);
+  color: var(--action-text);
+  border-color: var(--action);
 }
 
 .button:hover:not(:disabled),
@@ -205,8 +219,8 @@
 }
 
 .button.primary:hover:not(:disabled) {
-  background: var(--text-soft);
-  color: var(--canvas);
+  background: var(--action-hover);
+  color: var(--action-text);
 }
 
 .button:active:not(:disabled),

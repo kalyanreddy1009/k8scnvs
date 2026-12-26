@@ -34,19 +34,31 @@ function hexAfter(source: string, token: string): string {
 }
 
 describe('theme and editor contrast', () => {
-  it('keeps muted text at 4.5:1 or better in both themes', () => {
-    const darkMuted = hexAfter(tokens, '--muted')
-    const lightMuted = tokens.match(/\[data-theme="light"\][\s\S]*?--muted:\s*(#[0-9a-fA-F]{6})/)?.[1]
-    expect(lightMuted).toBeDefined()
-    expect(contrastRatio(darkMuted, '#111318')).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio(lightMuted!, '#f7f7f4')).toBeGreaterThanOrEqual(4.5)
+  const lightStart = tokens.indexOf(':root[data-theme="light"]')
+  const themes = [['dark', tokens.slice(0, lightStart)], ['light', tokens.slice(lightStart)]] as const
+  const inks = ['--text', '--text-soft', '--secondary', '--muted', '--selection', '--error', '--warning', '--info', '--added']
+  const grounds = ['--canvas', '--surface', '--surface-raised', '--surface-hover', '--editor']
+
+  it.each(themes)('keeps every text colour at 4.5:1 or better on every surface in the %s theme', (_, css) => {
+    const failures = inks.flatMap((ink) => grounds
+      .filter((ground) => contrastRatio(hexAfter(css, ink), hexAfter(css, ground)) < 4.5)
+      .map((ground) => `${ink} on ${ground}`))
+    expect(failures).toEqual([])
+  })
+
+  it.each(themes)('keeps button text at 4.5:1 or better in the %s theme', (_, css) => {
+    const label = hexAfter(css, '--action-text')
+    expect(contrastRatio(label, hexAfter(css, '--action'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(label, hexAfter(css, '--action-hover'))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('keeps editor comments at 4.5:1 or better in both themes', () => {
     const comments = [...editorSource.matchAll(/token: 'comment', foreground: '([0-9A-Fa-f]{6})'/g)].map((match) => match[1]!)
     expect(comments).toHaveLength(2)
-    expect(contrastRatio(comments[0]!, '#0d0f12')).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio(comments[1]!, '#f0f0ed')).toBeGreaterThanOrEqual(4.5)
+    // The line being edited is the brighter of the two grounds in the dark theme and the darker one in the light theme.
+    const currentLines = [...editorSource.matchAll(/'editor\.lineHighlightBackground': '(#[0-9A-Fa-f]{6})'/g)].map((match) => match[1]!)
+    expect(contrastRatio(`#${comments[0]}`, currentLines[0]!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(`#${comments[1]}`, currentLines[1]!)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('supports increased contrast', () => {

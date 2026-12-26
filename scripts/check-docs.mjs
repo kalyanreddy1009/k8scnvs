@@ -9,8 +9,8 @@ const SPDX_LINE = 'SPDX-License-Identifier: AGPL-3.0-only'
 const SPDX_HEADER_LINES = 3
 const REQUIRED_FILES = ['LICENSE', 'NOTICE', 'COMMERCIAL-LICENSE.md', 'CLA.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/THIRD_PARTY_NOTICES.md']
 const LEGACY_NAME = /kubecanvas/i
-const LEGACY_NAME_ALLOWED = [/^src\/persistence\/legacyMigration(\.test)?\.ts$/, /^CHANGELOG\.md$/, /^scripts\/check-docs(\.test)?\.mjs$/, /^scripts\/check-svg-art(\.test)?\.mjs$/]
-const BINARY_FILE = /\.(png|jpe?g|gif|ico|woff2?|zip|tgz|gz)$/i
+const LEGACY_NAME_ALLOWED = [/^src\/persistence\/legacyMigration(\.test)?\.ts$/, /^src\/welcome\/firstVisit(\.test)?\.ts$/, /^CHANGELOG\.md$/, /^scripts\/check-docs(\.test)?\.mjs$/, /^scripts\/check-svg-art(\.test)?\.mjs$/]
+const BINARY_FILE = /\.(png|jpe?g|gif|webp|avif|mp4|bin|ico|woff2?|zip|tgz|gz)$/i
 const SOURCE_FILE = /^(src|scripts|helper|e2e[^/]*)\/.*\.(ts|tsx|mjs|js|go)$/
 const SOURCE_EXEMPT = [/^src\/schema\/compiled\//, /\/fixtures\//, /\/testdata\//, /\.d\.ts$/]
 const MARKDOWN_LINK = /\]\(([^)\s#]+)(?:#[^)]*)?\)|(?:src|srcset|href)="([^"#]+)"/g

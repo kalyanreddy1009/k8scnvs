@@ -427,12 +427,15 @@ src/
     layout.worker.ts         # Off-thread layout
   components/
     App-level views           # Explorer, graph, editor, inspector, diagnostics
+    CanvasAtmosphere.tsx     # Faint film stills behind the diagram, red haze while there are errors
+    FilmPlate.tsx            # One film still as scenery, with no alt text
+    graphArrivals.ts         # Which cards and links are new, for their one-off motion
     *.test.tsx               # Rendered inspector/diagnostics regressions
   cluster/                   # Pairing, typed snapshot/watch client and watch state
   observed/                  # Observed identity and six-state drift projection
   telemetry/                 # Typed provider client and measured-traffic projection
   ai/                        # Sanitized context, consented client and assistant UI
-  welcome/                   # The welcome page's scripts and styles, without React
+  welcome/                   # The welcome film: timeline, reel, stills and frame pack, without React
   App.tsx                    # Theme, debounce, workspace composition
   main.tsx                   # Local font imports and React entry
   index.css                  # tokens.css and component stylesheets, imported here

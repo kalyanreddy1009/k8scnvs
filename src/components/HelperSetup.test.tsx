@@ -12,6 +12,7 @@ function renderSetup(onCheckAgain: () => Promise<void> = vi.fn().mockResolvedVal
     docker="docker run example"
     source="npm run helper:dev"
     privacy="Rendering runs on your machine."
+    still="helm-100"
     onCheckAgain={onCheckAgain}
   />)
 }
@@ -36,6 +37,17 @@ describe('HelperSetup', () => {
     expect(screen.getByRole('button', { name: 'Copy Docker command' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy source command' })).toBeTruthy()
     expect(screen.getByText('Restart k8scnvs with this command, then come back to this page.')).toBeTruthy()
+  })
+
+  it('puts the chosen still behind the description and shows it once it has loaded', () => {
+    renderSetup()
+    const picture = document.querySelector('.helper-guide-about img')!
+    expect(picture.getAttribute('alt')).toBe('')
+    expect(picture.getAttribute('src')).toContain('welcome/still/helm-100-wide-1280.avif')
+
+    fireEvent.load(picture)
+
+    expect(picture.parentElement!.classList.contains('is-loaded')).toBe(true)
   })
 
   it('checks again on request and says when the helper still does not answer', async () => {

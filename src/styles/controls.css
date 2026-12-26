@@ -67,10 +67,12 @@
   display: grid;
   gap: 1px;
   padding: 6px;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-edge);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-pop);
+  backdrop-filter: var(--glass-blur);
   transform-origin: top right;
   animation: pop-in 140ms var(--ease-out);
 }

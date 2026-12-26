@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow } from '@xyflow/react'
 import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import { ResourceCard } from './ResourceCard'
+import { arrivals } from './graphArrivals'
+import { useExpiry } from './useGraphArrivals'
 import { useStaticLayout } from './useStaticLayout'
+import { useWorkspaceStore } from '../store/workspace'
 import type { RenderComparison, RenderNodeStatus } from '../rendering/compare'
 import type { ResourceNode } from '../core'
 import '@xyflow/react/dist/style.css'
@@ -28,6 +32,51 @@ function DiffNodeView({ data }: NodeProps<DiffNode>) {
 const edgeColors: Partial<Record<RenderNodeStatus, string>> = { added: 'var(--added)', removed: 'var(--error)' }
 const nodeTypes = { 'render-diff': DiffNodeView }
 
+type Item = RenderComparison['nodes'][number] & { note?: string }
+
+// What has already risen or sunk in each comparison, kept while the page is away.
+const playedByComparison = new Map<string, ReadonlySet<string>>()
+
+const changedPairs = (items: Item[]) => items
+  .filter(({ status }) => status === 'added' || status === 'removed')
+  .map(({ status, resource }) => `${status}:${resource.id}`)
+
+/**
+ * The added cards that should rise and the removed ones that should sink. Each plays once, when it first appears in
+ * the comparison, however often the result is worked out again.
+ */
+function useResultMotion(comparison: string, items: Item[], isPlaced: boolean) {
+  const [state, setState] = useState<{ items: Item[] | null; batches: ReadonlyArray<ReadonlyMap<string, number>> }>(
+    { items: null, batches: [] },
+  )
+  if (isPlaced && state.items !== items) {
+    const pairs = changedPairs(items)
+    const present = new Set(pairs)
+    const added = arrivals(playedByComparison.get(comparison) ?? null, pairs)
+    const kept = state.batches.map((batch) => [...batch.keys()].every((pair) => present.has(pair))
+      ? batch
+      : new Map([...batch].filter(([pair]) => present.has(pair))))
+    setState({ items, batches: [...kept, added].filter((batch) => batch.size > 0) })
+  }
+
+  useEffect(() => {
+    if (state.items) playedByComparison.set(comparison, new Set(changedPairs(state.items)))
+  }, [comparison, state.items])
+
+  const end = useCallback((batch: ReadonlyMap<string, number>) => {
+    setState((latest) => ({ ...latest, batches: latest.batches.filter((other) => other !== batch) }))
+  }, [])
+  useExpiry(state.batches, true, end)
+
+  return useMemo(() => {
+    const playing = state.batches.flatMap((batch) => [...batch])
+    const orderOf = (status: RenderNodeStatus) => new Map(playing
+      .filter(([pair]) => pair.startsWith(`${status}:`))
+      .map(([pair, order]) => [pair.slice(status.length + 1), order]))
+    return { added: orderOf('added'), removed: orderOf('removed') }
+  }, [state.batches])
+}
+
 export function ComparisonCanvas({ nodes: items, edges: relationships, theme, label }: {
   nodes: Array<RenderComparison['nodes'][number] & { note?: string }>
   edges: Array<RenderComparison['edges'][number] & { label?: string }>
@@ -38,6 +87,8 @@ export function ComparisonCanvas({ nodes: items, edges: relationships, theme, la
   const resources = useMemo(() => items.map(({ resource }) => resource), [items])
   const links = useMemo(() => relationships.map(({ relationship }) => relationship), [relationships])
   const positions = useStaticLayout(resources, links)
+  const projectId = useWorkspaceStore((state) => state.projectId)
+  const motion = useResultMotion(`${projectId}:${label}`, items, positions !== null && items.every(({ resource }) => positions[resource.id]))
 
   // The layout arrives after the first paint, so fit again once the nodes are in place.
   useEffect(() => {
@@ -57,7 +108,12 @@ export function ComparisonCanvas({ nodes: items, edges: relationships, theme, la
     style: { width: NODE_WIDTH, height: nodeHeight(resource) },
     draggable: false,
     connectable: false,
-  })), [items, positions])
+    ...(motion.added.has(resource.id) && {
+      className: 'arriving',
+      style: { width: NODE_WIDTH, height: nodeHeight(resource), '--order': motion.added.get(resource.id) } as CSSProperties,
+    }),
+    ...(motion.removed.has(resource.id) && { className: 'leaving' }),
+  })), [items, positions, motion])
   const edges = useMemo<Edge[]>(() => relationships.map(({ relationship, status, label: edgeLabel }) => ({
     id: relationship.id,
     type: 'smoothstep',

@@ -37,11 +37,71 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+}
+
+.helper-guide-about > :not(.helper-scene) {
   max-width: 56ch;
 }
 
 .helper-guide-about h3 {
   margin-top: 8px;
+}
+
+/*
+ * The description sits on a film still, which reaches the panel's edges and fades out in the space after the words.
+ * It is a picture, so it stays dark with light text in the light theme too.
+ */
+.helper-guide-about {
+  position: relative;
+  margin: -20px -32px -20px -20px;
+  padding: 20px 48px 20px 20px;
+  color: #fff;
+}
+
+.helper-guide-about > :not(.helper-scene) {
+  position: relative;
+}
+
+.helper-guide .helper-guide-about h2,
+.helper-guide .helper-guide-about h3 {
+  color: #fff;
+}
+
+.helper-guide .helper-guide-about .helper-guide-status,
+.helper-guide .helper-guide-about .helper-guide-quiet {
+  color: #e2e0db;
+}
+
+.helper-scene {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: #0d1012;
+  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+  overflow: hidden;
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+
+/* Dark enough that the light text passes 4.5:1 even over a pure white picture. */
+.helper-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #505050, #606060);
+  mix-blend-mode: multiply;
+}
+
+.helper-scene .film-plate {
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.helper-scene.is-loaded .film-plate {
+  opacity: 1;
+}
+
+.helper-scene[data-still="helm-100"] .film-plate {
+  object-position: 76% 50%;
 }
 
 .helper-guide ul {
@@ -119,12 +179,28 @@
   .helper-guide {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* One column: the still covers the top part and fades out before the commands. */
+  .helper-guide-about {
+    margin: -20px -20px -16px;
+    padding: 20px 20px 32px;
+  }
+
+  .helper-scene {
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  }
 }
 
 @media (max-width: 680px) {
   .helper-guide {
     margin: 12px;
     padding: 14px;
+  }
+
+  .helper-guide-about {
+    margin: -14px -14px -16px;
+    padding: 14px 14px 32px;
   }
 
   .copyable-command-row {

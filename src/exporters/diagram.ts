@@ -20,7 +20,7 @@ export interface DiagramDocument {
 }
 
 const relationshipColors: Record<ResourceRelationship['type'], string> = {
-  explicit: '#8792a3',
+  explicit: '#8a9599',
   selector: '#18a6ba',
   inferred: '#c28b22',
   unresolved: '#d66666',
@@ -49,8 +49,8 @@ function nodeLabel(node: ResourceNode): string {
 
 function palette(theme: 'dark' | 'light') {
   return theme === 'light'
-    ? { background: '#fafaf8', panel: '#ffffff', text: '#24272c', secondary: '#555d68', border: '#aab1bb', legend: '#f0f0ed' }
-    : { background: '#0d0f12', panel: '#171a20', text: '#d9dde3', secondary: '#9aa2af', border: '#687180', legend: '#14171c' }
+    ? { background: '#f9fbfb', panel: '#ffffff', text: '#1f272b', secondary: '#555d68', border: '#aab1bb', legend: '#eef3f3' }
+    : { background: '#0b0e10', panel: '#171c20', text: '#d6dbdb', secondary: '#9aa4a8', border: '#667074', legend: '#14191c' }
 }
 
 export function buildDiagramSvg(input: DiagramInput): DiagramDocument {

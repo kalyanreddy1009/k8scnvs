@@ -29,7 +29,7 @@ This is the reference for every area of k8scnvs. If you are new, start with the 
 
 ## Interface tour
 
-The first time you open k8scnvs in a browser, a **welcome page** introduces it. Click **Open Studio** to go to the app. After that, k8scnvs opens in the app straight away. The welcome page stays at `/welcome/`, and **About** links to it.
+The first time you open k8scnvs in a browser, a **welcome page** introduces it. Click **Open Studio** to go to the app. After that, k8scnvs opens in the app straight away. The welcome page is a film that moves as you scroll. Its **Pause background motion** button stops the moving mist and grain. The welcome page stays at `/welcome/`, and **About** links to it.
 
 **Top bar**, left to right:
 
@@ -53,7 +53,7 @@ After an import, the top bar can show a notice with **Undo import**.
 - The graph, with its toolbar and the diagram controls.
 - The YAML editor.
 - An inspector that opens when you select something.
-- A **Diagnostics** bar at the bottom. It shows the error and warning counts, then the declared, expected and relationship counts. The status bar at the bottom shows what the last edit changed.
+- A **Diagnostics** bar at the bottom. It shows the error and warning counts, then the declared, expected and relationship counts. The status bar at the bottom shows what the last edit changed. While the project has errors, the canvas behind the diagram turns a faint red, and the Diagnostics bar lists those errors.
 
 On narrow screens the explorer opens from a button in the top bar.
 
@@ -423,7 +423,8 @@ k8scnvs defines a small set. The editor also has Monaco's standard keys.
 - The theme follows your system setting until you pick one with the theme button in the top bar. After that, your choice is remembered in this browser.
 - Dark and light themes both have full contrast.
 - With the system setting for more contrast, the muted text and borders become stronger.
-- Reduced motion is respected: graph fits and CSS transitions are shortened. Reduced transparency is also respected.
+- Reduced motion is respected: graph fits and CSS transitions are shortened, and the motion that explains a change is removed. Reduced transparency is also respected.
+- New cards rise and new links draw once, when an edit adds them. They do not repeat when you change view. To turn this off, use your system setting for reduced motion.
 - Keyboard paths for the graph, inspector, tabs, and dialogs. Icon-only buttons have labels. Status messages use live regions.
 - Colour is never the only signal: resource cards carry their kind, and edges carry their types.
 - Automated axe checks cover the main pages in both themes. This is not a full accessibility audit.

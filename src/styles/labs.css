@@ -101,6 +101,11 @@
   font-size: 11px;
 }
 
+/* The wash behind the chosen lesson takes too much contrast from the quieter text. */
+.curriculum button.selected small {
+  color: var(--text-soft);
+}
+
 .overall-progress {
   display: grid;
   gap: 6px;
@@ -298,20 +303,75 @@
   overflow: auto;
 }
 
+/* A picture with words on it, so it keeps its own dark ground and light text in both themes. */
 .lesson-placeholder {
+  position: relative;
   flex: 1;
-  display: grid;
-  justify-items: center;
-  place-content: center;
-  gap: 8px;
-  padding: 24px;
-  color: var(--secondary);
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #0d1012;
 }
 
-.lesson-placeholder h3,
-.lesson-placeholder p {
+.lesson-still {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.lesson-placeholder.is-crossfading .lesson-still {
+  transition-duration: 600ms;
+}
+
+.lesson-still.is-shown {
+  opacity: 1;
+}
+
+/* The stage is tall and the film is wide, so each still is cropped around its subject. */
+.lesson-still[data-still="journey-000"] .film-plate {
+  object-position: 70% 50%;
+}
+
+.lesson-still[data-still="journey-070"] .film-plate {
+  object-position: 62% 50%;
+}
+
+.lesson-still[data-still="learn-100"] .film-plate {
+  object-position: 72% 50%;
+}
+
+/* No z-index here: it would cut the shade off from the picture it multiplies. */
+.lesson-words {
+  position: relative;
+  padding: 96px 24px 24px;
+}
+
+/*
+ * The shade grows out of the words, so it covers them however many lines they wrap to. Below the top padding it is
+ * dark enough that white text passes 4.5:1 even over a pure white picture.
+ */
+.lesson-words::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, #fff, #606060 96px, #484848);
+  mix-blend-mode: multiply;
+}
+
+.lesson-words h3,
+.lesson-words p {
+  position: relative;
+  max-width: 44ch;
   margin: 0;
+}
+
+.lesson-words p {
+  margin-top: 8px;
+  line-height: 1.55;
 }
 
 .context-picker {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { openApp } from './helpers'
 
 const source = `apiVersion: apps/v1
@@ -183,3 +184,63 @@ test(`${theme}: all seven views share IDs, filters, boundaries, highlighting, an
   await expect(page.getByLabel('Graph view')).toHaveValue('network')
 })
 }
+
+/**
+ * How far, in screen pixels, the worst link stops from the edge of a handle. React Flow measures handles once, so a
+ * card that is moved while it arrives would leave its links, and their arrowheads, behind it.
+ */
+async function widestLinkGap(canvas: Locator): Promise<number> {
+  await expect(canvas.locator('.react-flow__edge-path').first()).toBeAttached()
+  // Measure where the cards come to rest.
+  await expect.poll(() => canvas.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0)
+  return canvas.evaluate((element) => {
+    const anchors = (side: 'top' | 'bottom') => [...element.querySelectorAll(`.react-flow__handle-${side}`)].map((handle) => {
+      const box = handle.getBoundingClientRect()
+      return { x: box.x + box.width / 2, y: side === 'top' ? box.top : box.bottom }
+    })
+    const sources = anchors('bottom')
+    const targets = anchors('top')
+    return Math.max(...[...element.querySelectorAll<SVGPathElement>('.react-flow__edge-path')].flatMap((path) => {
+      const gap = (length: number, handles: typeof sources) => {
+        const point = path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!)
+        return Math.min(...handles.map((handle) => Math.hypot(handle.x - point.x, handle.y - point.y)))
+      }
+      return [gap(0, sources), gap(path.getTotalLength(), targets)]
+    }))
+  })
+}
+
+/** Each arrowhead, the way the browser paints it, has the colour of the line it ends. */
+async function expectArrowheadsInLineColour(canvas: Locator) {
+  const colours = await canvas.evaluate((element) => [...element.querySelectorAll('.react-flow__edge-path')].map((path) => {
+    const marker = document.getElementById(path.getAttribute('marker-end')!.slice("url('#".length, -"')".length))
+    const head = getComputedStyle(marker!.firstElementChild!)
+    const line = getComputedStyle(path).stroke
+    return { line, stroke: head.stroke, fill: head.fill }
+  }))
+  expect(colours.length).toBeGreaterThan(0)
+  for (const { line, stroke, fill } of colours) expect({ stroke, fill }).toEqual({ stroke: line, fill: line })
+}
+
+test('links and their arrowheads meet the cards that have just arrived', async ({ page }) => {
+  // Not openApp: the editor can take longer to load than the cards take to arrive.
+  await page.goto('/')
+  const studio = page.locator('.graph-canvas')
+  await expect(studio.locator('.react-flow__node.arriving').first()).toBeAttached()
+  expect(await widestLinkGap(studio)).toBeLessThan(1.5)
+  await expectArrowheadsInLineColour(studio)
+  const theme = page.getByRole('button', { name: /^Switch to (light|dark) theme$/ })
+  await theme.click()
+  await expectArrowheadsInLineColour(studio)
+  await theme.click()
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Simulation' }).click()
+  const comparison = page.getByRole('group', { name: 'Before and after diagram' })
+  await expect(comparison.locator('.react-flow__node.leaving').first()).toBeAttached()
+  expect(await widestLinkGap(comparison)).toBeLessThan(1.5)
+  // More replicas than before, so cards are added as well as removed.
+  await page.getByRole('spinbutton').first().fill('5')
+  await expect(comparison.locator('.react-flow__node.arriving').first()).toBeAttached()
+  await expect(comparison.locator('.react-flow__node')).toHaveCount(8)
+  expect(await widestLinkGap(comparison)).toBeLessThan(1.5)
+})

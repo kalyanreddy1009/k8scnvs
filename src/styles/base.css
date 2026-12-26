@@ -112,3 +112,14 @@ pre {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* Opening the Studio from the welcome page fades one into the other. src/welcome/welcome.css has the other half. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 420ms;
+  }
+}

@@ -4,7 +4,7 @@ import type { ChangeEvent, RefObject } from 'react'
 import { ChevronDown, FileArchive, FileCode2, FolderUp, LayoutTemplate, Moon, PanelLeftOpen, Search, Sun, Upload, X } from 'lucide-react'
 import { selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 import type { FilesSnapshot, PersistenceStatus } from '../store/workspace'
-import { BrandMark } from './BrandMark'
+import { BrandMark, BrandWordmark } from './BrandMark'
 import { ExportMenu } from './ExportMenu'
 import { FileDropZone } from './FileDropZone'
 import { Menu, MenuItem } from './Menu'
@@ -105,7 +105,7 @@ export function TopBar({
     <header className="topbar" ref={setActions}>
       <div className="brand">
         <BrandMark size={26} />
-        <span className="brand-name">k8scnvs</span>
+        <BrandWordmark />
       </div>
       <button
         className="project-identity project-button"

@@ -5,7 +5,7 @@
 <defs>
 
 <style>
-text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f3f1ec}
 .m{font-family:"JetBrains Mono", ui-monospace, monospace}
 .tb{transform-box:fill-box;transform-origin:center}
 @keyframes k1{0%{opacity:0;transform:translateX(-8px)}3.75%{opacity:0;transform:translateX(-8px)}6.875%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(0)}}
@@ -39,27 +39,27 @@ text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", san
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </defs>
-<rect width="600" height="340" rx="16" fill="#08090a"/>
-<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<rect width="600" height="340" rx="16" fill="#080b0d"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#252728"/>
 <g class="a14 tb">
-<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Helm and Kustomize</text>
-<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Render charts through an optional helper, then compare variants.</text><rect x="28" y="96" width="156" height="196" rx="10" fill="#111318" stroke="#242830"/><text x="44" y="120" font-size="12" font-weight="700" text-anchor="start" class="m " style="fill:#f4f5f7">mychart/</text><g class="a1 tb"><text x="44" y="146" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">Chart.yaml</text></g><g class="a2 tb"><text x="44" y="170" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">values.yaml</text></g><g class="a3 tb"><text x="44" y="194" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">templates/</text></g><g class="a4 tb"><text x="60" y="218" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">deploy.yaml</text></g><g class="a5 tb"><text x="60" y="242" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">svc.yaml</text></g><g class="a6 tb"><rect x="226" y="132" width="130" height="104" rx="10" fill="#111318" stroke="#7c83db"/>
-<path d="M291 148 l9 3.5 v7 c0 6 -4 10 -9 12 c-5 -2 -9 -6 -9 -12 v-7 z" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linejoin="round"/>
-<text x="291" y="202" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f4f5f7">Render helper</text><text x="291" y="220" font-size="11" font-weight="400" text-anchor="middle" class="m " style="fill:#9aa2af">127.0.0.1</text></g><g><path d="M184 184 H226" fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a7 tb"/><g class="a8 tb"><path d="M220 180 L226 184 L220 188" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M356 184 H398" fill="none" stroke="#7c83db" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a9 tb"/><g class="a10 tb"><path d="M392 180 L398 184 L392 188" fill="none" stroke="#7c83db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><text x="408" y="104" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#9aa2af">Rendered manifests</text><g class="a11 tb"><g>
-<rect x="408" y="112" width="164" height="44" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5"/>
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f3f1ec;letter-spacing:-0.02em">Helm and Kustomize</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#a0a9ac">Render charts through an optional helper, then compare variants.</text><rect x="28" y="96" width="156" height="196" rx="10" fill="#0f1316" stroke="#252728"/><text x="44" y="120" font-size="12" font-weight="700" text-anchor="start" class="m " style="fill:#f3f1ec">mychart/</text><g class="a1 tb"><text x="44" y="146" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">Chart.yaml</text></g><g class="a2 tb"><text x="44" y="170" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">values.yaml</text></g><g class="a3 tb"><text x="44" y="194" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">templates/</text></g><g class="a4 tb"><text x="60" y="218" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">deploy.yaml</text></g><g class="a5 tb"><text x="60" y="242" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">svc.yaml</text></g><g class="a6 tb"><rect x="226" y="132" width="130" height="104" rx="10" fill="#0f1316" stroke="#8fe6f2"/>
+<path d="M291 148 l9 3.5 v7 c0 6 -4 10 -9 12 c-5 -2 -9 -6 -9 -12 v-7 z" fill="none" stroke="#8fe6f2" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="291" y="202" font-size="13" font-weight="600" text-anchor="middle" class="" style="fill:#f3f1ec">Render helper</text><text x="291" y="220" font-size="11" font-weight="400" text-anchor="middle" class="m " style="fill:#a0a9ac">127.0.0.1</text></g><g><path d="M184 184 H226" fill="none" stroke="#8fe6f2" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a7 tb"/><g class="a8 tb"><path d="M220 180 L226 184 L220 188" fill="none" stroke="#8fe6f2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g><path d="M356 184 H398" fill="none" stroke="#8fe6f2" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a9 tb"/><g class="a10 tb"><path d="M392 180 L398 184 L392 188" fill="none" stroke="#8fe6f2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><text x="408" y="104" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#a0a9ac">Rendered manifests</text><g class="a11 tb"><g>
+<rect x="408" y="112" width="164" height="44" rx="8" fill="#0f1316" stroke="#6f9ff8" stroke-width="1.5"/>
 <rect x="419" y="121.7" width="7" height="7" rx="2" fill="#6f9ff8"/>
 <text x="432" y="129.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">DEPLOYMENT</text>
-<text x="419" y="146.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+<text x="419" y="146.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f3f1ec">web</text>
 </g></g><g class="a12 tb"><g>
-<rect x="408" y="176" width="164" height="44" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<rect x="408" y="176" width="164" height="44" rx="8" fill="#0f1316" stroke="#55c4d8" stroke-width="1.5"/>
 <rect x="419" y="185.7" width="7" height="7" rx="2" fill="#55c4d8"/>
 <text x="432" y="193.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
-<text x="419" y="210.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+<text x="419" y="210.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f3f1ec">web</text>
 </g></g><g class="a13 tb"><g>
-<rect x="408" y="240" width="164" height="44" rx="8" fill="#111318" stroke="#d7b85c" stroke-width="1.5"/>
+<rect x="408" y="240" width="164" height="44" rx="8" fill="#0f1316" stroke="#d7b85c" stroke-width="1.5"/>
 <rect x="419" y="249.7" width="7" height="7" rx="2" fill="#d7b85c"/>
 <text x="432" y="257.2" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#d7b85c">CONFIGMAP</text>
-<text x="419" y="274.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web-cfg</text>
-</g></g><text x="28" y="322" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Jobs are bounded, time-limited and cleaned up.</text>
+<text x="419" y="274.56" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f3f1ec">web-cfg</text>
+</g></g><text x="28" y="322" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#a0a9ac">Jobs are bounded, time-limited and cleaned up.</text>
 </g>
 </svg>

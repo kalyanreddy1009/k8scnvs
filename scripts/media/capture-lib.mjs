@@ -23,7 +23,8 @@ const WELCOME_PICTURES = {
   'helm-explorer': 'app-helm',
   'cluster-explorer': 'app-cluster',
 }
-const WELCOME_SCALE = 1.25
+/** 1600 and 3200 pixels wide. The large one is for screens beyond 4K and for dense displays. */
+const WELCOME_SCALES = { '': 1.25, '-large': 2.5 }
 const WELCOME_QUALITY = 86
 const MIN_FRAME_INTERVAL_MS = 130
 const MAX_APNG_BYTES = 4 * 1024 * 1024
@@ -130,10 +131,12 @@ export async function importFile(page, path) {
 /** The same screen, sharper and smaller to download. Playwright itself cannot write WebP. */
 async function welcomePicture(page, name) {
   const session = await page.context().newCDPSession(page)
-  const { data } = await session.send('Page.captureScreenshot', {
-    format: 'webp', quality: WELCOME_QUALITY, clip: { x: 0, y: 0, ...VIEWPORT, scale: WELCOME_SCALE },
-  })
-  await writeFile(join(WELCOME_OUT, `${name}.webp`), Buffer.from(data, 'base64'))
+  for (const [ending, scale] of Object.entries(WELCOME_SCALES)) {
+    const { data } = await session.send('Page.captureScreenshot', {
+      format: 'webp', quality: WELCOME_QUALITY, clip: { x: 0, y: 0, ...VIEWPORT, scale },
+    })
+    await writeFile(join(WELCOME_OUT, `${name}${ending}.webp`), Buffer.from(data, 'base64'))
+  }
 }
 
 export async function shot(page, name) {

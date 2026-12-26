@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { appVersion } from '../version'
 import { BrandMark } from './BrandMark'
+import { FilmPlate } from './FilmPlate'
 import { docsUrl, repositoryUrl } from './links'
 import { shortcuts } from './shortcuts'
 
@@ -37,8 +38,11 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
       onClose={onClose}
     >
       <div className="about-heading">
+        <div className="about-scene" onLoad={(event) => event.currentTarget.classList.add('is-loaded')}>
+          <FilmPlate still="journey-036" sizes="(max-width: 552px) calc(100vw - 32px), 520px" />
+        </div>
         <span className="about-mark"><BrandMark size={34} /></span>
-        <div>
+        <div className="about-title">
           <h2 id="about-dialog-title">k8scnvs</h2>
           <p className="about-version">{appVersion ? `Version ${appVersion}` : 'Development build'}</p>
         </div>

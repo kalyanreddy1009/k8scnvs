@@ -5,7 +5,7 @@
 <defs>
 
 <style>
-text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f4f5f7}
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f3f1ec}
 .m{font-family:"JetBrains Mono", ui-monospace, monospace}
 .tb{transform-box:fill-box;transform-origin:center}
 @keyframes k1{0%{opacity:0;transform:scale(0.85)}3.947%{opacity:0;transform:scale(0.85)}8.553%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
@@ -29,35 +29,35 @@ text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", san
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </defs>
-<rect width="600" height="340" rx="16" fill="#08090a"/>
-<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#242830"/>
+<rect width="600" height="340" rx="16" fill="#080b0d"/>
+<rect x="0.5" y="0.5" width="599" height="339" rx="15.5" fill="none" stroke="#252728"/>
 <g class="a9 tb">
-<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f4f5f7;letter-spacing:-0.02em">Validate</text>
-<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">Selectors, references and schemas are checked as you type.</text><g class="a1 tb"><g>
-<rect x="40" y="110" width="140" height="52" rx="8" fill="#111318" stroke="#55c4d8" stroke-width="1.5"/>
+<text x="28" y="46" font-size="21" font-weight="700" text-anchor="start" class="" style="fill:#f3f1ec;letter-spacing:-0.02em">Validate</text>
+<text x="28" y="70" font-size="13" font-weight="400" text-anchor="start" class="" style="fill:#a0a9ac">Selectors, references and schemas are checked as you type.</text><g class="a1 tb"><g>
+<rect x="40" y="110" width="140" height="52" rx="8" fill="#0f1316" stroke="#55c4d8" stroke-width="1.5"/>
 <rect x="51" y="122.1" width="7" height="7" rx="2" fill="#55c4d8"/>
 <text x="64" y="129.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#55c4d8">SERVICE</text>
-<text x="51" y="150.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">web</text>
+<text x="51" y="150.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f3f1ec">web</text>
 </g></g><g class="a2 tb"><g>
-<rect x="380" y="110" width="140" height="52" rx="8" fill="#111318" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="380" y="110" width="140" height="52" rx="8" fill="#0f1316" stroke="#6f9ff8" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="391" y="122.1" width="7" height="7" rx="2" fill="#6f9ff8"/>
 <text x="404" y="129.6" font-size="11" font-weight="600" text-anchor="start" class="" style="fill:#6f9ff8">PODS</text>
-<text x="391" y="150.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f4f5f7">app: web</text>
+<text x="391" y="150.48" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#f3f1ec">app: web</text>
 </g></g><g opacity="0" class="a3 tb">
 <path d="M180 136 H380" stroke="#ff7b82" stroke-width="1.8" stroke-dasharray="6 5" stroke-linecap="round" fill="none"/>
-<circle cx="280" cy="136" r="11" fill="#111318" stroke="#ff7b82" stroke-width="1.6"/><path d="M275.5 131.5 l9 9 M284.5 131.5 l-9 9" stroke="#ff7b82" stroke-width="1.8" stroke-linecap="round"/>
-</g><g><path d="M180 136 H380" fill="none" stroke="#55c98a" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a4 tb"/><g class="a5 tb"><path d="M374 132 L380 136 L374 140" fill="none" stroke="#55c98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a6 tb"><circle cx="280" cy="136" r="11" fill="#111318" stroke="#55c98a" stroke-width="1.6"/><path d="M274.5 136.5 l3 3 l5.25 -6" fill="none" stroke="#55c98a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="28" y="204" width="544" height="112" rx="10" fill="#111318" stroke="#242830"/><g opacity="0" class="a7 tb">
-<circle cx="56" cy="236" r="10" fill="#ff7b82"/><path d="M52 232 l8 8 M60 232 l-8 8" stroke="#08090a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="280" cy="136" r="11" fill="#0f1316" stroke="#ff7b82" stroke-width="1.6"/><path d="M275.5 131.5 l9 9 M284.5 131.5 l-9 9" stroke="#ff7b82" stroke-width="1.8" stroke-linecap="round"/>
+</g><g><path d="M180 136 H380" fill="none" stroke="#55c98a" stroke-width="2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" class="a4 tb"/><g class="a5 tb"><path d="M374 132 L380 136 L374 140" fill="none" stroke="#55c98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="a6 tb"><circle cx="280" cy="136" r="11" fill="#0f1316" stroke="#55c98a" stroke-width="1.6"/><path d="M274.5 136.5 l3 3 l5.25 -6" fill="none" stroke="#55c98a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g><rect x="28" y="204" width="544" height="112" rx="10" fill="#0f1316" stroke="#252728"/><g opacity="0" class="a7 tb">
+<circle cx="56" cy="236" r="10" fill="#ff7b82"/><path d="M52 232 l8 8 M60 232 l-8 8" stroke="#080b0d" stroke-width="1.8" stroke-linecap="round"/>
 <text x="76" y="241" font-size="15" font-weight="600" text-anchor="start" class="" style="fill:#ff7b82">Selector matches no Pods</text>
-<text x="76" y="262" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">service/web  spec.selector</text>
-<rect x="44" y="274" width="512" height="30" rx="6" fill="#08090a" stroke="#242830"/>
-<text x="58" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">selector: { app: </text><text x="170" y="294" font-size="12" class="m" font-weight="700" style="fill:#ff7b82">wb</text><text x="190" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">}</text>
+<text x="76" y="262" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#a0a9ac">service/web  spec.selector</text>
+<rect x="44" y="274" width="512" height="30" rx="6" fill="#080b0d" stroke="#252728"/>
+<text x="58" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">selector: { app: </text><text x="170" y="294" font-size="12" class="m" font-weight="700" style="fill:#ff7b82">wb</text><text x="190" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">}</text>
 </g><g class="a8 tb">
-<circle cx="56" cy="236" r="10" fill="#55c98a"/><path d="M51.5 236.5 l2.8 2.8 l4.8999999999999995 -5.6" fill="none" stroke="#08090a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="56" cy="236" r="10" fill="#55c98a"/><path d="M51.5 236.5 l2.8 2.8 l4.8999999999999995 -5.6" fill="none" stroke="#080b0d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="76" y="241" font-size="15" font-weight="600" text-anchor="start" class="" style="fill:#55c98a">Selector matches 2 Pods</text>
-<text x="76" y="262" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#9aa2af">service/web  spec.selector</text>
-<rect x="44" y="274" width="512" height="30" rx="6" fill="#08090a" stroke="#242830"/>
-<text x="58" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">selector: { app: </text><text x="170" y="294" font-size="12" class="m" font-weight="700" style="fill:#55c98a">web</text><text x="198" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#9aa2af">}</text>
+<text x="76" y="262" font-size="12" font-weight="400" text-anchor="start" class="" style="fill:#a0a9ac">service/web  spec.selector</text>
+<rect x="44" y="274" width="512" height="30" rx="6" fill="#080b0d" stroke="#252728"/>
+<text x="58" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">selector: { app: </text><text x="170" y="294" font-size="12" class="m" font-weight="700" style="fill:#55c98a">web</text><text x="198" y="294" font-size="12" font-weight="400" text-anchor="start" class="m " style="fill:#a0a9ac">}</text>
 </g>
 </g>
 </svg>

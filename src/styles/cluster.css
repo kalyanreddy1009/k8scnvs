@@ -619,12 +619,60 @@
   font-size: 11px;
 }
 
+/* A band of film behind the words, dark with light text in both themes. */
 .cluster-empty {
-  min-height: 180px;
-  display: grid;
-  place-content: center;
-  gap: 8px;
-  text-align: center;
+  position: relative;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #0d1012;
+}
+
+.cluster-empty-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.cluster-empty-scene .film-plate {
+  object-position: 50% 18%;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.cluster-empty-scene.is-loaded .film-plate {
+  opacity: 1;
+}
+
+/* No z-index here: it would cut the shade off from the picture it multiplies. */
+.cluster-empty-words {
+  position: relative;
+  padding: 72px 20px 20px;
+}
+
+/* Below the top padding, dark enough that the text passes 4.5:1 even over a pure white picture. */
+.cluster-empty-words::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, #fff, #606060 72px, #484848);
+  mix-blend-mode: multiply;
+}
+
+.cluster-empty-words strong,
+.cluster-empty-words p {
+  position: relative;
+  display: block;
+  max-width: 68ch;
+}
+
+.cluster-empty .cluster-empty-words p {
+  margin: 8px 0 0;
+  color: #fff;
 }
 
 .ai-assistant-panel {

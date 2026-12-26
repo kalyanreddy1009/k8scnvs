@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** Decoded pictures kept on each side of the current one. All of them at once would need hundreds of megabytes. */
-const KEEP_EACH_SIDE = 6
+/** Decoded pictures kept on each side of the current one. All of them at once would need gigabytes. */
+const KEEP_EACH_SIDE = 4
+/** A decoded picture is hundreds of times larger than its file, so they are made a few at a time, closest first. */
+const DECODES_AT_ONCE = 4
 
 /** Keeps the compressed pictures, and decodes only the ones close to where the person is. */
 export class FrameStore {
@@ -10,6 +12,8 @@ export class FrameStore {
   readonly #decoding = new Set<number>()
   readonly #onReady: () => void
   #current = 0
+  /** True while another shot is on screen. */
+  #resting = false
   #closed = false
 
   constructor(onReady: () => void) {
@@ -17,18 +21,16 @@ export class FrameStore {
   }
 
   add(index: number, picture: Blob): void {
+    if (this.#closed) return
     this.#pictures.set(index, picture)
-    if (this.#isWanted(index)) this.#decode(index)
+    this.#decodeNext()
   }
 
-  /** Says where the story is now. Pictures around it get decoded, and the far ones are released. */
+  /** Says where the film is now. Pictures around it get decoded, and the far ones are released. */
   moveTo(index: number): void {
     this.#current = index
-    for (let step = 0; step <= KEEP_EACH_SIDE; step += 1) {
-      this.#decode(index + step)
-      this.#decode(index - step)
-    }
-    if (!this.#hasNearPicture()) this.#decode(this.#closestPicture())
+    this.#resting = false
+    this.#decodeNext()
     const shown = this.#closestDecoded(index)
     for (const [key, picture] of this.#decoded) {
       if (this.#isNear(key) || key === shown) continue
@@ -51,42 +53,58 @@ export class FrameStore {
     return key === undefined ? undefined : this.#decoded.get(key)
   }
 
+  /** Frees the decoded pictures while another shot is on screen. The compressed ones stay, ready for the way back. */
+  rest(): void {
+    this.#resting = true
+    this.#release()
+  }
+
+  /** This shot is about to be on screen again. */
+  resume(): void {
+    this.#resting = false
+    this.#decodeNext()
+  }
+
   close(): void {
     this.#closed = true
+    this.#release()
+    this.#pictures.clear()
+  }
+
+  #release(): void {
     for (const picture of this.#decoded.values()) picture.close()
     this.#decoded.clear()
-    this.#pictures.clear()
   }
 
   #isNear(index: number): boolean {
     return Math.abs(index - this.#current) <= KEEP_EACH_SIDE
   }
 
-  /** Until the gaps are filled, a picture further away can still be the best one to show. */
-  #isWanted(index: number): boolean {
-    const shown = this.#closestDecoded(this.#current)
-    return this.#isNear(index) || shown === undefined || Math.abs(index - this.#current) < Math.abs(shown - this.#current)
+  /** Until the gaps are filled, a picture further away can still be better than the best of the others. */
+  #isWanted(index: number, others: Iterable<number>): boolean {
+    if (this.#closed || this.#resting) return false
+    const best = closest(others, this.#current)
+    return this.#isNear(index) || best === undefined || Math.abs(index - this.#current) < Math.abs(best - this.#current)
   }
 
-  #hasNearPicture(): boolean {
-    return [...this.#pictures.keys()].some((index) => this.#isNear(index))
-  }
-
-  #closestPicture(): number {
-    return closest(this.#pictures.keys(), this.#current) ?? -1
+  #decodeNext(): void {
+    while (this.#decoding.size < DECODES_AT_ONCE) {
+      const waiting = [...this.#pictures.keys()].filter((index) => !this.#decoded.has(index) && !this.#decoding.has(index))
+      const index = closest(waiting, this.#current)
+      if (index === undefined || !this.#isWanted(index, [...this.#decoded.keys(), ...this.#decoding])) return
+      this.#decode(index, this.#pictures.get(index)!)
+    }
   }
 
   #closestDecoded(index: number): number | undefined {
     return closest(this.#decoded.keys(), index)
   }
 
-  #decode(index: number): void {
-    const picture = this.#pictures.get(index)
-    if (!picture || this.#decoded.has(index) || this.#decoding.has(index)) return
+  #decode(index: number, picture: Blob): void {
     this.#decoding.add(index)
     createImageBitmap(picture).then((bitmap) => {
       // The person may have scrolled on, or left, while this was being decoded.
-      if (this.#closed || !this.#isWanted(index)) {
+      if (!this.#isWanted(index, this.#decoded.keys())) {
         bitmap.close()
         return
       }
@@ -96,7 +114,10 @@ export class FrameStore {
       // One picture that cannot be read is skipped. Its neighbours cover for it.
       this.#pictures.delete(index)
       if (!this.#closed) this.#onReady()
-    }).finally(() => this.#decoding.delete(index))
+    }).finally(() => {
+      this.#decoding.delete(index)
+      this.#decodeNext()
+    })
   }
 }
 

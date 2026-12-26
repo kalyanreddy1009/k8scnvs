@@ -4,17 +4,34 @@ import type { Page } from '@playwright/test'
 import { analyzeAccessibility } from './helpers'
 
 const studio = (page: Page) => page.locator('.react-flow__node').first()
-const story = (page: Page) => page.locator('.story')
+const film = (page: Page) => page.locator('.film')
+const stage = (page: Page) => page.locator('.film-stage')
 
-/** Scrolls until a passage is at the place on screen where it is read. */
-async function readPassage(page: Page, heading: string) {
-  await page.getByRole('heading', { name: heading }).evaluate((element) => {
-    const beat = element.closest('.beat')!
-    const copy = beat.querySelector('.beat-copy')!.getBoundingClientRect()
-    const line = Number(getComputedStyle(beat).getPropertyValue('--reading-line'))
-    window.scrollTo({ top: window.scrollY + copy.top + copy.height / 2 - line * window.innerHeight, behavior: 'instant' })
-  })
+/** Scrolls to where some words are read. Held words stay in place for a while, so that is the middle of their part. */
+async function read(page: Page, heading: string) {
+  await page.getByRole('heading', { name: heading })
+    .evaluate((words) => (words.closest('.hold') ?? words).scrollIntoView({ block: 'center', behavior: 'instant' }))
 }
+
+/**
+ * Waits until the film plays. It is made of AVIF pictures, which Playwright's WebKit for Windows cannot read
+ * (Safari can from 16.4 on). The page shows its still pictures there, so a test of the film has nothing to test.
+ */
+async function filmPlays(page: Page) {
+  const still = '/welcome/still/journey-000-tall-540.avif'
+  // A missing file must fail here, and not look like a browser that cannot read it.
+  expect((await page.request.get(still)).ok()).toBe(true)
+  const readsAvif = page.context().browser()?.browserType().name() !== 'webkit' || await page.evaluate((file) => {
+    const picture = new Image()
+    picture.src = file
+    return picture.decode().then(() => true, () => false)
+  }, still)
+  test.skip(!readsAvif, 'This browser cannot read AVIF pictures, so the page shows still pictures instead of the film.')
+  await expect(film(page)).toHaveClass(/is-playing/)
+}
+
+/** Everything the film needs, so a test can hold it back. */
+const FILM_FILES = '**/welcome/*.bin'
 
 test.describe('a first visit', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -55,19 +72,24 @@ for (const { name, viewport } of [
   { name: 'desktop', viewport: { width: 1280, height: 800 } },
   { name: 'phone', viewport: { width: 390, height: 844 } },
 ]) {
-  test(`the story plays as the page scrolls on a ${name}`, async ({ page }) => {
+  test(`the film plays as the page scrolls on a ${name}`, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setViewportSize(viewport)
     await page.goto('/welcome/')
-    await expect(story(page)).toHaveClass(/is-playing/)
-    const picture = () => page.locator('.story canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL('image/jpeg', 0.3))
-    const first = await picture()
+    await filmPlays(page)
+    await expect(film(page)).toHaveAttribute('data-moment', 'journey:0')
 
-    await readPassage(page, 'The break shows up before you deploy.')
-    await expect.poll(picture).not.toBe(first)
+    await read(page, 'The break shows up before you deploy.')
+    await expect(film(page)).toHaveAttribute('data-moment', /^journey:[1-9]\d*$/)
     await expect(page.locator('.beat-copy', { hasText: 'app: missing' })).toHaveCSS('opacity', '1')
     await expect(page.locator('.beat-copy', { hasText: 'See what your YAML builds.' })).toHaveCSS('opacity', '0')
+
+    // A chapter further down brings its own shot, and its screenshot follows it.
+    await read(page, 'Open a chart and see what’s inside.')
+    await expect(film(page)).toHaveAttribute('data-moment', /^helm:\d+$/)
+    await page.locator('.screen[data-shot="helm"] .glass').evaluate((pane) => pane.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect.poll(() => stage(page).evaluate((element) => Number(element.style.getPropertyValue('--covered')))).toBeGreaterThan(0.5)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     expect(errors).toEqual([])
@@ -76,7 +98,7 @@ for (const { name, viewport } of [
   test(`the welcome page passes axe on a ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/welcome/')
-    await expect(story(page)).toHaveClass(/is-playing/)
+    await filmPlays(page)
     await analyzeAccessibility(page)
   })
 }
@@ -84,43 +106,150 @@ for (const { name, viewport } of [
 test('keeps playing when the window changes to the other layout', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/welcome/')
-  await expect(story(page)).toHaveClass(/is-playing/)
-  const tall = page.waitForResponse('**/story-tall.bin')
+  await filmPlays(page)
+  const tall = page.waitForResponse('**/journey-tall.bin')
   await page.setViewportSize({ width: 390, height: 844 })
   await tall
-  await expect(story(page)).toHaveClass(/is-playing/)
-  await expect(page.locator('.story-stage')).toBeVisible()
+  await expect(film(page)).toHaveClass(/is-playing/)
+  await expect(stage(page)).toBeVisible()
+})
+
+test('loads only the shots that are close', async ({ page }) => {
+  const shots = new Set<string>()
+  page.on('request', (request) => {
+    const shot = /welcome\/(\w+)-[\w-]+\.bin$/.exec(request.url())?.[1]
+    if (shot) shots.add(shot)
+  })
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  expect([...shots]).toEqual(['journey'])
+
+  await read(page, 'Learn it one step at a time.')
+  await expect.poll(() => [...shots]).toContain('learn')
+  expect([...shots]).not.toContain('plate')
 })
 
 test('shows still pictures for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/welcome/')
-  await expect(page.locator('.story-stage')).toBeHidden()
-  await expect(page.locator('.beat-still')).toHaveCount(6)
+  await expect(stage(page)).toBeHidden()
+  await expect(page.locator('.film-pause')).toBeHidden()
+  await expect(page.locator('.beat-still')).toHaveCount(10)
   await expect(page.locator('.beat-still').first()).toBeVisible()
   await analyzeAccessibility(page)
 })
 
+for (const readsAvif of [true, false]) {
+  test(`every still picture can be read ${readsAvif ? 'in this browser' : 'in a browser without AVIF'}`, async ({ page, browserName }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    // A browser passes over a source of a type it does not know, which is what one without AVIF does.
+    if (!readsAvif) {
+      await page.route('**/welcome/', async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: (await response.text()).replaceAll('type="image/avif"', 'type="image/unknown"') })
+      })
+    }
+    await page.goto('/welcome/')
+    const pictures = await page.locator('.beat-still, .film-poster img').evaluateAll((images) => Promise.all((images as HTMLImageElement[]).map(async (image) => {
+      image.loading = 'eager'
+      await image.decode()
+      return image.currentSrc
+    })))
+    // The poster and the ten stills.
+    expect(pictures).toHaveLength(11)
+    for (const file of pictures) {
+      if (!readsAvif) expect(file).toMatch(/\.webp$/)
+      else if (browserName !== 'webkit') expect(file).toMatch(/\.avif$/)
+    }
+  })
+}
+
 test('shows still pictures when the moving ones cannot load', async ({ page }) => {
-  await page.route('**/story-*.bin', (route) => route.abort())
+  await page.route(FILM_FILES, (route) => route.abort())
   await page.goto('/welcome/')
-  await expect(page.locator('.story-stage')).toBeHidden()
+  await expect(stage(page)).toBeHidden()
   await expect(page.locator('.beat-still').first()).toBeVisible()
 
   // Turning reduced motion on and off again must not bring the hidden stage back to life.
-  await page.unroute('**/story-*.bin')
+  await page.unroute(FILM_FILES)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect(page.locator('.beat-still').first()).toBeVisible()
   await expect(page.locator('.beat-copy').first()).toHaveCSS('opacity', '1')
 })
 
+test('leaves out a chapter that cannot load and plays the rest', async ({ page }) => {
+  await page.route('**/welcome/simulate-*.bin', (route) => route.abort())
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  await read(page, 'See a failure before it happens.')
+  await expect(page.locator('.beat-copy', { hasText: 'Take one Pod down.' })).toHaveCSS('opacity', '1')
+  await read(page, 'Learn it one step at a time.')
+  await expect(film(page)).toHaveAttribute('data-moment', /^learn:\d+$/)
+  await expect(stage(page)).toBeVisible()
+})
+
 test('keeps the words readable when they are taller than the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 256 })
   await page.goto('/welcome/')
-  await expect(story(page)).toHaveClass(/is-playing/)
+  await filmPlays(page)
   await page.getByRole('main').getByRole('link', { name: 'Open Studio' }).first().evaluate((link) => link.scrollIntoView({ block: 'end', behavior: 'instant' }))
   await expect(page.locator('.beat-copy').first()).toHaveCSS('opacity', '1')
+})
+
+test('the drifting mist can be paused, and the page still scrolls', async ({ page }) => {
+  // Headless Chromium has no graphics card, so the page would take its 2D projector. Ask for WebGL2 anyway,
+  // and count the draws the graphics path makes.
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind: string, options?: unknown) {
+      const settings = kind === 'webgl2' && typeof options === 'object' && options !== null ? { ...options } : options
+      if (kind === 'webgl2' && settings) delete (settings as { failIfMajorPerformanceCaveat?: boolean }).failIfMajorPerformanceCaveat
+      return (getContext as (kind: string, options?: unknown) => unknown).call(this, kind, settings)
+    } as typeof getContext
+    const counter = window as unknown as { drawCalls: number }
+    counter.drawCalls = 0
+    if (typeof WebGL2RenderingContext !== 'undefined') {
+      const drawArrays = WebGL2RenderingContext.prototype.drawArrays
+      WebGL2RenderingContext.prototype.drawArrays = function (...args: Parameters<typeof drawArrays>) {
+        counter.drawCalls += 1
+        return drawArrays.apply(this, args)
+      }
+    }
+  })
+  const drawCalls = () => page.evaluate(() => (window as unknown as { drawCalls: number }).drawCalls)
+  /** Moving mist draws many times in this window, even on a slow computer. */
+  const drawsInAWhile = async () => {
+    const before = await drawCalls()
+    await page.waitForTimeout(900)
+    return await drawCalls() - before
+  }
+
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  const hasWebGL2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null)
+  test.skip(!hasWebGL2, 'This browser has no WebGL2 context even without the graphics card check, so the mist cannot move.')
+
+  const pause = page.getByRole('button', { name: 'Pause background motion' })
+  await expect(pause).toBeVisible()
+  // The page is at rest on its first moment, and the mist still moves.
+  await expect.poll(drawsInAWhile).toBeGreaterThan(2)
+
+  await pause.click()
+  await expect(pause).toHaveAttribute('aria-pressed', 'true')
+  // The opening may finish, and each picture that still arrives is drawn once. Then nothing moves.
+  // The mist also rests by itself after 20 seconds without a touch, so this must not wait that long.
+  await expect.poll(drawsInAWhile, { timeout: 12_000 }).toBe(0)
+
+  await read(page, 'Fix the line. Watch it connect.')
+  await expect(film(page)).toHaveAttribute('data-moment', /^journey:[1-9]\d*$/)
+})
+
+test('the pause button is the first focusable control in the main content', async ({ page }) => {
+  await page.goto('/welcome/')
+  await filmPlays(page)
+  const firstFocusable = page.getByRole('main').locator('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])').first()
+  await expect(firstFocusable).toHaveClass(/film-pause/)
 })
 
 test.describe('without JavaScript', () => {

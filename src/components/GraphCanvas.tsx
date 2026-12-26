@@ -38,6 +38,10 @@ import {
 import { boundaryGroups, filterGraphByView } from './graphViews'
 import type { GraphViewMode } from './graphViews'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
+import { CanvasAtmosphere } from './CanvasAtmosphere'
+import { FilmPlate } from './FilmPlate'
+import { isLaidOut } from './graphArrivals'
+import { useArrivals } from './useGraphArrivals'
 import { GraphLegend } from './GraphLegend'
 import { CanvasControls, GraphToolbar } from './GraphToolbar'
 import { categoryColors } from './resourceCategories'
@@ -172,6 +176,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
   const analyzing = useWorkspaceStore((state) => state.currentAnalysis === null)
   const [highlightType, setHighlightType] = useState<RelationshipType | 'all'>('all')
   const [collapsedBoundaries, setCollapsedBoundaries] = useState<ReadonlySet<string>>(new Set())
+  const projectId = useWorkspaceStore((state) => state.projectId)
   const viewGraph = useMemo(() => {
     const expanded = new Map(
       graph.nodes
@@ -200,6 +205,14 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
     })
     return filterGraphByView({ ...graph, nodes, edges }, viewMode, query)
   }, [graph, expandedGroups, viewMode, query])
+  // The status still says ready while the first render of an edit waits for its layout, so the cards are checked too.
+  const isDrawn = useMemo(() => layoutStatus === 'ready' && isLaidOut(viewGraph, nodes), [layoutStatus, viewGraph, nodes])
+  const arriving = useArrivals(
+    graph,
+    projectId,
+    JSON.stringify([viewMode, query, [...expandedGroups], [...collapsedBoundaries]]),
+    isDrawn,
+  )
   const graphRef = useRef(viewGraph)
   const savedLayoutRef = useRef(savedLayout)
   const nodesRef = useRef(nodes)
@@ -241,7 +254,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
         source: relationship.source,
         target: relationship.target,
         type: 'resource',
-        data: { relationship, labelSlot: labelSlots.get(relationship.id), highlightType: highlightType === 'all' ? undefined : highlightType },
+        data: { relationship, labelSlot: labelSlots.get(relationship.id), highlightType: highlightType === 'all' ? undefined : highlightType, arrival: arriving.edges.get(relationship.id) },
         selected: relationship.id === selectedEdgeId,
         interactionWidth: 24,
         ariaLabel: `${names.get(relationship.source) ?? relationship.source} to ${names.get(relationship.target) ?? relationship.target}, ${relationship.type} relationship`,
@@ -259,14 +272,12 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
           type: MarkerType.ArrowClosed,
           width: 14,
           height: 14,
-          color:
-            relationship.type === 'selector'
-              ? theme === 'light' ? '#087788' : '#55c4d8'
-              : theme === 'light' ? '#5f6875' : '#687180',
+          // The same tokens as the line, so both themes follow without being told.
+          color: relationship.type === 'selector' ? 'var(--selector-color)' : 'var(--muted)',
         },
       }]
     })
-  }, [viewGraph, collapsedIds, selectedEdgeId, labelSlots, selectEdge, theme, highlightType])
+  }, [viewGraph, collapsedIds, selectedEdgeId, labelSlots, selectEdge, highlightType, arriving])
 
   useEffect(() => {
     graphRef.current = viewGraph
@@ -324,8 +335,13 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
 
   const displayNodes = useMemo(() => nodes.flatMap((node) => {
     const displayNode = collapsedIds.has(node.id) ? undefined : toDisplayNode(node)
-    return displayNode ? [displayNode] : []
-  }), [nodes, collapsedIds, toDisplayNode])
+    if (!displayNode) return []
+    const order = arriving.nodes.get(node.id)
+    // Set on React Flow's wrapper, so a card that is not arriving keeps its object and is not drawn again.
+    return order === undefined
+      ? [displayNode]
+      : [{ ...displayNode, className: 'arriving', style: { ...displayNode.style, '--order': order } }]
+  }), [nodes, collapsedIds, toDisplayNode, arriving])
 
   const boundaries = useMemo<BoundaryProjection[]>(() => {
     if (viewMode !== 'namespace' && viewMode !== 'cluster') return []
@@ -680,6 +696,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
         onPointerDownCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
         onWheelCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
       >
+        <CanvasAtmosphere />
         <ReactFlow<CanvasNode, CanvasEdge>
           // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
           panActivationKeyCode={null}
@@ -764,7 +781,8 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
             nodeColor={minimapNodeColor[theme]}
             nodeStrokeWidth={0}
             maskColor="var(--minimap-mask)"
-            bgColor="var(--minimap-background)"
+            // The frame is glass, drawn by the stylesheet.
+            bgColor="transparent"
           />
         </ReactFlow>
 
@@ -775,6 +793,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
         )}
         {layoutStatus === 'empty' && nothingToShow && (
           <div className="graph-state explicit-state">
+            {graph.nodes.length === 0 && <FilmPlate still="journey-000" />}
             <Network size={24} aria-hidden="true" />
             <strong>{graph.nodes.length > 0 ? 'No resources match this view or filter' : 'No resources to display'}</strong>
             {graph.nodes.length > 0 ? (

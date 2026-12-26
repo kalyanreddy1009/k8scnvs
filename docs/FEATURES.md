@@ -20,11 +20,12 @@ This page lists what k8scnvs does today, grouped by area. Each line states the c
 
 ## Search and interface
 
-- A welcome page introduces the app on the first visit in a browser. Returning visitors, and anyone with saved work, go straight to the app. It shows still pictures for reduced motion, for data saving, and without JavaScript.
+- A welcome page introduces the app on the first visit in a browser. Returning visitors, and anyone with saved work, go straight to the app. It is a rendered film that moves as you scroll. It shows still pictures for reduced motion, for data saving, without JavaScript, and when the film cannot load. A **Pause background motion** button stops the moving mist and grain.
 - **Ctrl+K** (⌘K on a Mac), or the **Search** button, finds resources, pages, actions, graph views, examples and lessons.
 - The editor sits below the diagram, beside it, or is hidden with **Diagram only**. A bar between them resizes the split by drag or arrow keys, with Home and End for the limits. Double-click resets it. The choice is remembered in the browser. **Limit:** the position buttons and the resize bar are hidden on screens 900 pixels wide or narrower.
 - The theme follows the system setting until someone picks a theme. The choice is then remembered.
 - What an edit changed appears in the status bar at the bottom of the page, and it can be dismissed.
+- New cards rise once and new links draw once when an edit adds them. While the project has errors, the canvas shows a faint red haze, and the Diagnostics bar lists the errors.
 
 ## Editing and validation
 

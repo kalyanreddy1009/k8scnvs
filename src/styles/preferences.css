@@ -1,7 +1,7 @@
 @media (prefers-contrast: more) {
   :root {
-    --muted: #aab4c2;
-    --secondary: #c0c8d4;
+    --muted: #b3bdc0;
+    --secondary: #c7cfd2;
     --border: rgb(255 255 255 / 22%);
     --border-strong: rgb(255 255 255 / 38%);
   }
@@ -11,6 +11,25 @@
     --secondary: #3f4854;
     --border: rgb(20 25 32 / 30%);
     --border-strong: rgb(20 25 32 / 45%);
+  }
+}
+
+/* Glass turns solid. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="light"] {
+    --glass: var(--surface-raised);
+    --glass-edge: var(--border-strong);
+    --glass-blur: none;
+  }
+
+  .menu-items,
+  .palette {
+    background: var(--surface-raised);
+  }
+
+  .palette::backdrop {
+    backdrop-filter: none;
   }
 }
 

@@ -82,6 +82,34 @@ describe('LearningLab progress', () => {
   })
 })
 
+describe('LearningLab scene', () => {
+  const shown = () => document.querySelector('.lesson-still.is-shown')?.getAttribute('data-still')
+  const arrive = (still: string) => fireEvent.load(document.querySelector(`[data-still="${still}"] img`)!)
+  const choose = (title: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+  const first = (level: string) => lessonCatalog.find((lesson) => lesson.level === level)!
+
+  it('shows the still of the level, and keeps it until the next one has arrived', () => {
+    render(<LearningLab theme="dark" />)
+    choose(first('beginner').title)
+    arrive('journey-000')
+    expect(shown()).toBe('journey-000')
+
+    choose(first('advanced').title)
+    expect(shown()).toBe('journey-000')
+
+    arrive('learn-100')
+    expect(shown()).toBe('learn-100')
+  })
+
+  it('downloads only the levels that were opened', () => {
+    render(<LearningLab theme="dark" />)
+    choose(first('intermediate').title)
+
+    const stills = [...document.querySelectorAll('.lesson-still')].map((layer) => layer.getAttribute('data-still'))
+    expect(stills).toEqual(['journey-000', 'journey-070'])
+  })
+})
+
 describe('LearningLab cluster contexts', () => {
   const picker = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Simulated cluster context' })
   const loadedFiles = () => useWorkspaceStore.getState().files.map((file) => file.name)

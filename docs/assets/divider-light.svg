@@ -3,10 +3,10 @@
 <title id="t">Divider</title>
 <desc id="d">A thin decorative gradient rule with a brief highlight that sweeps across once per loop.</desc>
 <defs>
-<linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4f56b8" stop-opacity="0"/><stop offset="0.5" stop-color="#4f56b8" stop-opacity="0.9"/><stop offset="1" stop-color="#4f56b8" stop-opacity="0"/></linearGradient>
-<linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#181b20" stop-opacity="0"/><stop offset="0.5" stop-color="#181b20" stop-opacity="0.85"/><stop offset="1" stop-color="#181b20" stop-opacity="0"/></linearGradient>
+<linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0b7184" stop-opacity="0"/><stop offset="0.5" stop-color="#0b7184" stop-opacity="0.9"/><stop offset="1" stop-color="#0b7184" stop-opacity="0"/></linearGradient>
+<linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#1f272b" stop-opacity="0"/><stop offset="0.5" stop-color="#1f272b" stop-opacity="0.85"/><stop offset="1" stop-color="#1f272b" stop-opacity="0"/></linearGradient>
 <style>
-text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#181b20}
+text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#1f272b}
 .m{font-family:"JetBrains Mono", ui-monospace, monospace}
 .tb{transform-box:fill-box;transform-origin:center}
 @keyframes k1{0%{transform:translateX(-1700px)}16.667%{transform:translateX(0)}100%{transform:translateX(0)}}

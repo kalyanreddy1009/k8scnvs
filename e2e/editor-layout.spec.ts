@@ -17,11 +17,15 @@ test('the editor moves beside the diagram, hides, comes back and stays where it 
   expect((await box(editor)).y).toBeGreaterThan((await box(diagram)).y)
 
   await page.getByRole('button', { name: 'Editor beside the diagram' }).click()
-  await expect.poll(async () => (await box(editor)).x).toBeGreaterThan((await box(diagram)).x)
+  // Retried whole: the editor is loaded lazily, and for a moment neither its frame nor the editor has a box.
+  const expectEditorBeside = () => expect(async () => {
+    expect((await box(editor)).x).toBeGreaterThan((await box(diagram)).x)
+  }).toPass({ timeout: 12_000 })
+  await expectEditorBeside()
 
   await page.reload()
   await expect(editor).toBeVisible()
-  await expect.poll(async () => (await box(editor)).x).toBeGreaterThan((await box(diagram)).x)
+  await expectEditorBeside()
 
   await page.getByRole('button', { name: 'Diagram only' }).click()
   await expect(editor).toBeHidden()

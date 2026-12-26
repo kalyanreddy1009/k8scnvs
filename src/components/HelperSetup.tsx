@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useId, useState } from 'react'
 import { CopyableCommand } from './CopyableCommand'
+import { FilmPlate } from './FilmPlate'
+import type { FilmStill } from './FilmPlate'
 import '../styles/helper-setup.css'
 
 type RecheckState = 'idle' | 'checking' | 'failed'
@@ -14,11 +16,13 @@ export interface HelperSetupProps {
   privacy: string
   /** One sentence naming which helper is missing. */
   status: string
+  /** The picture behind the description. */
+  still: FilmStill
   /** Resolves once the helper answers; rejects while it is still missing. */
   onCheckAgain: () => Promise<void>
 }
 
-export function HelperSetup({ title, summary, benefits, docker, source, privacy, status, onCheckAgain }: HelperSetupProps) {
+export function HelperSetup({ title, summary, benefits, docker, source, privacy, status, still, onCheckAgain }: HelperSetupProps) {
   const headingId = useId()
   const [recheck, setRecheck] = useState<RecheckState>('idle')
 
@@ -36,6 +40,9 @@ export function HelperSetup({ title, summary, benefits, docker, source, privacy,
   return (
     <section className="helper-guide" aria-labelledby={headingId}>
       <div className="helper-guide-about">
+        <div className="helper-scene" data-still={still} onLoad={(event) => event.currentTarget.classList.add('is-loaded')}>
+          <FilmPlate still={still} sizes="(max-width: 900px) 100vw, 40vw" />
+        </div>
         <h2 id={headingId}>{title}</h2>
         <p className="helper-guide-status" role="status">{status}</p>
         <p>{summary}</p>

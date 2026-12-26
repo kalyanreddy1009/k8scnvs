@@ -1,0 +1,17 @@
+/* A still from the film, filling the box it is in. The box needs a position of its own. */
+.film-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Scenery is the first thing to go when someone asks for a plainer screen. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .film-plate {
+    display: none;
+  }
+}

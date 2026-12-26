@@ -2,10 +2,7 @@
 
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-  <img src="docs/assets/hero-light.svg" width="100%" alt="k8scnvs: YAML on the left types itself in while a Deployment, ReplicaSet, two Pods, a Service and a ConfigMap appear on a canvas, connected by owner, selector and reference edges, ending with a 'Validated: 0 issues' badge.">
-</picture>
+<img src="docs/assets/banner.webp" width="100%" alt="The k8scnvs name over a misty lake at dawn. Four tall glass slabs, each with a Kubernetes manifest on it, carry one letter each, and a small figure looks at them.">
 
 <h3>See your Kubernetes manifests as a living architecture.</h3>
 
@@ -15,8 +12,8 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 </p>
 
 <p>
-<a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-7c83db"></a>
-<a href="COMMERCIAL-LICENSE.md"><img alt="Commercial licence available" src="https://img.shields.io/badge/commercial%20licence-available-4f56b8"></a>
+<a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-0e7f94"></a>
+<a href="COMMERCIAL-LICENSE.md"><img alt="Commercial licence available" src="https://img.shields.io/badge/commercial%20licence-available-2b5f6b"></a>
 <a href="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml/badge.svg"></a>
 <img alt="Kubernetes v1.34 schemas" src="https://img.shields.io/badge/kubernetes-v1.34%20schemas-326ce5?logo=kubernetes&logoColor=white">
 </p>
@@ -28,6 +25,7 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 <!-- RELEASE-BANNER:END -->
 
 <p>
+<a href="docs/media/launch.mp4"><b>▶ Watch the film</b></a> ·
 <a href="#-quick-start"><b>Quick start</b></a> ·
 <a href="#-see-it-in-action"><b>Demo</b></a> ·
 <a href="#-features"><b>Features</b></a> ·
@@ -52,6 +50,11 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 </picture>
 
 ## ✦ Why k8scnvs
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <img src="docs/assets/hero-light.svg" width="100%" alt="k8scnvs: YAML on the left types itself in while a Deployment, ReplicaSet, two Pods, a Service and a ConfigMap appear on a canvas, connected by owner, selector and reference edges, ending with a 'Validated: 0 issues' badge.">
+</picture>
 
 <table>
 <tr>

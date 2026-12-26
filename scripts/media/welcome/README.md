@@ -1,19 +1,64 @@
-# Welcome page pictures
+# Welcome film
 
-The moving story on the welcome page is a set of rendered pictures that follow the scroll position.
+The film on the welcome page is rendered once and packed for the browser. Every frame is a function of one moment from 0 to 1, so each frame renders on its own and machines can share the work.
 
-1. `scene.py` renders the frames with [Blender](https://www.blender.org/) 4.5, best on a computer with a GPU. The `--fonts` folder holds the Latin 500-weight files of Geist and JetBrains Mono as `sans.ttf` and `mono.ttf`. Every frame renders on its own, so `--start` and `--step` can share the work between machines.
-2. `glow.py` adds a soft glow to the links.
-3. `pack.py` resizes the frames and writes the files in `public/welcome`.
+## Requirements
+
+- [Blender](https://www.blender.org/) 4.5 for `film.py`. It uses an NVIDIA GPU (OptiX or CUDA) when Blender finds one, and renders on the CPU otherwise, which is much slower.
+- Python 3 with OpenCV, `imagecodecs` and NumPy, and Pillow for `trailer.py`.
+- `ffmpeg` on the path, for the launch video only.
+- A `fonts` folder with the Latin 500-weight files of Geist and JetBrains Mono, saved as `sans.ttf` and `mono.ttf`.
+
+## Steps
+
+1. `film.py` renders 16-bit PNG frames with Blender.
+2. `grade.py` adds the soft light and the falloff at the corners.
+3. `masters.py` writes ten-bit AVIF masters.
+4. `pack.py` writes the files in `public/welcome`.
+
+Run these from this folder. The `frames`, `graded` and `masters` folders are working folders.
 
 ```sh
-for shape in wide tall; do
-  blender -b --python scene.py -- --layout $shape --out $shape --fonts fonts
-  python glow.py $shape
-done
-python pack.py wide tall
+render() { blender -b --python film.py -- --shot $1 --layout $2 --frames $3 --out frames --fonts fonts; }
+render journey wide 160;  render journey tall 100
+render simulate wide 34;  render simulate tall 24
+render learn wide 30;     render learn tall 22
+render helm wide 32;      render helm tall 24
+render cluster wide 30;   render cluster tall 22
 ```
 
-The moments that each passage of text shows are the `data-time` values in `welcome/index.html`. `BEATS` in `pack.py` repeats them for the still pictures.
+Phones get fewer frames, because every frame is a download.
 
-The pictures of the app further down that page come from `npm run media:capture`.
+To share the frames of one shot between machines, add `--start 0 --step 2` to one run and `--start 1 --step 2` to the other. Copy the `frames` folder back together before grading.
+
+The still moments are rendered at their own times. Each `--times` value is a moment from 0 to 1, and `--width 7680` gives the widest still.
+
+```sh
+blender -b --python film.py -- --shot journey --layout wide --times 0,0.17,0.36,0.5,0.7,0.88,1 --width 7680 --out frames --fonts fonts
+blender -b --python film.py -- --shot journey --layout tall --times 0 --out frames --fonts fonts
+for shot in simulate learn helm cluster; do
+  blender -b --python film.py -- --shot $shot --layout wide --times 1 --width 7680 --out frames --fonts fonts
+done
+blender -b --python film.py -- --shot plate --layout wide --times 0,0.5,1 --width 7680 --out frames --fonts fonts
+```
+
+Then grade, encode and pack. The last command writes to the repository's `public/welcome` folder.
+A still is only written in widths its picture really has. The stills in the repository are 2560 pixels wide for the journey and 1280 for the other shots. The ten stills on the welcome page also get a WebP copy, for browsers that cannot read AVIF. After packing wider ones:
+
+- Remove the old files of the same moment from `public/welcome/still`.
+- Update the list in `src/welcome/stillWidths.ts`. A test compares it with the folder.
+- Update the pictures in `welcome/index.html`, which are there for browsers without JavaScript.
+
+```sh
+python grade.py frames graded
+python masters.py graded masters
+python pack.py masters ../../../public/welcome
+```
+
+For the launch video, cut it from the still moments and the pictures of the app. Pass the masters, the folder with the app pictures, the folder with `sans.ttf`, the output file and an optional width. The last card shows `logo.png`, which is the logo of the app as a wide picture without a ground.
+
+```sh
+python trailer.py masters ../../../public/welcome fonts launch.mp4 1920
+```
+
+The pictures of the app further down the welcome page come from `npm run media:capture`.
