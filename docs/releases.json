@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.4.0",
+      "date": "2026-12-26",
+      "digest": "sha256:39e47fc3a1d7ee339764ba1fb31051e2e207c09d49a59590c03d228bd6224f6c",
+      "tags": [
+        "1.4.0",
+        "1.4",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [
+          "welcome page scenes that take turns in place, with a sharper film"
+        ],
+        "fixes": [],
+        "performance": []
+      },
+      "commitCount": 3
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-26",
       "digest": "sha256:97e90ccf323b833d038adb4e09545e37edaa658a03e316cda5c85a2a5ac98d0f",

@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- welcome page scenes that take turns in place, with a sharper film
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
