@@ -1,0 +1,316 @@
+/* The project map: one slab per namespace, grouped by folder. It scrolls in its own box over the canvas mist. */
+.project-map {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px 28px 88px;
+  overflow: auto;
+  background: transparent;
+}
+
+.project-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+}
+
+.project-map-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.project-map-summary {
+  flex: 1 1 auto;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.project-map-folder + .project-map-folder {
+  margin-top: 28px;
+}
+
+.project-map-folder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.project-map-folder-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.project-map-folder-meta {
+  font-size: 12px;
+  color: var(--text-soft);
+  opacity: 0.8;
+}
+
+.map-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-height: 118px;
+  margin: 0;
+  padding: 16px 16px 14px 18px;
+  color: var(--text-soft);
+  font: inherit;
+  text-align: left;
+  background: var(--slab);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-node);
+  cursor: pointer;
+  transition: border-color 180ms ease-out, transform 180ms ease-out;
+}
+
+/* The lit left edge: selection colour, or the error colour when the place has errors. */
+.map-place::before {
+  content: "";
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 2px;
+  background: linear-gradient(transparent, var(--selection) 24%, var(--selection) 76%, transparent);
+  opacity: 0.8;
+}
+
+.map-place.has-errors::before {
+  background: linear-gradient(transparent, var(--error) 24%, var(--error) 76%, transparent);
+}
+
+.map-place:hover {
+  border-color: var(--selection);
+  transform: translateY(-2px);
+}
+
+.map-place:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 0ms;
+}
+
+.map-place:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+
+.map-place-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-place-meta {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.map-bar {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.map-bar-segment {
+  flex-basis: 0;
+  flex-grow: 1;
+  background: var(--category);
+}
+
+.map-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.map-category,
+.map-category-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-category {
+  color: var(--category);
+}
+
+.map-category-more {
+  color: var(--text-soft);
+}
+
+.map-problems {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.map-problems.is-error {
+  color: var(--error);
+}
+
+.map-problems.is-warning {
+  color: var(--warning);
+}
+
+@media (prefers-contrast: more) {
+  .map-place {
+    background: var(--surface-raised);
+    border-color: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  .map-place::before,
+  .map-bar {
+    display: none;
+  }
+}
+
+/* A slab that is new rises into place once, the same movement as the canvas cards. */
+.map-place.is-arriving {
+  animation: map-place-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--order, 0) * 24ms);
+}
+
+@keyframes map-place-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-place,
+  .map-place:hover,
+  .map-place:active {
+    transition: none;
+    transform: none;
+  }
+
+  .map-place.is-arriving {
+    animation: none;
+  }
+}
+
+/* The diagram area: the map, one place or everything. The wrapper only holds the view and the motion. */
+.diagram-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.diagram-view > .graph-panel {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Plays once when the view changes. A diagram only fades: React Flow measures its cards on screen
+   while it opens, and a scaled box would put the ends of its lines in the wrong place. */
+.diagram-view .graph-canvas {
+  animation: diagram-fade 240ms ease-out;
+}
+
+.diagram-view .project-map {
+  animation: map-enter 240ms ease-out;
+}
+
+.diagram-view.is-returning .project-map {
+  animation-name: map-return;
+}
+
+@keyframes diagram-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes map-enter {
+  from {
+    scale: 0.985;
+  }
+}
+
+@keyframes map-return {
+  from {
+    scale: 1.015;
+  }
+}
+
+.scope-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scope-trail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.scope-trail-back:focus-visible {
+  outline: 2px solid var(--selection);
+  outline-offset: 2px;
+}
+
+.scope-trail-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagram-view .graph-canvas,
+  .diagram-view .project-map {
+    animation: none;
+  }
+}

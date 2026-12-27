@@ -22,10 +22,11 @@ function diagnosticFile(diagnostic: Diagnostic, inputs: ManifestSource[]): strin
 export function analyzeManifestSet(
   inputs: ManifestSource[],
   previousAnalysis?: AnalysisResult,
+  parse: typeof parseManifest = parseManifest,
 ): AnalysisResult {
   const parsedFiles = inputs.map((input) => ({
     ...input,
-    parsed: parseManifest(input.source, input.fileName),
+    parsed: parse(input.source, input.fileName),
   }))
   const invalidDocuments = new Set<string>()
   const duplicateDiagnostics: Diagnostic[] = []
@@ -60,7 +61,10 @@ export function analyzeManifestSet(
     }
   }
 
-  const parsedDiagnostics = parsedFiles.flatMap((file) => file.parsed.diagnostics)
+  // Parser ids carry no file name, so later files get a suffix on a copy; cached results stay unchanged.
+  const parsedDiagnostics = parsedFiles.flatMap((file, fileIndex) => (
+    fileIndex === 0 ? file.parsed.diagnostics : file.parsed.diagnostics.map((diagnostic) => ({ ...diagnostic, id: `${diagnostic.id}-file-${fileIndex}` }))
+  ))
   const initialDiagnostics = [...parsedDiagnostics, ...duplicateDiagnostics]
   for (const diagnostic of initialDiagnostics) {
     const fileName = diagnosticFile(diagnostic, inputs)
@@ -87,6 +91,14 @@ export function analyzeManifestSet(
     currentGraph = buildResourceGraph(currentResources, currentGraph.diagnostics)
   }
 
+  const resourceIdsByDocument = new Map<string, string[]>()
+  for (const resource of currentResources) {
+    const key = documentKey(resource.source.file, resource.source.document)
+    const ids = resourceIdsByDocument.get(key)
+    if (ids) ids.push(resource.id)
+    else resourceIdsByDocument.set(key, [resource.id])
+  }
+
   const documents: DocumentAnalysis[] = []
   const staleResources: NormalizedResource[] = []
   const staleNodes: ResourceNode[] = []
@@ -98,9 +110,7 @@ export function analyzeManifestSet(
           document,
           valid: true,
           stale: false,
-          resourceIds: currentResources
-            .filter((resource) => resource.source.file === file.fileName && resource.source.document === document)
-            .map((resource) => resource.id),
+          resourceIds: resourceIdsByDocument.get(documentKey(file.fileName, document)) ?? [],
           diagnostics: [],
         })
         continue
@@ -170,8 +180,12 @@ export function analyzeManifestSet(
       file: document.file,
     }]
   })
-  const diagnostics = [...currentGraph.diagnostics, ...supplementalDiagnostics]
-    .filter((diagnostic, index, all) => all.findIndex((candidate) => candidate.id === diagnostic.id) === index)
+  const seenDiagnosticIds = new Set<string>()
+  const diagnostics = [...currentGraph.diagnostics, ...supplementalDiagnostics].filter((diagnostic) => {
+    if (seenDiagnosticIds.has(diagnostic.id)) return false
+    seenDiagnosticIds.add(diagnostic.id)
+    return true
+  })
   const graph = {
     nodes,
     edges: [...currentGraph.edges, ...staleEdges],

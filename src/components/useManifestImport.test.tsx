@@ -139,6 +139,20 @@ describe('opening files', () => {
     })
   })
 
+  it('lets the page work between checks, and cancels when the workspace changed meanwhile', async () => {
+    useWorkspaceStore.getState().importSource('a.yaml', configMap('a'))
+    const { hook, lastNotice } = setup()
+    let clock = 0
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1000))
+    setTimeout(() => useWorkspaceStore.getState().setSource(configMap('edited')), 0)
+
+    await act(() => hook.current.importYaml(yamlFile('new.yaml', configMap('new'))))
+    now.mockRestore()
+
+    expect(useWorkspaceStore.getState().source).toBe(configMap('edited'))
+    expect(lastNotice()!.text).toContain('Import cancelled')
+  })
+
   it('refuses a kubeconfig so its credentials are never saved', async () => {
     const before = useWorkspaceStore.getState().files
     const { hook, lastNotice } = setup()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
 import { analyzeManifest, redactResource } from './index'
+import { analyzeManifestSet } from './analysis'
 
 const SECRET = 'sensitive-sentinel'
 const REDACTED = '••••••'
@@ -517,5 +518,17 @@ describe('per-document isolation and stale state', () => {
     const result = analyzeManifest('apiVersion: v1\nkind: Pod\nmetadata:\n  name: [invalid')
     expect(result.valid).toBe(false)
     expect(result.graph.nodes).toEqual([])
+  })
+})
+
+describe('parser diagnostics across files', () => {
+  it('keeps a YAML syntax error from every broken file with distinct ids', () => {
+    const result = analyzeManifestSet([
+      { fileName: 'first.yaml', source: 'apiVersion: v1\nkind: ConfigMap\nmetadata: [broken\n' },
+      { fileName: 'second.yaml', source: 'apiVersion: v1\nkind: ConfigMap\nmetadata: [broken\n' },
+    ])
+    const syntaxErrors = result.diagnostics.filter((diagnostic) => diagnostic.id.startsWith('yaml-error-'))
+    expect(syntaxErrors.map((diagnostic) => diagnostic.file)).toEqual(['first.yaml', 'second.yaml'])
+    expect(new Set(syntaxErrors.map((diagnostic) => diagnostic.id)).size).toBe(2)
   })
 })

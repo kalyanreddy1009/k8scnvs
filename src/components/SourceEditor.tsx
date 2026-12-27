@@ -9,6 +9,7 @@ import { Code2, Plus } from 'lucide-react'
 import type { Diagnostic } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
 import { FileActions } from './FileActions'
+import { FileName } from './FileName'
 import { canTypeKey } from './keyPosition'
 import { defineThemes } from './monacoThemes'
 import { TAB_KEY_SHORTCUT } from './shortcuts'
@@ -222,7 +223,7 @@ export function SourceEditor({ theme }: { theme: 'dark' | 'light' }) {
                 onKeyDown={(event) => tabKeyDown(event, file.id)}
               >
                 <Code2 size={14} aria-hidden="true" />
-                <span>{file.name}</span>
+                <FileName name={file.name} />
                 {file.source !== file.savedSource && (
                   <>
                     <span className="unsaved-dot" aria-hidden="true" />

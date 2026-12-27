@@ -1,44 +1,49 @@
 :root {
   font-family: "Geist Variable", "Geist", "Segoe UI", system-ui, sans-serif;
   color: #f3f1ec;
-  background: #080b0d;
+  background: #090c0e;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   color-scheme: dark;
 
   --font-sans: "Geist Variable", "Geist", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", monospace;
-  --canvas: #080b0d;
-  --surface: #0f1316;
-  --surface-raised: #171c20;
-  --surface-hover: #20272b;
-  --editor: #0b0e10;
+  --canvas: #090c0e;
+  --surface: #10151a;
+  --surface-raised: #192025;
+  --surface-hover: #222b31;
+  --editor: #0b0f12;
   --text: #f3f1ec;
   --text-soft: #d6dbdb;
   --secondary: #a0a9ac;
   --muted: #919b9f;
   --border: rgba(226, 244, 248, 0.075);
   --border-strong: rgba(226, 244, 248, 0.14);
-  --selection: #8fe6f2;
-  --selection-soft: rgba(143, 230, 242, 0.12);
-  /* The main button, in the ice cyan of the links in the logo. */
-  --action: #8fe6f2;
-  --action-hover: #b8f1f9;
-  --action-text: #071a1e;
+  --selection: #a9cbd8;
+  --selection-soft: rgba(169, 203, 216, 0.13);
+  /* The main button, in the steel of the slabs and mist in the welcome film. */
+  --action: #a9cbd8;
+  --action-hover: #c6dde6;
+  --action-text: #0a161b;
   /* Panes that float over the diagram, and only those. */
-  --glass: rgba(15, 19, 22, 0.62);
+  --glass: rgba(16, 21, 26, 0.62);
   --glass-edge: rgba(226, 244, 248, 0.2);
   --glass-blur: blur(20px) saturate(140%);
   --error: #e78383;
   --warning: #d7b85c;
   --info: #7fa8d8;
   --added: #5fb48d;
-  --minimap-mask: rgba(8, 11, 13, 0.72);
-  --minimap-background: #0f1316;
-  --graph-dot: #2f373b;
+  --minimap-mask: rgba(9, 12, 14, 0.72);
+  --minimap-background: #10151a;
+  --graph-dot: #2c363c;
   --radius-control: 6px;
   --radius-panel: 10px;
-  --shadow-node: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 12px rgb(0 0 0 / 18%);
+  /* The cards: steel, lit from the left, like the slabs in the film. */
+  --slab: linear-gradient(104deg, #27333b 0%, #1d262c 42%, #182025 100%);
+  --slab-faint: linear-gradient(104deg, #1a2228 0%, #141a1f 60%);
+  /* The frame around the work: a little light from above. */
+  --frame: linear-gradient(180deg, #161d22, #10151a);
+  --shadow-node: 0 1px 0 rgb(226 244 248 / 7%) inset, 0 1px 2px rgb(0 0 0 / 34%), 0 12px 28px -8px rgb(0 0 0 / 46%);
   --shadow-pop: 0 2px 6px rgb(0 0 0 / 24%), 0 16px 40px rgb(0 0 0 / 38%);
   --tint: 18%;
   --rail-width: 72px;
@@ -61,10 +66,10 @@
   --muted: #5b666c;
   --border: rgba(14, 40, 48, 0.12);
   --border-strong: rgba(14, 40, 48, 0.21);
-  --selection: #0b7184;
-  --selection-soft: rgba(14, 127, 148, 0.1);
-  --action: #0e7f94;
-  --action-hover: #0b6d80;
+  --selection: #355f71;
+  --selection-soft: rgba(53, 95, 113, 0.1);
+  --action: #355f71;
+  --action-hover: #2b4f5f;
   --action-text: #ffffff;
   --glass: rgba(249, 251, 251, 0.7);
   --glass-edge: rgba(255, 255, 255, 0.9);
@@ -75,7 +80,10 @@
   --minimap-mask: rgba(246, 249, 249, 0.72);
   --minimap-background: #f6f9f9;
   --graph-dot: #c3cbcb;
-  --shadow-node: 0 1px 2px rgb(20 25 32 / 8%), 0 4px 12px rgb(20 25 32 / 6%);
+  --slab: linear-gradient(104deg, #ffffff 0%, #f4f8f9 100%);
+  --slab-faint: linear-gradient(104deg, #f9fbfc 0%, #f1f5f6 100%);
+  --frame: linear-gradient(180deg, #ffffff, #f6f9f9);
+  --shadow-node: 0 1px 2px rgb(20 25 32 / 8%), 0 10px 24px -8px rgb(20 40 52 / 16%);
   --shadow-pop: 0 2px 6px rgb(20 25 32 / 10%), 0 16px 40px rgb(20 25 32 / 18%);
   --tint: 12%;
   --brand-accent: #0e7f94;

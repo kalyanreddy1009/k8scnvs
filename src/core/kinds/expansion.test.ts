@@ -40,22 +40,22 @@ describe('StatefulSet expansion budgets', () => {
   })
 
   it('preserves the whole-graph cap, warning, and endpoint filtering', () => {
-    const result = analyzeManifestSet([{ fileName: 'statefulset.yaml', source: statefulSetSource() }])
+    const result = analyzeManifestSet([{ fileName: 'statefulset.yaml', source: statefulSetSource(500, 12) }])
     const expectedCount = result.graph.nodes.reduce((count, node) => count + (node.provenance === 'expected' ? node.members?.length ?? 1 : 0), 0)
     const ids = new Set(result.graph.nodes.map((node) => node.id))
 
-    expect(expectedCount).toBeLessThanOrEqual(500)
+    expect(expectedCount).toBeLessThanOrEqual(5000)
     expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('global expected-node cap'))).toBe(true)
     expect(result.graph.edges.filter((edge) => !ids.has(edge.source) || !ids.has(edge.target))).toEqual([])
   })
 
-  it('preserves the per-100-Pod truncation diagnostic independently of the global budget', () => {
-    const expansion = statefulSetExpansion(statefulSet(101, 0), 101, 100)
+  it('preserves the per-500-Pod truncation diagnostic independently of the global budget', () => {
+    const expansion = statefulSetExpansion(statefulSet(501, 0), 501, 1000)
 
-    expect(expansion.nodes).toHaveLength(100)
+    expect(expansion.nodes).toHaveLength(500)
     expect(expansion.truncated).toBe(false)
     expect(expansion.diagnostics?.some((diagnostic) =>
-      diagnostic.message.includes('declares 101 replicas; rendering 100 expected Pods'),
+      diagnostic.message.includes('declares 501 replicas; rendering 500 expected Pods'),
     )).toBe(true)
   })
 

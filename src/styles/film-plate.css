@@ -9,6 +9,11 @@
   user-select: none;
 }
 
+/* Some scenes of the film have a colour of their own. In the app they all take the steel of the theme. */
+:is(.weather-calm, .helper-scene .film-plate, .cluster-empty-scene .film-plate) {
+  filter: sepia(1) hue-rotate(163deg) saturate(0.6);
+}
+
 /* Scenery is the first thing to go when someone asks for a plainer screen. */
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
   .film-plate {

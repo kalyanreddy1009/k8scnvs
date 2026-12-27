@@ -70,6 +70,9 @@ export function orderResourceNodes(resources: ResourceNode[]): ResourceNode[] {
 
 export const EDGE_LABEL_HEIGHT = 20
 
+/** A diagram with fewer cards fits on screen, where the overview map would only cover some of them. */
+export const MINIMAP_MIN_CARDS = 20
+
 /**
  * Picks the edges that carry a label, and a free place above the target for each.
  * One resource often relates to many others in the same way, and saying so once is enough.

@@ -244,6 +244,14 @@ function analysisForVariant(variant: WorkspaceVariant): AnalysisResult {
   return runAnalysis(variant.files.map((file) => ({ fileName: file.name, source: file.source })))
 }
 
+/** Above this many characters a variant is analysed in the worker, so showing it does not freeze the page. */
+export const LARGE_SOURCE_CHARS = 256 * 1024
+
+function analysesInWorker(files: readonly { source: string }[], workers: boolean): boolean {
+  const characters = files.reduce((total, file) => total + file.source.length, 0)
+  return workers && characters > LARGE_SOURCE_CHARS
+}
+
 export function toStoredProject(state: WorkspaceState): StoredProject {
   const now = new Date().toISOString()
   return {
@@ -288,7 +296,7 @@ function editingFingerprint(state: WorkspaceState): string {
   })
 }
 
-function hydrateProject(project: StoredProject) {
+function hydrateProject(project: StoredProject, workers: boolean) {
   const variants = project.variants.map((variant) => ({
     ...variant,
     layout: { ...variant.layout },
@@ -306,7 +314,8 @@ function hydrateProject(project: StoredProject) {
   }))
   const activeVariant = variants.find((variant) => variant.id === project.activeVariantId) ?? variants[0]
   if (!activeVariant || activeVariant.files.length === 0) throw new Error('Saved project has no readable variant files.')
-  const analysis = analysisForVariant(activeVariant)
+  // A null analysis tells the caller to analyse in the worker.
+  const analysis = analysesInWorker(activeVariant.files, workers) ? null : analysisForVariant(activeVariant)
   return {
     projectId: project.id,
     projectName: project.name,
@@ -320,7 +329,7 @@ function hydrateProject(project: StoredProject) {
     layout: { ...activeVariant.layout },
     ...activeFields(activeVariant.files, activeVariant.activeFileId, variants),
     currentAnalysis: analysis,
-    lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
+    lastValidAnalysis: analysis && (analysis.valid || analysis.graph.nodes.length > 0) ? analysis : null,
     changeSummary: null,
     schemaDiagnostics: [],
     schemaStatus: 'idle' as const,
@@ -372,13 +381,23 @@ export function createWorkspaceStore(
   const analysisWorker = new AnalysisWorkerClient()
   let queue: Promise<unknown> = Promise.resolve()
   let schemaSequence = 0
+  /** The files array of the job running in the worker, so an unchanged request is not started twice. */
+  let runningFiles: WorkspaceFile[] | null = null
   let preserveRenderedSummary = false
+  const workersEnabled = (): boolean => options.workers === true && typeof Worker !== 'undefined'
 
   const store = create<WorkspaceState>()((set, get) => {
     const enqueue = <T,>(operation: () => Promise<T>): Promise<T> => {
       const result = queue.then(operation, operation)
       queue = result.catch(() => undefined)
       return result
+    }
+
+    /** Drops a running analysis, so its answer cannot land on files it was not made from. */
+    const dropRunningAnalysis = () => {
+      analysisWorker.cancel()
+      schemaSequence += 1
+      runningFiles = null
     }
 
     const refreshSchemas = () => {
@@ -453,7 +472,9 @@ export function createWorkspaceStore(
     const freshProject = (name: string) => {
       const file = createFile(DEFAULT_FILE_NAME, NEW_FILE_SOURCE)
       const variant: WorkspaceVariant = { id: 'base', name: 'Base', activeFileId: file.id, files: [file], layout: {}, layoutRevision: 0 }
-      const analysis = analysisForVariant(variant)
+      const deferred = analysesInWorker(variant.files, workersEnabled())
+      const analysis = deferred ? null : analysisForVariant(variant)
+      dropRunningAnalysis()
       set((state) => ({
         projectId: createId('project'), projectName: name.trim() || 'Untitled project', projectRevision: 0,
         workspaceRevision: 0, secretPersistenceOptIn: false, viewMode: DEFAULT_VIEW_MODE,
@@ -462,6 +483,7 @@ export function createWorkspaceStore(
         currentAnalysis: analysis, lastValidAnalysis: null, changeSummary: null,
         selectedNodeId: null, selectedEdgeId: null, persistenceStatus: 'saving', persistenceError: null,
       }))
+      if (deferred) get().analyzeNow()
     }
 
     return {
@@ -502,21 +524,25 @@ export function createWorkspaceStore(
         })
       },
 
-      addFile: (fileName, source = NEW_FILE_SOURCE) => set((state) => {
-        const existing = state.files.find((file) => file.name === fileName)
-        if (existing) return { ...activeFields(state.files, existing.id, state.variants), workspaceRevision: state.workspaceRevision + 1 }
-        const files = [...state.files, createFile(fileName, source)]
-        const activeFileId = files.at(-1)!.id
-        const variants = state.variants.map((variant) => variant.id === state.activeVariantId
-          ? { ...variant, files, activeFileId } : variant)
-        return { files, variants, ...activeFields(files, activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
-      }),
+      addFile: (fileName, source = NEW_FILE_SOURCE) => {
+        if (!get().files.some((file) => file.name === fileName)) dropRunningAnalysis()
+        set((state) => {
+          const existing = state.files.find((file) => file.name === fileName)
+          if (existing) return { ...activeFields(state.files, existing.id, state.variants), workspaceRevision: state.workspaceRevision + 1 }
+          const files = [...state.files, createFile(fileName, source)]
+          const activeFileId = files.at(-1)!.id
+          const variants = state.variants.map((variant) => variant.id === state.activeVariantId
+            ? { ...variant, files, activeFileId } : variant)
+          return { files, variants, ...activeFields(files, activeFileId, variants), workspaceRevision: state.workspaceRevision + 1 }
+        })
+      },
 
       removeFile: (fileId) => {
         const { files: current } = get()
         const index = current.findIndex((file) => file.id === fileId)
         if (index === -1 || current.length === 1) return
         preserveRenderedSummary = false
+        dropRunningAnalysis()
         set((state) => {
           const files = state.files.filter((file) => file.id !== fileId)
           const activeFileId = state.activeFileId === fileId ? files[Math.max(0, index - 1)]!.id : state.activeFileId
@@ -558,8 +584,7 @@ export function createWorkspaceStore(
 
       importFiles: (inputs) => {
         preserveRenderedSummary = false
-        analysisWorker.cancel()
-        schemaSequence += 1
+        dropRunningAnalysis()
         return set((state) => {
           if (inputs.length === 0) return {}
           const files = inputs.map((input) => createFile(input.fileName, input.source))
@@ -579,8 +604,7 @@ export function createWorkspaceStore(
         const { projectId, activeVariantId } = get()
         if (projectId !== snapshot.projectId || activeVariantId !== snapshot.variantId) return
         preserveRenderedSummary = false
-        analysisWorker.cancel()
-        schemaSequence += 1
+        dropRunningAnalysis()
         set((state) => {
           const { files, activeFileId, layout } = snapshot
           const variants = state.variants.map((variant) => variant.id === snapshot.variantId
@@ -638,8 +662,7 @@ export function createWorkspaceStore(
         })
         if (!committed) return null
         preserveRenderedSummary = true
-        analysisWorker.cancel()
-        schemaSequence += 1
+        dropRunningAnalysis()
         return id
       },
 
@@ -657,14 +680,20 @@ export function createWorkspaceStore(
         }))
 
         if (options.workers && typeof Worker !== 'undefined') {
+          const current = get().files
+          if (runningFiles !== null && runningFiles === current) return
           const sequence = ++schemaSequence
+          runningFiles = current
           set({ schemaStatus: options.schema ? 'loading' : 'idle' })
           void analysisWorker.analyze(files, previous, options.schema === true, (analysis) => {
             if (sequence === schemaSequence) commit(analysis)
           }).then((schemaDiagnostics) => {
-            if (sequence === schemaSequence) set({ schemaDiagnostics, schemaStatus: options.schema ? 'ready' : 'idle' })
+            if (sequence !== schemaSequence) return
+            runningFiles = null
+            set({ schemaDiagnostics, schemaStatus: options.schema ? 'ready' : 'idle' })
           }).catch(() => {
             if (sequence !== schemaSequence) return
+            runningFiles = null
             commit(runAnalysis(files, previous))
             refreshSchemas()
           })
@@ -710,38 +739,46 @@ export function createWorkspaceStore(
         }
       }),
 
-      createVariant: (name) => set((state) => {
-        const id = createId('variant')
-        const variant: WorkspaceVariant = {
-          id, name: name.trim() || `Variant ${state.variants.length + 1}`,
-          activeFileId: state.activeFileId,
-          files: state.files.map((file) => ({ ...file })),
-          layout: { ...state.layout },
-          layoutRevision: state.variants.find((variant) => variant.id === state.activeVariantId)?.layoutRevision ?? 0,
-        }
-        return {
-          variants: [...state.variants, variant], activeVariantId: id,
-          layoutResetSequence: state.layoutResetSequence + 1,
-          selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
-        }
-      }),
-
-      activateVariant: (variantId) => {
-        if (variantId !== get().activeVariantId) preserveRenderedSummary = false
+      createVariant: (name) => {
+        dropRunningAnalysis()
         set((state) => {
-          const variant = state.variants.find((candidate) => candidate.id === variantId)
-          if (!variant || variant.id === state.activeVariantId) return {}
-          const analysis = analysisForVariant(variant)
+          const id = createId('variant')
+          const variant: WorkspaceVariant = {
+            id, name: name.trim() || `Variant ${state.variants.length + 1}`,
+            activeFileId: state.activeFileId,
+            files: state.files.map((file) => ({ ...file })),
+            layout: { ...state.layout },
+            layoutRevision: state.variants.find((variant) => variant.id === state.activeVariantId)?.layoutRevision ?? 0,
+          }
           return {
-            activeVariantId: variant.id, files: variant.files, layout: { ...variant.layout },
-            ...activeFields(variant.files, variant.activeFileId, state.variants),
-            currentAnalysis: analysis,
-            lastValidAnalysis: analysis.valid || analysis.graph.nodes.length > 0 ? analysis : null,
-            changeSummary: summarizeConfigurationChange(state.lastValidAnalysis ?? undefined, analysis),
+            variants: [...state.variants, variant], activeVariantId: id,
             layoutResetSequence: state.layoutResetSequence + 1,
             selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
           }
         })
+      },
+
+      activateVariant: (variantId) => {
+        if (variantId !== get().activeVariantId) preserveRenderedSummary = false
+        const target = get().variants.find((candidate) => candidate.id === variantId)
+        const changesVariant = target !== undefined && target.id !== get().activeVariantId
+        if (changesVariant) dropRunningAnalysis()
+        const deferred = changesVariant && analysesInWorker(target.files, workersEnabled())
+        set((state) => {
+          const variant = state.variants.find((candidate) => candidate.id === variantId)
+          if (!variant || variant.id === state.activeVariantId) return {}
+          const analysis = deferred ? null : analysisForVariant(variant)
+          return {
+            activeVariantId: variant.id, files: variant.files, layout: { ...variant.layout },
+            ...activeFields(variant.files, variant.activeFileId, state.variants),
+            currentAnalysis: analysis,
+            lastValidAnalysis: analysis && (analysis.valid || analysis.graph.nodes.length > 0) ? analysis : null,
+            changeSummary: analysis ? summarizeConfigurationChange(state.lastValidAnalysis ?? undefined, analysis) : null,
+            layoutResetSequence: state.layoutResetSequence + 1,
+            selectedNodeId: null, selectedEdgeId: null, workspaceRevision: state.workspaceRevision + 1,
+          }
+        })
+        if (deferred) get().analyzeNow()
       },
 
       saveLayout: (layout, options) => set((state) => {
@@ -791,14 +828,17 @@ export function createWorkspaceStore(
           }
           // Choosing a view is not an edit: keep the choice, but still open the saved project.
           const chosenViewMode = get().viewMode !== initialViewMode ? get().viewMode : null
+          const hydrated = hydrateProject(project, workersEnabled())
+          dropRunningAnalysis()
           set((state) => ({
-            ...hydrateProject(project),
+            ...hydrated,
             ...(chosenViewMode ? { viewMode: chosenViewMode } : {}),
             layoutResetSequence: state.layoutResetSequence + 1,
             availableProjects: projects,
             persistenceStatus: 'saved',
             persistenceError: null,
           }))
+          if (hydrated.currentAnalysis === null) get().analyzeNow()
           await repository.touchProject(project.id)
           set((state) => ({
             persistenceStatus: selectNotSavedSecretFiles(state).length > 0 ? 'not-saved' : 'saved',
@@ -821,10 +861,13 @@ export function createWorkspaceStore(
         try {
           const project = await repository.getProject(id)
           if (!project) throw new Error('The selected project no longer exists.')
+          const hydrated = hydrateProject(project, workersEnabled())
+          dropRunningAnalysis()
           set((state) => ({
-            ...hydrateProject(project), layoutResetSequence: state.layoutResetSequence + 1,
+            ...hydrated, layoutResetSequence: state.layoutResetSequence + 1,
             persistenceStatus: 'saved', persistenceError: null,
           }))
+          if (hydrated.currentAnalysis === null) get().analyzeNow()
           await repository.touchProject(id)
           set((state) => ({ persistenceStatus: selectNotSavedSecretFiles(state).length > 0 ? 'not-saved' : 'saved' }))
         } catch (error) {

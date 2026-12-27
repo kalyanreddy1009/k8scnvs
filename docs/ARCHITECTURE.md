@@ -195,7 +195,7 @@ sequenceDiagram
   ST->>RP: autosave with revision check
 ```
 
-The diagram appears as soon as the analysis is ready; schema results follow in a second message. A newer edit or import stops an analysis in progress and ignores late schema results, so a stale result can never replace the latest source. If the YAML is invalid, the store keeps the previous valid graph and marks it stale rather than showing partial data. Folder and ZIP imports go through the bounded reader in `archives.ts` before `importFiles`.
+The worker keeps parsed documents from earlier runs (a parse cache), so only files whose source changed are parsed again. A run that a newer edit overtakes is cancelled. The diagram appears as soon as the analysis is ready; schema results follow in a second message. A newer edit or import stops an analysis in progress and ignores late schema results, so a stale result can never replace the latest source. If the YAML is invalid, the store keeps the previous valid graph and marks it stale rather than showing partial data. Folder and ZIP imports go through the bounded reader in `archives.ts` before `importFiles`.
 
 Sources: [`src/components/TopBar.tsx`](../src/components/TopBar.tsx), [`src/App.tsx`](../src/App.tsx), [`src/store/workspace.ts`](../src/store/workspace.ts), [`src/workers/analysisClient.ts`](../src/workers/analysisClient.ts), [`src/core/analysis.ts`](../src/core/analysis.ts), [`src/components/GraphCanvas.tsx`](../src/components/GraphCanvas.tsx).
 
@@ -345,7 +345,7 @@ flowchart LR
 
 | Edge | Controls | Where |
 | --- | --- | --- |
-| Input to app | 1 MiB and 200 documents per file, alias limit 100, archive entry/size/depth/ratio checks while decompressing, redaction of Secret fields at the core boundary | [`src/core/redaction.ts`](../src/core/redaction.ts), [`src/ingestion/archives.ts`](../src/ingestion/archives.ts) |
+| Input to app | 4 MiB and 1,000 documents per file, alias limit 100, archive entry/size/depth/ratio checks while decompressing, redaction of Secret fields at the core boundary | [`src/core/redaction.ts`](../src/core/redaction.ts), [`src/ingestion/archives.ts`](../src/ingestion/archives.ts) |
 | App to IndexedDB | Secret-containing sources are omitted unless the user opts in; revision-checked writes | [`src/persistence/secrets.ts`](../src/persistence/secrets.ts), [`src/persistence/projectRepository.ts`](../src/persistence/projectRepository.ts) |
 | Browser to server (pairing) | Exact `Host`, `Sec-Fetch-Site: same-origin`, GET only, `Cache-Control: no-store`, session-file validation | [`scripts/production-server.mjs`](../scripts/production-server.mjs), [`vite.helper.ts`](../vite.helper.ts) |
 | Server to helper | Exact route allowlist, POST only, no query string, exact `Host`, loopback-only targets validated against the session file | [`scripts/production-server.mjs`](../scripts/production-server.mjs) |
@@ -464,7 +464,7 @@ Relationships retain source/target IDs, relationship type, explanation, and sele
 
 Selectorless and ExternalName Services receive factual explanations instead of a false no-match warning. Scaled-to-zero workloads are distinguished from wrong selectors. targetPort definitions are validated, but containerPort mismatches remain warnings because containerPort is informational. Knative Services never enter core Service logic.
 
-Expected resources are dashed and labelled in every relevant view. ReplicaSets with more than 10 expected Pods collapse into one ordered expandable `PodGroup`. A global 500 expected-node cap includes group members, with a separate per-Deployment cap of 100. Static `status` text in YAML is not treated as runtime evidence.
+Expected resources are dashed and labelled in every relevant view. Workloads with more expected Pods than the group threshold (10, or 1 above 150 expected Pods in the project) collapse into one ordered expandable `PodGroup`. A global 5,000 expected-node cap includes group members, with a separate per-workload cap of 500 Pods. Static `status` text in YAML is not treated as runtime evidence.
 
 ## Editor synchronization and per-document state
 
@@ -484,13 +484,17 @@ The graph is the focal region. The inspector is hidden until a resource or relat
 
 The renderer supports node dragging, Ctrl/Cmd multi-select, wheel zoom, fit, auto-layout, expandable Pod groups, and minimap. Existing node positions and viewport survive ordinary edits; only new nodes enter ELK. Full layout runs only on first load, import, empty-state recovery, or explicit Auto layout. Actual container resizes also fit the graph.
 
+Large projects are drawn in steps. Above 200 resources in more than one namespace, `DiagramPane` shows `ProjectMapView`, which has one slab per namespace and never starts a layout. Opening a slab lays out only that namespace and what it is linked to; **Show everything at once** lays out all of it. In a large diagram, cards and links outside the screen leave the DOM, and `useFocusKeeper` moves the keyboard focus to the canvas when that takes the focused card away. Below 42% zoom the cards become short name plates and links become plain lines (`DiagramDetailContext`).
+
+Choosing a card lights the path it belongs to. `connectedPath` in `src/core` works it out from the relationships in the graph, the rest of the diagram steps back, and a caption names the path in order. A light runs along each link three times to show its direction. It is not traffic, and it is off when the system asks for reduced motion or the path has more than 60 links.
+
 Graph controls live in the graph header. Fit padding reserves space for the legend/minimap, and the minimap SVG is constrained to its container to prevent cropping. Parallel edge labels receive deterministic offsets, and every displayed relationship type appears in the legend.
 
 Enter/Space opens nodes or relationships. Escape closes the inspector and restores focus to the most recent invoking element. Inspector tabs implement roving tabindex with ArrowLeft/ArrowRight/Home/End. Below 680px, the explorer becomes a native modal drawer with an Escape/focus-restoration path, while Import and Download retain explicit accessible names.
 
 ## Security model
 
-- YAML input is limited to 1 MiB and 200 documents per file; YAML aliases use `maxAliasCount: 100`.
+- YAML input is limited to 4 MiB and 1,000 documents per file; YAML aliases use `maxAliasCount: 100`.
 - Folder/ZIP ingestion enforces entry count, path traversal/depth, individual/total actual bytes, UTF-8, and compression ratio during streaming. Archive-declared sizes are not used. Non-YAML entries are not decompressed, and failed imports do not replace the graph.
 - Unsaved or Secret-blocked work requires confirmation before replacement or project switching. Leave-page warnings remain for blocked Secrets and storage errors.
 - Secret persistence is default-deny. Direct, List-nested, embedded-annotation, and unparseable suspect Secrets keep file/project **Not saved** states while other files save. Opt-in is explicit and informed; revocation sanitizes the stored project and deletes Secret source across variants.
@@ -530,7 +534,7 @@ Responses contain `{ jobId, documents, warnings, provenance }` or `{ code, messa
 
 ### Limits, timeout, and cancellation
 
-- Enforce the same actual-byte archive limits as the browser plus request/file count/output limits. Initial limits are 200 virtual files, 1 MiB per input, 8 MiB total input, and 8 MiB rendered output, checked while reading/writing rather than from declared sizes.
+- Enforce the same actual-byte archive limits as the browser's render import, which are lower than those of a normal import, plus request/file count/output limits. Initial limits are 200 virtual files, 1 MiB per input, 8 MiB total input, and 8 MiB rendered output, checked while reading/writing rather than from declared sizes.
 - Allow at most two active jobs and eight queued jobs per session; reject excess work without unbounded queues. Apply per-job memory/CPU limits where the host OS supports them.
 - Give every job a deadline (10 seconds) and a server-side **timeout**. Return `504` on deadline and `499` on client cancellation without partial documents. Actual SDK work runs in a same-executable child worker; the parent kills and waits for the worker tree rather than relying on SDK context cancellation, then cleans the directory.
 - Support explicit **cancellation** by `jobId`, request-context cancellation on disconnect, and queue cancellation. Cancel the entire child **process group**, not only the parent, and wait for it before returning or reusing the directory. One job cannot cancel another.

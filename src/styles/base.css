@@ -85,6 +85,18 @@ pre {
   border: 0 !important;
 }
 
+/* Hidden text is placed absolutely. Inside a scrolling area that is not positioned it would stretch the whole page. */
+.file-tabs,
+.project-files,
+.resource-groups,
+.project-map,
+.simulation-lab,
+.simulation-steps-panel,
+.render-workbench,
+.cluster-workbench {
+  position: relative;
+}
+
 .skip-link {
   position: fixed;
   z-index: 120;

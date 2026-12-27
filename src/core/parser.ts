@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { isNode, isScalar, isSeq, LineCounter, parseAllDocuments } from 'yaml'
+import { isNode, isScalar, isSeq, LineCounter } from 'yaml'
+import { parseYamlDocuments } from './yamlDocuments'
 
 import type { Document } from 'yaml'
 
 import { matchesLabelSelector } from './relationships'
+
+import { MAX_DOCUMENTS, MAX_FILE_BYTES, formatMiB } from './limits'
 
 import { redactedAnnotations, safeParserMessage } from './redaction'
 
 import { displayName, hasErrors, isCoreService, isRecord, isSelectorWorkload, resourceId, resourceScope } from './model'
 
 import type { Diagnostic, LabelSelectorRequirement, NormalizedResource, SourceLocation } from './model'
-
-const MAX_MANIFEST_BYTES = 1024 * 1024
-const MAX_DOCUMENTS = 200
 
 function validatedStringRecord(
   value: unknown,
@@ -136,11 +136,11 @@ export function parseManifest(
   const diagnostics: Diagnostic[] = []
   const resources: NormalizedResource[] = []
 
-  if (new TextEncoder().encode(source).byteLength > MAX_MANIFEST_BYTES) {
+  if (new TextEncoder().encode(source).byteLength > MAX_FILE_BYTES) {
     diagnostics.push({
       id: 'manifest-size-limit',
       severity: 'error',
-      message: 'Manifest input exceeds the 1 MiB size limit.',
+      message: `Manifest input exceeds the ${formatMiB(MAX_FILE_BYTES)} size limit.`,
       file: fileName,
       line: 1,
       column: 1,
@@ -149,9 +149,9 @@ export function parseManifest(
   }
 
   const lineCounter = new LineCounter()
-  let documents: ReturnType<typeof parseAllDocuments>
+  let documents: ReturnType<typeof parseYamlDocuments>
   try {
-    documents = parseAllDocuments(source, {
+    documents = parseYamlDocuments(source, {
       version: '1.2',
       merge: true,
       lineCounter,

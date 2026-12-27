@@ -169,6 +169,8 @@ const CLUSTER_SCOPED_RESOURCES = new Set([
   'admissionregistration.k8s.io/ValidatingAdmissionPolicyBinding',
   'certificates.k8s.io/CertificateSigningRequest',
   'policy/PodSecurityPolicy',
+  'cert-manager.io/ClusterIssuer',
+  'external-secrets.io/ClusterSecretStore',
 ])
 
 const KNOWN_NAMESPACED_RESOURCES = new Set([
@@ -206,6 +208,37 @@ const KNOWN_NAMESPACED_RESOURCES = new Set([
   'rbac.authorization.k8s.io/Role',
   'rbac.authorization.k8s.io/RoleBinding',
   'serving.knative.dev/Service',
+  'fleet.cattle.io/GitRepo',
+  'fleet.cattle.io/Bundle',
+  'fleet.cattle.io/ClusterGroup',
+  'fleet.cattle.io/Cluster',
+  'argoproj.io/Application',
+  'argoproj.io/ApplicationSet',
+  'argoproj.io/AppProject',
+  'cluster.x-k8s.io/Cluster',
+  'cluster.x-k8s.io/MachineDeployment',
+  'cluster.x-k8s.io/MachineSet',
+  'cluster.x-k8s.io/MachinePool',
+  'cluster.x-k8s.io/ClusterClass',
+  'controlplane.cluster.x-k8s.io/KubeadmControlPlane',
+  'kustomize.toolkit.fluxcd.io/Kustomization',
+  'helm.toolkit.fluxcd.io/HelmRelease',
+  'source.toolkit.fluxcd.io/GitRepository',
+  'source.toolkit.fluxcd.io/HelmRepository',
+  'source.toolkit.fluxcd.io/OCIRepository',
+  'source.toolkit.fluxcd.io/Bucket',
+  'source.toolkit.fluxcd.io/HelmChart',
+  'networking.istio.io/VirtualService',
+  'networking.istio.io/DestinationRule',
+  'networking.istio.io/Gateway',
+  'monitoring.coreos.com/ServiceMonitor',
+  'monitoring.coreos.com/PodMonitor',
+  'monitoring.coreos.com/Prometheus',
+  'cert-manager.io/Certificate',
+  'cert-manager.io/Issuer',
+  'keda.sh/ScaledObject',
+  'external-secrets.io/ExternalSecret',
+  'external-secrets.io/SecretStore',
 ])
 
 export function resourceScope(apiVersion: string, kind: string): ResourceScope {
@@ -273,6 +306,18 @@ export function stringRecord(value: unknown): Record<string, string> {
   return result
 }
 
+/**
+ * A selector with no matchLabels and no matchExpressions selects every resource in scope. Reads the raw content,
+ * so a matchLabels with a non-string value is not empty.
+ */
+export function isEmptyLabelSelector(selector: LabelSelector): boolean {
+  const labels: unknown = selector.matchLabels
+  const expressions: unknown = selector.matchExpressions
+  const labelsEmpty = labels === undefined || labels === null || (isRecord(labels) && Object.keys(labels).length === 0)
+  const expressionsEmpty = expressions === undefined || expressions === null || (Array.isArray(expressions) && expressions.length === 0)
+  return labelsEmpty && expressionsEmpty
+}
+
 export function apiGroup(apiVersion: string): string {
   return apiVersion.includes('/') ? apiVersion.split('/')[0]! : ''
 }
@@ -299,8 +344,31 @@ export function hasErrors(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === 'error')
 }
 
-export function categoryForKind(kind: string): ResourceCategory {
-  return KIND_CATEGORIES[kind] ?? 'unknown'
+/** Custom API groups by category. An entry starting with "*." also matches every subgroup under that suffix. */
+const GROUP_CATEGORIES: ReadonlyArray<readonly [ResourceCategory, readonly string[]]> = [
+  ['infrastructure', ['fleet.cattle.io', 'argoproj.io', 'cluster.x-k8s.io', '*.cluster.x-k8s.io', '*.fluxcd.io', '*.crossplane.io', 'karpenter.sh', '*.karpenter.sh', '*.open-cluster-management.io', 'operators.coreos.com']],
+  ['network', ['*.istio.io', 'cilium.io', 'traefik.io', 'gateway.networking.k8s.io', 'projectcontour.io']],
+  ['workload', ['serving.knative.dev', 'keda.sh', 'tekton.dev']],
+  ['configuration', ['monitoring.coreos.com', 'external-secrets.io', 'bitnami.com']],
+  ['security', ['cert-manager.io', '*.cert-manager.io', 'kyverno.io', '*.gatekeeper.sh']],
+  ['storage', ['longhorn.io', 'velero.io', 'snapshot.storage.k8s.io', 'ceph.rook.io']],
+]
+
+function matchesGroupPattern(group: string, pattern: string): boolean {
+  return pattern.startsWith('*.') ? group.endsWith(pattern.slice(1)) : group === pattern
+}
+
+function categoryForGroup(group: string): ResourceCategory | undefined {
+  return GROUP_CATEGORIES.find(([, patterns]) => patterns.some((pattern) => matchesGroupPattern(group, pattern)))?.[0]
+}
+
+/**
+ * The API group decides for a custom resource, so a custom kind named like a built-in one
+ * (Knative's Service) does not take the built-in category. Built-in kinds keep their table.
+ */
+export function categoryForKind(kind: string, apiVersion?: string): ResourceCategory {
+  const fromGroup = apiVersion === undefined ? undefined : categoryForGroup(apiGroup(apiVersion))
+  return fromGroup ?? KIND_CATEGORIES[kind] ?? 'unknown'
 }
 
 export function summarizeContainers(spec: Record<string, unknown>): ContainerSummary[] {

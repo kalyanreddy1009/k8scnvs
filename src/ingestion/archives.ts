@@ -2,11 +2,8 @@
 import { AsyncUnzipInflate, Unzip } from 'fflate'
 import type { UnzipFile } from 'fflate'
 import type { ManifestSource } from '../core'
+import { MAX_ARCHIVE_BYTES, MAX_FILE_BYTES, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, formatMiB } from '../core/limits'
 
-const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024
-const MAX_ENTRIES = 200
-const MAX_FILE_BYTES = 1024 * 1024
-const MAX_TOTAL_BYTES = 8 * 1024 * 1024
 const MAX_COMPRESSION_RATIO = 200
 const MAX_PATH_DEPTH = 10
 const CHUNK_BYTES = 256
@@ -47,7 +44,7 @@ function decode(chunks: Uint8Array[], length: number, path: string): string {
 }
 
 export async function readZipArchive(data: Uint8Array): Promise<ManifestSource[]> {
-  if (data.byteLength > MAX_ARCHIVE_BYTES) throw new Error('ZIP archive: compressed input exceeds 10 MiB.')
+  if (data.byteLength > MAX_ARCHIVE_BYTES) throw new Error(`ZIP archive: compressed input exceeds ${formatMiB(MAX_ARCHIVE_BYTES)}.`)
   return new Promise<ManifestSource[]>((resolve, reject) => {
     const files: ManifestSource[] = []
     const names = new Set<string>()
@@ -85,8 +82,8 @@ export async function readZipArchive(data: Uint8Array): Promise<ManifestSource[]
       if (settled) return
       activeFile = file
       entries += 1
-      if (entries > MAX_ENTRIES) {
-        fail(new Error(`ZIP archive: entry count exceeds ${MAX_ENTRIES}.`))
+      if (entries > MAX_PROJECT_FILES) {
+        fail(new Error(`ZIP archive: entry count exceeds ${MAX_PROJECT_FILES}.`))
         return
       }
 
@@ -113,11 +110,11 @@ export async function readZipArchive(data: Uint8Array): Promise<ManifestSource[]
         fileOutput += chunk.byteLength
         totalOutput += chunk.byteLength
         if (fileOutput > MAX_FILE_BYTES) {
-          fail(new Error(`${path}: individual file size exceeds 1 MiB during decompression.`))
+          fail(new Error(`${path}: individual file size exceeds ${formatMiB(MAX_FILE_BYTES)} during decompression.`))
           return
         }
-        if (totalOutput > MAX_TOTAL_BYTES) {
-          fail(new Error(`${path}: total uncompressed size exceeds 8 MiB during decompression.`))
+        if (totalOutput > MAX_PROJECT_BYTES) {
+          fail(new Error(`${path}: total uncompressed size exceeds ${formatMiB(MAX_PROJECT_BYTES)} during decompression.`))
           return
         }
         if (totalOutput > Math.max(1, archiveBytesFed) * MAX_COMPRESSION_RATIO) {
@@ -162,7 +159,7 @@ export async function readZipArchive(data: Uint8Array): Promise<ManifestSource[]
 }
 
 export async function readFolderFiles(input: File[]): Promise<ManifestSource[]> {
-  if (input.length > MAX_ENTRIES) throw new Error(`Folder: entry count exceeds ${MAX_ENTRIES}.`)
+  if (input.length > MAX_PROJECT_FILES) throw new Error(`Folder: entry count exceeds ${MAX_PROJECT_FILES}.`)
   const files: ManifestSource[] = []
   const names = new Set<string>()
   let totalBytes = 0
@@ -171,9 +168,9 @@ export async function readFolderFiles(input: File[]): Promise<ManifestSource[]> 
     if (!isYaml(path)) continue
     if (names.has(path)) throw new Error(`${path}: duplicate folder path.`)
     names.add(path)
-    if (file.size > MAX_FILE_BYTES) throw new Error(`${path}: individual file size exceeds 1 MiB.`)
+    if (file.size > MAX_FILE_BYTES) throw new Error(`${path}: individual file size exceeds ${formatMiB(MAX_FILE_BYTES)}.`)
     totalBytes += file.size
-    if (totalBytes > MAX_TOTAL_BYTES) throw new Error(`${path}: total input size exceeds 8 MiB.`)
+    if (totalBytes > MAX_PROJECT_BYTES) throw new Error(`${path}: total input size exceeds ${formatMiB(MAX_PROJECT_BYTES)}.`)
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (bytes.byteLength !== file.size) throw new Error(`${path}: file changed while being read; retry the import.`)
     files.push({ fileName: path, source: decode([bytes], bytes.byteLength, path) })

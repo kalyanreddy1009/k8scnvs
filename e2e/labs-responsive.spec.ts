@@ -19,7 +19,7 @@ for (const width of [375, 768, 1280]) {
       await analyzeAccessibility(page)
 
       await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
-      await page.getByLabel('Scenario').selectOption('configuration-errors')
+      await page.getByRole('radio', { name: 'Configuration errors', exact: true }).check()
       await expect(page.locator('.simulation-badge')).toHaveText('Simulated')
       await analyzeAccessibility(page)
       const overflow = await page.evaluate(() => ({ viewport: window.innerWidth, content: document.documentElement.scrollWidth }))

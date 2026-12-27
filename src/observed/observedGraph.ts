@@ -36,7 +36,7 @@ function observedNode(resource: ObservedResource): ResourceNode {
     name: resource.name,
     namespace: resource.namespace,
     scope: resourceScope(resource.apiVersion, resource.kind),
-    category: categoryForKind(resource.kind),
+    category: categoryForKind(resource.kind, resource.apiVersion),
     provenance: 'observed',
     observed: {
       uid: uidOf(resource),

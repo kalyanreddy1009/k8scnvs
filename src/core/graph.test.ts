@@ -45,11 +45,47 @@ describe('global expected-node cap and Pod groups', () => {
 
   it('caps expected nodes across all workloads, including group members', () => {
     const result = analyzeManifest(
-      Array.from({ length: 6 }, (_, index) => deployment(`web-${index + 1}`, 100)).join('\n---\n'),
+      Array.from({ length: 11 }, (_, index) => deployment(`web-${index + 1}`, 500)).join('\n---\n'),
     )
 
-    expect(countExpected(result.graph.nodes)).toBeLessThanOrEqual(500)
+    expect(countExpected(result.graph.nodes)).toBeLessThanOrEqual(5000)
     expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('global expected-node cap'))).toBe(true)
     expect(result.graph.nodes.some((node) => node.kind === 'PodGroup')).toBe(true)
+  })
+})
+
+function daemonSetDocs(nodeCount: number): string {
+  const nodes = Array.from({ length: nodeCount }, (_, index) => `apiVersion: v1
+kind: Node
+metadata:
+  name: node-${index + 1}
+`)
+  const daemonSet = `apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agent
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      containers:
+        - name: agent
+          image: example/agent:v1
+`
+  return [...nodes, daemonSet].join('---\n')
+}
+
+describe('DaemonSet expected Pods', () => {
+  it('draws at most the expected-Pod cap and reports the omitted Pods once', () => {
+    const result = analyzeManifest(daemonSetDocs(600))
+
+    expect(countExpected(result.graph.nodes)).toBe(500)
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.message.includes('is expected on 600 declared Nodes'))).toHaveLength(1)
   })
 })

@@ -70,7 +70,7 @@ Sources: [`src/components/NavigationRail.tsx`](../src/components/NavigationRail.
 
 ### Workbench layout
 
-Architecture Studio follows the layout contract in [Design system section 2 and 7](DESIGN_SYSTEM.md): a collapsible explorer on the left, a centre column with the graph above the docked editor, an inspector that only occupies a column while a resource or relationship is selected, and collapsible diagnostics below. Below 680 px the explorer becomes a native modal dialog opened from the top bar.
+Architecture Studio follows the layout contract in [Design system section 2 and 7](DESIGN_SYSTEM.md): a collapsible explorer on the left, a centre column with the graph above the docked editor, an inspector that only occupies a column while a resource or relationship is selected, and collapsible diagnostics below. Below 680 px the explorer becomes a native modal dialog opened from the top bar. Above 200 resources in more than one namespace, the Studio opens on a project map with one slab per namespace.
 
 ## 2. Project lifecycle
 
@@ -218,13 +218,13 @@ Colour tokens, as specified in the design system:
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| `--canvas` | `#080b0d` | `#edf1f1` |
-| `--surface` | `#0f1316` | `#f6f9f9` |
-| `--surface-raised` | `#171c20` | `#ffffff` |
+| `--canvas` | `#090c0e` | `#edf1f1` |
+| `--surface` | `#10151a` | `#f6f9f9` |
+| `--surface-raised` | `#192025` | `#ffffff` |
 | `--text` | `#f3f1ec` | `#1f272b` |
 | `--secondary` | `#a0a9ac` | `#525c62` |
-| `--selection` | `#8fe6f2` | `#0b7184` |
-| `--action` | `#8fe6f2` | `#0e7f94` |
+| `--selection` | `#a9cbd8` | `#355f71` |
+| `--action` | `#a9cbd8` | `#355f71` |
 | `--error` | `#e78383` | `#b54343` |
 | `--warning` | `#d7b85c` | `#866313` |
 | `--info` | `#7fa8d8` | `#426d9e` |
@@ -234,11 +234,11 @@ Resource category colours (dark / light) keep a stable meaning and always travel
 
 | Category | Dark | Light |
 | --- | --- | --- |
-| Workload | `#6f9ff8` | `#2468b4` |
-| Network | `#55c4d8` | `#087788` |
-| Storage | `#d89b5b` | `#a64b12` |
-| Configuration | `#d7b85c` | `#7c5800` |
-| RBAC and security | `#b697e6` | `#7952a8` |
+| Workload | `#8fb0dc` | `#2f619c` |
+| Network | `#7fc0bf` | `#1f6f70` |
+| Storage | `#d3a274` | `#9a4c1c` |
+| Configuration | `#cfba7a` | `#755a0c` |
+| RBAC and security | `#b3a1d6` | `#6d539c` |
 
 Provenance is encoded by outline as well as text: declared resources are solid and labelled **Declared**, expected resources are dashed and labelled **Expected**, and simulated results are always labelled **Simulated**.
 

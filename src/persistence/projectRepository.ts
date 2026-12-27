@@ -161,7 +161,9 @@ export function sanitizeProject(project: StoredProject): StoredProject {
       files: variant.files.map((file) => {
         const omittedSecret = file.secretSourceOmitted === true && (file.source === undefined || file.source === '')
         const sourceSecret = omittedSecret || (file.source !== undefined && sourceMayContainSecret(file.source))
-        const savedSourceSecret = file.savedSource !== undefined && sourceMayContainSecret(file.savedSource)
+        // The same text needs one check: `sourceSecret` already covers it.
+        const savedSourceSecret = file.savedSource !== undefined && file.savedSource !== file.source
+          && sourceMayContainSecret(file.savedSource)
         const containsSecret = sourceSecret || savedSourceSecret || (file.source === undefined && file.containsSecret)
         if (containsSecret && !project.secretPersistenceOptIn) {
           const omitted = {

@@ -93,7 +93,12 @@ export async function openApp(browser, theme) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: 'no-preference', colorScheme: 'dark' })
   const page = await context.newPage()
   // A new visitor would be sent to the welcome page.
-  await page.addInitScript(() => { try { localStorage.setItem('k8scnvs-welcomed', '1') } catch { /* ignore */ } })
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('k8scnvs-welcomed', '1')
+      localStorage.setItem('k8scnvs-guide', '{"done":[],"hidden":true}')
+    } catch { /* ignore */ }
+  })
   await page.goto(ORIGIN)
   await page.addStyleTag({ content: NO_BLINK_CSS })
   await page.locator('.monaco-editor .native-edit-context').waitFor({ state: 'attached' })

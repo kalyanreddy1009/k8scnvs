@@ -432,13 +432,39 @@
   display: flex;
 }
 
+/* Stage: the diagram is the main surface, the steps play beside it, and the summary runs across the top. */
 .simulation-results {
   flex: 1 0 440px;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(300px, 2fr) minmax(340px, 3fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "summary summary"
+    "graph steps";
   overflow: hidden;
+}
+
+.simulation-explanation {
+  display: contents;
+}
+
+.simulation-summary {
+  grid-area: summary;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.simulation-steps-panel {
+  grid-area: steps;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border-left: 1px solid var(--border);
 }
 
 .simulation-explanation,
@@ -525,8 +551,13 @@
   flex: none;
 }
 
+.simulation-graph {
+  grid-area: graph;
+}
+
 .simulation-graph > .render-diff-canvas {
-  flex: 1 0 320px;
+  flex: 1 1 320px;
+  min-height: 0;
   height: auto;
 }
 
@@ -599,8 +630,7 @@
     overflow: auto;
   }
 
-  .learning-layout,
-  .simulation-results {
+  .learning-layout {
     display: flex;
     flex-direction: column;
     overflow: visible;
@@ -634,8 +664,8 @@
 
   .simulation-graph > .render-diff-canvas {
     flex: none;
-    height: 420px;
-    min-height: 380px;
+    height: clamp(300px, 46vh, 520px);
+    min-height: 300px;
   }
 
   .lesson-live > .change-summary {

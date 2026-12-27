@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { startTransition, useCallback, useState } from 'react'
-import { parseAllDocuments } from 'yaml'
+import { parseYamlDocuments } from '../core/yamlDocuments'
 import type { ManifestSource } from '../core'
 import { DEFAULT_SOURCE, isBlankYaml, selectNotSavedSecretFiles, useWorkspaceStore } from '../store/workspace'
 import type { FilesSnapshot } from '../store/workspace'
+import { sourceMayContainSecret } from '../persistence/secrets'
+import { MAX_ARCHIVE_BYTES, MAX_FILE_BYTES, formatMiB } from '../core/limits'
 
-const MAX_FILE_SIZE = 1024 * 1024
-const MAX_ZIP_SIZE = 10 * 1024 * 1024
 const YAML_NAME = /\.ya?ml$/i
 const ZIP_NAME = /\.zip$/i
+const CHECK_SLICE_MS = 30
 
 export interface ImportUndo {
   snapshot: FilesSnapshot
@@ -56,11 +57,25 @@ function isKubeconfigDocument(value: unknown): boolean {
 export function looksLikeKubeconfig(source: string): boolean {
   if (!KUBECONFIG_HINT.test(source)) return false
   try {
-    if (parseAllDocuments(source).some((document) => isKubeconfigDocument(document.toJS()))) return true
+    if (parseYamlDocuments(source).some((document) => isKubeconfigDocument(document.toJS()))) return true
   } catch {
     // Broken YAML can still hold credentials: the text check below decides.
   }
   return /["']?kind["']?\s*:\s*["']?Config\b/.test(source) && /["']?(?:users|clusters|current-context)["']?\s*:/.test(source)
+}
+
+/** Checks every file, and lets the page draw and answer in between: a large project takes about a second. */
+async function anyKubeconfig(files: ManifestSource[]): Promise<boolean> {
+  let sliceEnd = performance.now() + CHECK_SLICE_MS
+  for (const { source } of files) {
+    if (looksLikeKubeconfig(source)) return true
+    // The answer is remembered, so the project's own check of a clean file costs nothing afterwards.
+    sourceMayContainSecret(source)
+    if (performance.now() < sliceEnd) continue
+    await new Promise((resume) => setTimeout(resume, 0))
+    sliceEnd = performance.now() + CHECK_SLICE_MS
+  }
+  return false
 }
 
 function snapshotWorthKeeping(): FilesSnapshot | null {
@@ -81,11 +96,12 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
     setNotice(null)
     try {
       const files = await read()
+      const kubeconfigFound = await anyKubeconfig(files)
       if (ownWorkKey() !== workBefore) {
         setNotice({ text: 'Import cancelled because the workspace changed while reading. Your newer edits were preserved; retry the import.' })
         return
       }
-      if (files.some((file) => looksLikeKubeconfig(file.source))) {
+      if (kubeconfigFound) {
         setNotice({ text: 'This is a kubeconfig, which holds cluster credentials, so it was not opened or saved. Choose it in Cluster Explorer instead.' })
         return
       }
@@ -106,7 +122,7 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
 
   const importYaml = useCallback(async (file: File) => {
     if (!YAML_NAME.test(file.name)) return setNotice({ text: 'Choose a .yaml or .yml file.' })
-    if (file.size > MAX_FILE_SIZE) return setNotice({ text: 'Import is limited to YAML files of 1 MiB or less.' })
+    if (file.size > MAX_FILE_BYTES) return setNotice({ text: `Import is limited to YAML files of ${formatMiB(MAX_FILE_BYTES)} or less.` })
     await run({
       confirmText: `Replace unsaved changes with ${file.name}?`,
       read: async () => [{ fileName: file.name, source: await file.text() }],
@@ -128,7 +144,7 @@ export function useManifestImport(setNotice: (notice: TopBarNotice | null) => vo
 
   const importZip = useCallback(async (file: File) => {
     if (!ZIP_NAME.test(file.name)) return setNotice({ text: 'Choose a .zip archive.' })
-    if (file.size > MAX_ZIP_SIZE) return setNotice({ text: 'ZIP archive: compressed input exceeds 10 MiB.' })
+    if (file.size > MAX_ARCHIVE_BYTES) return setNotice({ text: `ZIP archive: compressed input exceeds ${formatMiB(MAX_ARCHIVE_BYTES)}.` })
     await run({
       confirmText: `Replace unsaved changes with ${file.name}?`,
       read: async () => {

@@ -3,6 +3,8 @@ import { deploymentReplicas } from './parser'
 import { getKindModule } from './registry'
 import { daemonSetAwaitingNodes } from './kinds/expansion'
 import { resolveResourceReferences } from './referenceEngine'
+import { MAX_EXPECTED_PODS, MAX_TOTAL_EXPECTED_NODES } from './limits'
+import { buildPodGroup, collapseExpectedPods, declaredPodCount, expectedPodTotal, podGroupEdge, podGroupsByNamespace, podGroupThreshold } from './podGroups'
 
 import { redactResource } from './redaction'
 
@@ -11,11 +13,6 @@ import { formatLabels, matchesLabels, relationship } from './relationships'
 import { categoryForKind, deploymentTemplate, displayName, isCoreService, isRecord, isSelectorWorkload, stringRecord, summarizeContainers } from './model'
 
 import type { Diagnostic, NormalizedResource, ResourceGraph, ResourceNode, ResourceRelationship } from './model'
-
-// shortcut: cap expected Pod expansion per Deployment; replace with grouped rendering for larger topologies.
-const MAX_EXPECTED_PODS = 100
-const POD_GROUP_THRESHOLD = 10
-const MAX_TOTAL_EXPECTED_NODES = 500
 
 function validateServicePortDefinitions(service: NormalizedResource, diagnostics: Diagnostic[]): void {
   if (service.spec.ports === undefined || service.spec.ports === null) return
@@ -127,6 +124,30 @@ function validateServiceTargetResolution(
   }
 }
 
+/** A workload in the Service's namespace that was cut short and whose template labels match the selector. */
+function findCutShortWorkload(
+  service: NormalizedResource,
+  selector: Record<string, string>,
+  resources: NormalizedResource[],
+  cutShortWorkloads: Set<string>,
+): NormalizedResource | undefined {
+  return resources.find((workload) =>
+    cutShortWorkloads.has(workload.id) &&
+    workload.namespace === service.namespace &&
+    matchesLabels(selector, deploymentTemplate(workload).labels),
+  )
+}
+
+function notDrawnDiagnostic(service: NormalizedResource, workload: NormalizedResource): Diagnostic {
+  return {
+    id: `service-pods-not-drawn-${service.id}`,
+    severity: 'info',
+    message: `Service "${displayName(service)}" selects the Pods of ${workload.kind} "${displayName(workload)}"; they are not drawn because this project has more than ${MAX_TOTAL_EXPECTED_NODES.toLocaleString('en-US')} expected Pods.`,
+    ...service.source,
+    resourceId: service.id,
+  }
+}
+
 export function buildResourceGraph(
   resources: NormalizedResource[],
   initialDiagnostics: Diagnostic[] = [],
@@ -144,7 +165,7 @@ export function buildResourceGraph(
       name: resource.name,
       namespace: resource.namespace,
       scope: resource.scope,
-      category: categoryForKind(resource.kind),
+      category: categoryForKind(resource.kind, resource.apiVersion),
       provenance: 'declared',
       source: { ...resource.source },
       labels: { ...resource.labels },
@@ -168,6 +189,9 @@ export function buildResourceGraph(
 
   let expectedNodeCount = 0
   let globalCapWarningEmitted = false
+  const groupThreshold = podGroupThreshold(expectedPodTotal(resources))
+  // Workloads whose Pods were not all drawn because of a cap.
+  const cutShortWorkloads = new Set<string>()
   for (const deployment of resources) {
     if (!isSelectorWorkload(deployment) || deployment.kind !== 'Deployment') continue
     const replicas = deploymentReplicaCounts.get(deployment.id)
@@ -205,6 +229,7 @@ export function buildResourceGraph(
     const remainingBudget = Math.max(0, MAX_TOTAL_EXPECTED_NODES - expectedNodeCount - 1)
     const renderedPods = Math.min(replicas, MAX_EXPECTED_PODS, remainingBudget)
     if (renderedPods <= 0 && remainingBudget <= 0) {
+      cutShortWorkloads.add(deployment.id)
       nodes.pop()
       nodesById.delete(replicaSetId)
       edges.pop()
@@ -238,36 +263,15 @@ export function buildResourceGraph(
       synthetic: true,
     }))
 
-    if (renderedPods > POD_GROUP_THRESHOLD) {
-      const groupId = `${deployment.id}/expected-pod-group`
-      const group: ResourceNode = {
-        id: groupId,
-        resourceId: deployment.id,
-        kind: 'PodGroup',
-        name: `${deployment.name} · ${renderedPods} expected Pods`,
-        namespace: deployment.namespace,
-        scope: deployment.scope,
-        category: 'workload',
-        provenance: 'expected',
-        source: { ...deployment.source },
-        labels: { ...template.labels },
-        replicas: renderedPods,
-        memberCount: renderedPods,
-        members: expectedPods,
-        containers: [],
-        synthetic: true,
-      }
+    if (renderedPods > groupThreshold) {
+      const group = buildPodGroup(deployment, expectedPods)
       nodes.push(group)
-      nodesById.set(groupId, group)
-      edges.push(
-        relationship(
-          replicaSetId,
-          groupId,
-          'inferred',
-          `expects ${renderedPods} Pods`,
-          `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this expandable group of ${renderedPods} expected Pods; they are not observed objects.`,
-        ),
-      )
+      nodesById.set(group.id, group)
+      edges.push(podGroupEdge(
+        replicaSetId,
+        group,
+        `Expected controller behaviour: the ReplicaSet for Deployment "${displayName(deployment)}" maintains this expandable group of ${renderedPods} expected Pods; they are not observed objects.`,
+      ))
     } else {
       for (const pod of expectedPods) {
         nodes.push(pod)
@@ -285,6 +289,7 @@ export function buildResourceGraph(
     }
 
     if (replicas > renderedPods) {
+      cutShortWorkloads.add(deployment.id)
       const globallyCapped = renderedPods === remainingBudget && remainingBudget < Math.min(replicas, MAX_EXPECTED_PODS)
       diagnostics.push({
         id: globallyCapped ? `global-expected-node-cap-${deployment.id}` : `deployment-pod-truncation-${deployment.id}`,
@@ -309,9 +314,13 @@ export function buildResourceGraph(
     }
     const included = expansion.nodes.slice(0, remainingBudget)
     const includedIds = new Set(included.map((node) => node.id))
-    nodes.push(...included)
-    for (const node of included) nodesById.set(node.id, node)
-    edges.push(...expansion.edges.filter((edge) => includedIds.has(edge.source) && includedIds.has(edge.target)))
+    const keptEdges = expansion.edges.filter((edge) => includedIds.has(edge.source) && includedIds.has(edge.target))
+    const collapsed = collapseExpectedPods(resource, { nodes: included, edges: keptEdges }, groupThreshold)
+    nodes.push(...collapsed.nodes)
+    for (const node of collapsed.nodes) nodesById.set(node.id, node)
+    edges.push(...collapsed.edges)
+    const renderedPodCount = included.filter((node) => node.kind === 'Pod' && node.resourceId === resource.id).length
+    if (renderedPodCount < declaredPodCount(resource) || included.length < expansion.nodes.length) cutShortWorkloads.add(resource.id)
     diagnostics.push(...(expansion.diagnostics ?? []))
     expectedNodeCount += included.length
     if ((included.length < expansion.nodes.length || expansion.truncated) && !globalCapWarningEmitted) {
@@ -325,6 +334,7 @@ export function buildResourceGraph(
   }
 
   const pods = nodes.flatMap((node) => node.kind === 'Pod' ? [node] : node.kind === 'PodGroup' ? node.members ?? [] : [])
+  const podsByNamespace = podGroupsByNamespace(pods)
   const podTargets = new Map<string, string>()
   for (const node of nodes) {
     if (node.kind === 'PodGroup') {
@@ -359,12 +369,7 @@ export function buildResourceGraph(
       continue
     }
 
-    const matchingPods =
-      Object.keys(selector).length === 0
-        ? []
-        : pods.filter(
-            (pod) => pod.namespace === service.namespace && matchesLabels(selector, pod.labels),
-          )
+    const matchingPods = (podsByNamespace.get(service.namespace) ?? []).filter((pod) => matchesLabels(selector, pod.labels))
 
     validateServiceTargetResolution(service, matchingPods, diagnostics)
 
@@ -392,6 +397,7 @@ export function buildResourceGraph(
     }
 
     const daemonSet = matchingPods.length === 0 ? daemonSetAwaitingNodes(selector, service.namespace, resources) : undefined
+    const cutShort = matchingPods.length === 0 ? findCutShortWorkload(service, selector, resources, cutShortWorkloads) : undefined
     if (daemonSet) {
       diagnostics.push({
         id: `service-daemonset-${service.id}`,
@@ -400,6 +406,8 @@ export function buildResourceGraph(
         ...service.source,
         resourceId: service.id,
       })
+    } else if (cutShort) {
+      diagnostics.push(notDrawnDiagnostic(service, cutShort))
     } else if (matchingPods.length === 0) {
       const scaledToZero = resources.some((workload) =>
         isSelectorWorkload(workload) &&

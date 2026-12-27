@@ -1,9 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getKindModule } from './registry'
-import { apiGroup, displayName, resourceId } from './model'
+import { apiGroup, displayName, isEmptyLabelSelector, isRecord, resourceId, stringRecord } from './model'
 import { formatLabels, matchesLabelSelector, relationship } from './relationships'
-import type { Diagnostic, NormalizedResource, ResourceNode, ResourceRelationship } from './model'
+import { podGroupsByNamespace } from './podGroups'
+import type { Diagnostic, LabelSelector, NormalizedResource, ResourceNode, ResourceRelationship } from './model'
 import type { ResourceReference } from './kinds/shared'
+
+/** Workloads whose Pod template labels show which Pods a selector means, even when none are drawn. */
+const TEMPLATE_WORKLOADS = new Set(['apps/Deployment', 'apps/StatefulSet', 'apps/DaemonSet', 'apps/ReplicaSet', 'batch/Job', 'batch/CronJob'])
+
+function podTemplate(workload: NormalizedResource): unknown {
+  if (workload.kind !== 'CronJob') return workload.spec.template
+  const jobTemplate = workload.spec.jobTemplate
+  return isRecord(jobTemplate) && isRecord(jobTemplate.spec) ? jobTemplate.spec.template : undefined
+}
+
+function templateLabels(workload: NormalizedResource): Record<string, string> {
+  const template = podTemplate(workload)
+  const metadata = isRecord(template) && isRecord(template.metadata) ? template.metadata : {}
+  return stringRecord(metadata.labels)
+}
+
+/** True when a selector that matches no drawn Pod is still valid, because the Pods it means are expected elsewhere. */
+function selectsExpectedPods(selector: LabelSelector, namespace: string, resources: NormalizedResource[]): boolean {
+  // An empty selector means every Pod in the namespace, so it is always valid.
+  if (isEmptyLabelSelector(selector)) return true
+  return resources.some((workload) =>
+    workload.namespace === namespace &&
+    TEMPLATE_WORKLOADS.has(`${apiGroup(workload.apiVersion)}/${workload.kind}`) &&
+    matchesLabelSelector(selector, templateLabels(workload)),
+  )
+}
 
 function hasReferenceGrant(source: NormalizedResource, reference: ResourceReference, resources: NormalizedResource[]): boolean {
   return resources.some((grant) => {
@@ -80,6 +107,7 @@ export function resolveResourceReferences(
   }
   const nodesById = new Map(nodes.map((node) => [node.id, node]))
   const resourcesById = new Map(resources.map((resource) => [resource.id, resource]))
+  const podsByNamespace = podGroupsByNamespace(nodes.filter((node) => node.kind === 'Pod' || node.kind === 'PodGroup'))
 
   for (const source of resources) {
     const module = getKindModule(source.apiVersion, source.kind)
@@ -91,11 +119,12 @@ export function resolveResourceReferences(
         continue
       }
 
-      if (reference.type === 'selector') {
-        const matches = nodes.filter((node) => (node.kind === 'Pod' || node.kind === 'PodGroup') && node.namespace === reference.target.namespace &&
-          matchesLabelSelector(reference.selector ?? {}, node.labels))
+      // A selector with no name searches Pods; a named one is a link to that object.
+      if (reference.type === 'selector' && reference.target.name === '') {
+        const selector = reference.selector ?? {}
+        const matches = (podsByNamespace.get(reference.target.namespace) ?? []).filter((node) => matchesLabelSelector(selector, node.labels))
         if (matches.length === 0) {
-          if (!reference.optional) addUnresolved(source, reference)
+          if (!reference.optional && !selectsExpectedPods(selector, reference.target.namespace, resources)) addUnresolved(source, reference)
           continue
         }
         for (const match of matches) {

@@ -77,6 +77,35 @@
   stroke-dasharray: 5 4;
 }
 
+/* Labels are HTML, outside the links, so they fade with the links that are out of focus. */
+.render-diff-label.added {
+  color: var(--added);
+}
+
+.render-diff-label.removed {
+  color: var(--error);
+}
+
+.has-focus .render-diff-label {
+  transition: opacity 260ms ease-out;
+}
+
+.has-focus .render-diff-label:not(.in-focus) {
+  opacity: 0.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-focus .render-diff-label {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .has-focus .render-diff-label:not(.in-focus) {
+    opacity: 0.65;
+  }
+}
+
 .render-diff-canvas .react-flow__minimap svg {
   width: 120px;
   height: 90px;

@@ -18,7 +18,8 @@ function podSource(count: number): string {
   })).join('---\n')
 }
 
-const cards = (page: Page) => page.locator('.react-flow__node')
+/** Every card of the diagram. The canvas itself holds only those on screen; the minimap holds all. */
+const cards = (page: Page) => page.locator('.react-flow__minimap-node')
 
 const savedPositions = (page: Page) => page.evaluate(async () => {
   const { useWorkspaceStore } = await import('/src/store/workspace.ts')
@@ -34,7 +35,7 @@ async function importPods(page: Page, interruption?: 'filter' | 'select') {
     const deadline = performance.now() + 30_000
     await new Promise<void>((resolve, reject) => {
       const check = () => {
-        const drawn = document.querySelectorAll('.react-flow__node').length
+        const drawn = document.querySelectorAll('.react-flow__minimap-node').length
         if (drawn >= 40 && drawn < total / 2) resolve()
         else if (performance.now() > deadline) reject(new Error('The import was never seen partly drawn.'))
         else requestAnimationFrame(check)

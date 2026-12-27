@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest'
+import { stringify } from 'yaml'
 import {
   analyzeManifest,
   buildResourceGraph,
@@ -179,9 +180,17 @@ spec:
     expect(analyzed.documents[1]).toMatchObject({ valid: false, stale: false })
   })
 
+  it('accepts a manifest of 1.5 MiB', () => {
+    const large = stringify({ apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: 'big' }, data: { blob: 'x'.repeat(1.5 * 1024 * 1024) } })
+    const parsed = parseManifest(large)
+
+    expect(parsed.valid).toBe(true)
+    expect(parsed.diagnostics.some((diagnostic) => diagnostic.id === 'manifest-size-limit')).toBe(false)
+  })
+
   it('rejects oversized input and excessive document counts', () => {
-    const oversized = parseManifest('#'.repeat(1024 * 1024 + 1))
-    const documents = Array.from({ length: 201 }, (_, index) => `apiVersion: v1
+    const oversized = parseManifest('#'.repeat(4 * 1024 * 1024 + 1))
+    const documents = Array.from({ length: 1001 }, (_, index) => `apiVersion: v1
 kind: ConfigMap
 metadata:
   name: config-${index}
@@ -189,9 +198,9 @@ metadata:
     const excessive = parseManifest(documents)
 
     expect(oversized.valid).toBe(false)
-    expect(oversized.diagnostics[0]?.message).toContain('1 MiB')
+    expect(oversized.diagnostics[0]?.message).toContain('4 MiB')
     expect(excessive.valid).toBe(false)
-    expect(excessive.diagnostics[0]?.message).toContain('limit is 200')
+    expect(excessive.diagnostics[0]?.message).toContain('limit is 1000')
   })
 })
 
@@ -278,15 +287,15 @@ describe('resource graph', () => {
     expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('matched no declared or expected Pods'))).toBe(true)
   })
 
-  it('caps expected Pods at 100, retains true replicas, and warns about omissions', () => {
-    const result = analyzeManifest(deploymentDocument(105))
+  it('caps expected Pods at 500, retains true replicas, and warns about omissions', () => {
+    const result = analyzeManifest(deploymentDocument(505))
 
     expect(result.valid).toBe(true)
     const group = result.graph.nodes.find((node) => node.kind === 'PodGroup')
-    expect(group?.members).toHaveLength(100)
+    expect(group?.members).toHaveLength(500)
     expect(result.graph.nodes.filter((node) => node.kind === 'Pod')).toHaveLength(0)
-    expect(result.graph.nodes.find((node) => node.kind === 'Deployment')?.replicas).toBe(105)
-    expect(result.graph.nodes.find((node) => node.kind === 'ReplicaSet')?.replicas).toBe(105)
+    expect(result.graph.nodes.find((node) => node.kind === 'Deployment')?.replicas).toBe(505)
+    expect(result.graph.nodes.find((node) => node.kind === 'ReplicaSet')?.replicas).toBe(505)
     expect(result.diagnostics.some((diagnostic) =>
       diagnostic.severity === 'warning' && diagnostic.message.includes('omitting the additional expected Pods'),
     )).toBe(true)

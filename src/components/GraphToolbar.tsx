@@ -8,18 +8,19 @@ import type { GraphViewMode } from './graphViews'
 
 const RELATIONSHIP_TYPES = ['explicit', 'selector', 'inferred', 'unresolved', 'observed'] as const
 
-export function GraphToolbar({ viewMode, onViewMode, query, onQuery, highlightType, onHighlightType, children }: {
+export function GraphToolbar({ viewMode, onViewMode, query, onQuery, highlightType, onHighlightType, heading, children }: {
   viewMode: GraphViewMode
   onViewMode: (mode: GraphViewMode) => void
   query: string
   onQuery: (query: string) => void
   highlightType: RelationshipType | 'all'
   onHighlightType: (type: RelationshipType | 'all') => void
+  heading?: ReactNode
   children?: ReactNode
 }) {
   return (
     <div className="graph-heading">
-      <h1>Resource architecture</h1>
+      {heading ?? <h1>Resource architecture</h1>}
       <div className="graph-view-controls">
         <label className="field-with-icon">
           <Layers size={14} aria-hidden="true" />

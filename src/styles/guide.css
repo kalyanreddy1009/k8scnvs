@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.studio-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 8px 0 16px;
+  font-size: 13px;
+  background: linear-gradient(90deg, var(--selection-soft), transparent 70%), var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.studio-guide-message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+
+.studio-guide-label {
+  margin-right: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--selection);
+}
+
+.studio-guide-text {
+  display: inline-block;
+  animation: studio-guide-in 240ms ease-out;
+}
+
+.studio-guide-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-guide-action,
+.studio-guide-hide {
+  flex: none;
+  min-height: 40px;
+}
+
+.studio-guide-hide {
+  min-width: 40px;
+}
+
+/* The Studio takes focus when the guide closes; it is a region, not a control, so it draws no outline. */
+.workbench:focus {
+  outline: none;
+}
+
+@keyframes studio-guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-guide-text {
+    animation: none;
+  }
+}
+
+@media (max-width: 679px) {
+  .studio-guide-count {
+    display: none;
+  }
+}

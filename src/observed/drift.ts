@@ -62,6 +62,8 @@ function cloneForComparison(resource: ObservedResource | { raw: Record<string, u
     metadata.namespace = 'default'
   }
   redacted.metadata = metadata
+  // A hidden entry looks the same on both sides and would count as matching. Only field names leave the comparison.
+  if (resource.kind === 'ConfigMap' && resource.raw.data !== undefined) redacted.data = resource.raw.data
   return redacted
 }
 

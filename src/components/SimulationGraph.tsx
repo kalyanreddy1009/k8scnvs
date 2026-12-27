@@ -7,10 +7,12 @@ import { compareGraphs } from './compareGraphs'
 
 const STATUSES: RenderNodeStatus[] = ['added', 'removed', 'modified', 'unchanged']
 
-export function SimulationGraph({ before, result, theme }: {
+export function SimulationGraph({ before, result, theme, focus }: {
   before: ResourceGraph
   result: SimulationResult
   theme: 'dark' | 'light'
+  /** Cards the active step is about; they stay lit and the rest are dimmed. */
+  focus?: readonly string[]
 }) {
   const comparison = useMemo(() => compareGraphs(before, result.graph), [before, result.graph])
   // A line's colour and dashes are not enough on their own, so changed relationships say so in their label.
@@ -38,7 +40,7 @@ export function SimulationGraph({ before, result, theme }: {
         )}
       </div>
       {comparison.nodes.length > 0 && (
-        <ComparisonCanvas nodes={comparison.nodes} edges={edges} theme={theme} label="Before and after diagram" />
+        <ComparisonCanvas nodes={comparison.nodes} edges={edges} theme={theme} label="Before and after diagram" focus={focus} />
       )}
       <details className="simulation-list">
         <summary>Resources and relationships as a list</summary>

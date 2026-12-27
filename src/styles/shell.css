@@ -17,7 +17,7 @@
   align-items: center;
   gap: 14px;
   padding: 0 12px 0 0;
-  background: var(--surface);
+  background: var(--frame);
   border-bottom: 1px solid var(--border);
 }
 
@@ -328,6 +328,7 @@
 }
 
 .rail-button {
+  position: relative;
   width: 64px;
   min-height: 52px;
   display: grid;
@@ -352,6 +353,22 @@
 .rail-button.active {
   color: var(--text);
   background: var(--selection-soft);
+}
+
+/* The page you are on has the same lit edge as a card. It grows from its middle, so a change can be followed. */
+.rail-button::before {
+  content: "";
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 2px;
+  background: var(--selection);
+  border-radius: 1px;
+  transform: scaleY(0);
+  transition: transform 220ms var(--ease-out);
+}
+
+.rail-button.active::before {
+  transform: none;
 }
 
 .rail-button.active svg {

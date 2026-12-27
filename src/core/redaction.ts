@@ -3,9 +3,21 @@ import { parseDocument } from 'yaml'
 
 import { isRecord, stringRecord } from './model'
 import { sourceHasSecretHint } from './secretHints'
+import { markDuplicateKeys } from './yamlDocuments'
 
 const REDACTED_VALUE = '••••••'
 const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
+
+// A ConfigMap entry may hold a whole Secret manifest as text, in more forms than are worth parsing here. An entry that
+// may hold one is hidden, and its key stays. Dashboards run to hundreds of kilobytes, so nothing is parsed.
+function redactConfigMapData(resource: Record<string, unknown>): void {
+  if (resource.kind !== 'ConfigMap' || !isRecord(resource.data)) return
+  const data = resource.data
+  for (const key of Object.keys(data)) {
+    const entry = data[key]
+    if (typeof entry === 'string' && sourceHasSecretHint(entry)) data[key] = REDACTED_VALUE
+  }
+}
 
 function cloneValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return value
@@ -39,7 +51,8 @@ function isManifest(value: unknown): boolean {
 function isEmbeddedManifest(value: unknown): boolean {
   if (typeof value !== 'string' || value.trim() === '') return false
   try {
-    const document = parseDocument(value, { prettyErrors: false })
+    const document = parseDocument(value, { prettyErrors: false, uniqueKeys: false })
+    markDuplicateKeys(document)
     if (document.errors.length > 0) return sourceHasSecretHint(value)
     const parsed = document.toJS({ maxAliasCount: 20 }) as unknown
     return isManifest(parsed) || (isRecord(parsed) && Array.isArray(parsed.items) && parsed.items.some(isManifest))
@@ -72,6 +85,7 @@ function redactTree(value: unknown, seen: WeakSet<object>): void {
   if (!isRecord(value)) return
 
   redactSecretFields(value)
+  redactConfigMapData(value)
   if (isRecord(value.metadata) && isRecord(value.metadata.annotations)) {
     for (const [key, annotation] of Object.entries(value.metadata.annotations)) {
       if (key === LAST_APPLIED_ANNOTATION || isEmbeddedManifest(annotation)) {

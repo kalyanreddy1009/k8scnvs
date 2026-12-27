@@ -49,7 +49,7 @@ After an import, the top bar can show a notice with **Undo import**.
 
 **Architecture Studio** holds these parts:
 
-- A project explorer with a **Files** list and a **Search resources** field.
+- A project explorer with a **Files** list and a **Search resources** field. Above 200 resources it groups by namespace; groups start closed, and a search shows at most 200 rows.
 - The graph, with its toolbar and the diagram controls.
 - The YAML editor.
 - An inspector that opens when you select something.
@@ -57,13 +57,15 @@ After an import, the top bar can show a notice with **Undo import**.
 
 On narrow screens the explorer opens from a button in the top bar.
 
+The **Studio guide** shows four first steps. It can be hidden; **Show the guide** in the command palette brings it back.
+
 ## Importing
 
 Use the **Import** menu in the top bar.
 
 | Menu item | Accepts | Notes |
 | --- | --- | --- |
-| **YAML file** | one `.yaml` or `.yml` file | Replaces the workspace file. Max 1 MiB. |
+| **YAML file** | one `.yaml` or `.yml` file | Replaces the workspace file. Max 4 MiB. |
 | **Folder** | a folder, YAML files only | Other files are skipped. Paths keep their folder structure. |
 | **ZIP archive** | one `.zip` | Streamed and checked while decompressing. |
 | **Example projects** | one of five built-in projects | Opens as its own project. See below. |
@@ -93,14 +95,14 @@ Limits for folders and ZIP files (from `src/ingestion/archives.ts`):
 | Limit | Value |
 | --- | --- |
 | ZIP file size (compressed) | 10 MiB |
-| Entries (files) | 200 |
-| One YAML file | 1 MiB |
-| Total uncompressed size | 8 MiB |
+| Entries (files) | 500 |
+| One YAML file | 4 MiB |
+| Total uncompressed size | 16 MiB |
 | Compression ratio | 200:1 |
 | Path depth | 10 segments |
 | ZIP decompression time | 30 seconds |
 
-Rejected paths: null bytes, absolute paths or drive letters, `..` traversal, duplicate paths. YAML must be valid UTF-8. A ZIP or folder with no `.yaml` or `.yml` files is an error. The parser limits one manifest to 1 MiB and 200 documents.
+Rejected paths: null bytes, absolute paths or drive letters, `..` traversal, duplicate paths. YAML must be valid UTF-8. A ZIP or folder with no `.yaml` or `.yml` files is an error. The parser limits one manifest to 4 MiB and 1,000 documents.
 
 You can also create files in the editor with the **New YAML file** button.
 
@@ -109,7 +111,7 @@ You can also create files in the editor with the **New YAML file** button.
 ![The canvas](media/app-overview.png)
 
 - **Resource cards** all use one design. Each card shows an icon tile in the colour of its category, the kind, the name, a line with the namespace and, for workloads, the replica count, a short description, and the containers with their images.
-- **Declared** resources come from your YAML and have no badge. **Expected** resources are derived. They carry an **expected** badge and a dashed border. Deployments expand to a ReplicaSet and Pods. More than 10 expected Pods become one expandable group. A Deployment shows at most 100 expected Pods and the whole graph at most 500 expected nodes, with a warning when capped.
+- **Declared** resources come from your YAML and have no badge. **Expected** resources are derived. They carry an **expected** badge and a dashed border. Deployments expand to a ReplicaSet and Pods. Expected Pods above the group threshold become one expandable group: more than 10 while the project has 150 expected Pods or fewer, and more than 1 above that. A workload shows at most 500 expected Pods, and the whole graph at most 5,000 expected nodes, with a warning when capped.
 - **Observed** resources from a cluster have a dotted border.
 - **Missing** targets are drawn with a red dashed border. They say `not found in this project`.
 - **Edge types**: `explicit` (declared field, including Pod template references), `selector` (label selector match), `inferred` (derived, for example Deployment to ReplicaSet), `unresolved` (target not found in this project), `observed` (from a cluster).
@@ -117,6 +119,9 @@ You can also create files in the editor with the **New YAML file** button.
 - **Dragging** a node saves its position with the project variant. Shift-drag or Ctrl/Cmd-click selects several nodes.
 - Namespace and cluster views draw boundaries you can collapse.
 - If automatic layout fails, the canvas says so and offers a retry.
+- **Project map.** Above 200 resources in more than one namespace, the Studio opens on a map with one slab per namespace, grouped by the folder its resources came from. Press a slab to open that namespace with what it is linked to. **Show everything at once** shows all of them. A resource chosen in the explorer opens its namespace. The **Project map** heading leads back.
+- **Far view.** Below 42% zoom a card shows its icon and name in large type, and a link is one line. Above 150 cards only what is on screen is drawn.
+- **Path.** Choose a card to light what leads to it and what it needs. The rest of the diagram dims, and a caption names the path. The light runs three times and shows the direction of the relationship, not measured traffic. It is off with reduced motion.
 
 ### Pod template relationships
 
@@ -188,8 +193,8 @@ Open the **Diagnostics** bar. Each row has a severity (`error`, `warning`, `info
 
 | Id | Sev | Message |
 | --- | --- | --- |
-| `manifest-size-limit` | error | Manifest input exceeds the 1 MiB size limit. |
-| `manifest-document-limit` | error | Manifest contains N documents; the limit is 200. |
+| `manifest-size-limit` | error | Manifest input exceeds the 4 MiB size limit. |
+| `manifest-document-limit` | error | Manifest contains N documents; the limit is 1,000. |
 | `manifest-parse-failure` | error | Unable to parse manifest: ... |
 | `yaml-error-<doc>-<n>` | error | YAML syntax error in document N: ... |
 | `yaml-warning-<doc>-<n>` | warning | YAML warning in document N: ... |
@@ -225,7 +230,7 @@ Open the **Diagnostics** bar. Each row has a severity (`error`, `warning`, `info
 | `workload-selector-mismatch-<id>` | error | ... selector does not match its own template labels. |
 | `deployment-replicas-<id>` | error | Deployment "name" spec.replicas must be a nonnegative finite integer. |
 | `deployment-pod-truncation-<id>` | warning | Deployment "name" declares N replicas; rendering M expected Pods and omitting the additional expected Pods. |
-| `global-expected-node-cap`, `global-expected-node-cap-<id>` | warning | The global expected-node cap of 500 was reached; additional expected resources are omitted. |
+| `global-expected-node-cap`, `global-expected-node-cap-<id>` | warning | The global expected-node cap of 5,000 was reached; additional expected resources are omitted. |
 
 ### Services and references
 
@@ -324,6 +329,8 @@ The result shows a before-and-after diagram. It marks resources and relationship
 Every result is labelled **Simulated**. Source YAML is unchanged, runtime state is shown as unknown, and overlays are not exported.
 
 ![The Simulation Lab](media/simulation-lab.png)
+
+Steps play one after another. Use the Play or Pause button, and Previous or Next, to step through them.
 
 ## Helm and Kustomize
 
@@ -463,9 +470,10 @@ In the container, the server listens on port 8080. Its helpers are on private co
 
 | Area | Limit |
 | --- | --- |
-| One manifest or file | 1 MiB, 200 documents |
-| ZIP / folder import | 10 MiB ZIP, 200 entries, 8 MiB total, 200:1 ratio, depth 10 |
-| Expected Pods | 100 per Deployment, 500 expected nodes overall, groups above 10 |
+| One manifest or file | 4 MiB, 1,000 documents |
+| ZIP / folder import | 10 MiB ZIP, 500 entries, 16 MiB total, 200:1 ratio, depth 10 |
+| Files for rendering | 10 MiB archive, 200 files, 1 MiB per file, 8 MiB total |
+| Expected Pods | 500 per workload, 5,000 expected nodes overall, groups above 10 (1 above 150 expected Pods) |
 | Zoom | 0.2 to 1.8 |
 | Helm render | 10 s helper deadline (the page waits up to 15 s), 8 MiB output |
 | Cluster snapshot | 500 resources, 15 s timeout, 8 MiB source |

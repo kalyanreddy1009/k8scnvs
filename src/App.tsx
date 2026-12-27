@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { PanelLeftOpen } from 'lucide-react'
 import { ChangeSummaryStatus } from './components/ChangeSummaryStatus'
@@ -8,7 +8,7 @@ import type { ProductDestination } from './components/destinations'
 import { DiagnosticsPanel } from './components/DiagnosticsPanel'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { focusYamlEditor } from './components/focusYamlEditor'
-import { GraphCanvas } from './components/GraphCanvas'
+import { DiagramPane } from './components/DiagramPane'
 import { Inspector } from './components/Inspector'
 import { MobileExplorerDialog } from './components/MobileExplorerDialog'
 import { NavigationRail } from './components/NavigationRail'
@@ -21,6 +21,8 @@ import { useTheme } from './components/useTheme'
 import { useWorkspaceSession } from './components/useWorkspaceSession'
 import { WorkbenchBanner } from './components/WorkbenchBanner'
 import { SplitHandle } from './components/WorkbenchSplit'
+import { StudioGuide } from './components/StudioGuide'
+import { GUIDE_RESET_EVENT } from './components/guideSteps'
 import { useWorkbenchLayout } from './store/workbenchLayout'
 import { useWorkspaceStore } from './store/workspace'
 
@@ -54,6 +56,14 @@ export default function App() {
   const [lessonRequest, setLessonRequest] = useState<{ id: string; key: number } | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState(false)
+  const [simulationSeen, setSimulationSeen] = useState(false)
+
+  // Showing the guide again starts the whole tour, the Simulation Lab step included.
+  useEffect(() => {
+    const reset = () => setSimulationSeen(false)
+    window.addEventListener(GUIDE_RESET_EVENT, reset)
+    return () => window.removeEventListener(GUIDE_RESET_EVENT, reset)
+  }, [])
   const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
   const topBarRef = useRef<TopBarActions | null>(null)
   const returnVariantId = useRef<string | null>(null)
@@ -65,6 +75,7 @@ export default function App() {
     // Going to the page already on screen must not remount it, or an open lesson would close.
     if (next === destination) return
     if (next === 'helm') setHelmVisited(true)
+    if (next === 'simulation') setSimulationSeen(true)
     if (next === 'learning' && destination === 'architecture') returnVariantId.current = activeVariantId
     if (next === 'architecture' && destination === 'learning' && returnVariantId.current) {
       useWorkspaceStore.getState().activateVariant(returnVariantId.current)
@@ -82,6 +93,13 @@ export default function App() {
   const openPalette = useCallback(() => setPaletteOpen(true), [])
   const openGallery = useCallback(() => setGalleryOpen(true), [])
   const showProblems = useCallback(() => setProblemsRequest((count) => count + 1), [])
+  const openSimulation = useCallback(() => navigate('simulation'), [navigate])
+  // The Import menu is opened the way the Export menu is, from the top bar's own header.
+  const openImportMenu = useCallback(() => {
+    const menuButton = document.querySelector<HTMLElement>('.topbar .import-menu > summary')
+    menuButton?.focus()
+    menuButton?.click()
+  }, [])
   usePaletteShortcut(openPalette)
 
   const inStudio = destination === 'architecture'
@@ -106,9 +124,10 @@ export default function App() {
       <div className="app-body">
         <NavigationRail destination={destination} onNavigate={navigate} />
         {inStudio && (
-          <main className="workbench" aria-label="k8scnvs architecture workbench">
+          <main className="workbench" tabIndex={-1} aria-label="k8scnvs architecture workbench">
             <ErrorBoundary>
               <WorkbenchBanner onShowProblems={showProblems} onOpenHelm={() => navigate('helm')} />
+              <StudioGuide onOpenSimulation={openSimulation} onImport={openImportMenu} simulationSeen={simulationSeen} />
               <div className={`workspace${explorerCollapsed ? ' explorer-collapsed' : ''}${hasInspector ? ' inspector-open' : ''}`}>
                 {explorerCollapsed ? (
                   <div className="collapsed-explorer">
@@ -126,7 +145,7 @@ export default function App() {
                   <ProjectExplorer onCollapse={() => setExplorerCollapsed(true)} />
                 )}
                 <div className={`editor-graph-column editor-${editorPlacement}`} style={{ '--graph-share': `${share}fr`, '--editor-share': `${100 - share}fr` } as CSSProperties}>
-                  <GraphCanvas theme={theme} placementSwitch onBrowseExamples={openGallery} />
+                  <DiagramPane theme={theme} onBrowseExamples={openGallery} />
                   <SplitHandle />
                   <Suspense fallback={<section className="source-editor" aria-label="YAML source editor"><div className="editor-loading">Loading YAML editor…</div></section>}>
                     <SourceEditor theme={theme} />

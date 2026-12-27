@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMemo, useState } from 'react'
-import { Activity } from 'lucide-react'
-import { isCurrentAnalysis, podsInGraph, simulateScenario } from '../core'
+import { Activity, CircleX, Cpu, FileWarning, HardDrive, Layers, Network } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { isCurrentAnalysis, podsInGraph, simulateScenario, simulationFocus } from '../core'
 import type { SimulationInput, SimulationResult, SimulationScenario } from '../core'
 import { useWorkspaceStore } from '../store/workspace'
+import '../styles/simulation-stage.css'
 import { ChangeSummaryNotice } from './ChangeSummaryNotice'
 import { SimulationGraph } from './SimulationGraph'
+import { SimulationSteps } from './SimulationSteps'
 import { SourceEditor } from './SourceEditor'
+import { useStepPlayback } from './useStepPlayback'
 
-const scenarios: Array<{ id: SimulationScenario; label: string }> = [
-  { id: 'scaling', label: 'Replica scaling' },
-  { id: 'pod-failure', label: 'Pod failure' },
-  { id: 'scheduling', label: 'Scheduling' },
-  { id: 'networking', label: 'Networking' },
-  { id: 'storage', label: 'Storage' },
-  { id: 'configuration-errors', label: 'Configuration errors' },
+const scenarios: Array<{ id: SimulationScenario; label: string; icon: LucideIcon }> = [
+  { id: 'scaling', label: 'Replica scaling', icon: Layers },
+  { id: 'pod-failure', label: 'Pod failure', icon: CircleX },
+  { id: 'scheduling', label: 'Scheduling', icon: Cpu },
+  { id: 'networking', label: 'Networking', icon: Network },
+  { id: 'storage', label: 'Storage', icon: HardDrive },
+  { id: 'configuration-errors', label: 'Configuration errors', icon: FileWarning },
 ]
 
 export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
@@ -59,6 +63,19 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
     }
   }, [analysis, scenario, selectedResourceId, replicasText])
   const result = outcome.result
+  const steps = useMemo(() => result?.steps ?? [], [result])
+  // A new key starts the steps again: a different scenario, resource, or outcome. Retyping the same number does not.
+  const playback = useStepPlayback(steps.length, `${scenario}|${selectedResourceId}|${result?.summary ?? ''}`)
+  const focus = useMemo(() => {
+    if (!result || !analysis || !steps[playback.active]) return []
+    return simulationFocus(steps[playback.active]!.id, result, analysis.graph)
+  }, [result, analysis, steps, playback.active])
+
+  const chooseScenario = (next: SimulationScenario) => {
+    setScenario(next)
+    setResourceId('')
+    setTypedReplicas(null)
+  }
 
   return (
     <main className="simulation-lab" aria-label="Simulation Lab">
@@ -71,16 +88,23 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
           {showEditor ? 'Hide YAML editor' : 'Edit current YAML'}
         </button>
       </header>
+      <div className="simulation-scenarios" role="radiogroup" aria-label="Scenario">
+        {scenarios.map(({ id, label, icon: Icon }) => (
+          <label key={id} className={`scenario-choice${scenario === id ? ' chosen' : ''}`}>
+            <input
+              type="radio"
+              name="simulation-scenario"
+              className="scenario-input"
+              value={id}
+              checked={scenario === id}
+              onChange={() => chooseScenario(id)}
+            />
+            <Icon size={16} aria-hidden="true" />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
       <div className="simulation-controls">
-        <label>Scenario
-          <select value={scenario} onChange={(event) => {
-            setScenario(event.target.value as SimulationScenario)
-            setResourceId('')
-            setTypedReplicas(null)
-          }}>
-            {scenarios.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
-          </select>
-        </label>
         {scenario !== 'configuration-errors' && (
           <label>Resource
             <select value={selectedResourceId} onChange={(event) => setResourceId(event.target.value)}>
@@ -95,27 +119,20 @@ export function SimulationLab({ theme }: { theme: 'dark' | 'light' }) {
           </label>
         )}
       </div>
-      <p className="simulation-boundary">All outcomes are <strong>Simulated</strong>. Source YAML is unchanged, observed state is not inferred, and simulation overlays are excluded from architecture exports.</p>
+      <p className="simulation-boundary"><strong>Simulated</strong> only. Your YAML does not change, and nothing here is read from a real cluster.</p>
       {showEditor && <section className="simulation-editor"><SourceEditor theme={theme} /></section>}
       <ChangeSummaryNotice />
       {outcome.error && <div className="lab-notice" role="alert">{outcome.error}</div>}
       {result && (
         <div className="simulation-results">
-          <section className="simulation-explanation" aria-label={`${result.label} explanation`} tabIndex={0}>
-            <span className="simulation-badge">{result.label}</span>
-            <h2>{result.summary}</h2>
-            <ol className="simulation-steps">
-              {result.steps.map((step, index) => (
-                <li key={step.id} className={step.status}>
-                  <span className="step-status">Step {index + 1} · {step.status}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.explanation}</p>
-                  <ul>{step.evidence.map((evidence) => <li key={evidence}>{evidence}</li>)}</ul>
-                </li>
-              ))}
-            </ol>
+          <section className="simulation-explanation" aria-label={`${result.label} explanation`}>
+            <div className="simulation-summary">
+              <span className="simulation-badge">{result.label}</span>
+              <h2>{result.summary}</h2>
+            </div>
+            <SimulationSteps steps={steps} playback={playback} />
           </section>
-          <SimulationGraph before={analysis!.graph} result={result} theme={theme} />
+          <SimulationGraph before={analysis!.graph} result={result} theme={theme} focus={focus} />
         </div>
       )}
     </main>

@@ -5,5 +5,9 @@
  * welcome page, so every suite that tests the app itself starts with this.
  */
 export function returningVisitor(origin: string) {
-  return { cookies: [], origins: [{ origin, localStorage: [{ name: 'k8scnvs-welcomed', value: '1' }] }] }
+  return { cookies: [], origins: [{ origin, localStorage: [
+      { name: 'k8scnvs-welcomed', value: '1' },
+      // Hidden, so the Studio guide stays out of the way of suites that test the app itself.
+      { name: 'k8scnvs-guide', value: '{"done":[],"hidden":true}' },
+    ] }] }
 }

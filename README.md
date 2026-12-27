@@ -12,7 +12,7 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 </p>
 
 <p>
-<a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-0e7f94"></a>
+<a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-355f71"></a>
 <a href="COMMERCIAL-LICENSE.md"><img alt="Commercial licence available" src="https://img.shields.io/badge/commercial%20licence-available-2b5f6b"></a>
 <a href="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/kalyanreddy1009/k8scnvs/actions/workflows/release.yml/badge.svg"></a>
 <img alt="Kubernetes v1.34 schemas" src="https://img.shields.io/badge/kubernetes-v1.34%20schemas-326ce5?logo=kubernetes&logoColor=white">
@@ -161,6 +161,16 @@ This player shows a 720p copy. Download the film to see it in full quality:
 </tr>
 <tr>
 <td valign="top">
+<b>Hundreds of resources, one map</b><br>
+<img src="docs/media/demo-scale.png" width="100%" alt="Recording: a folder with 72 apps opens on a map of 24 namespaces, one namespace opens, and choosing a Service lights the path to its Pods.">
+</td>
+<td valign="top">
+<b>See what would change</b><br>
+<img src="docs/media/demo-simulation.png" width="100%" alt="Recording: the Simulation Lab scales a Deployment to five replicas and plays each step on the diagram.">
+</td>
+</tr>
+<tr>
+<td valign="top">
 <b>Learn by doing</b><br>
 <img src="docs/media/demo-learning.png" width="100%" alt="Recording: a Learning Lab lesson with a live graph and a knowledge check.">
 </td>
@@ -202,7 +212,7 @@ This player shows a 720p copy. Download the film to see it in full quality:
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-views-dark.svg"><img src="docs/assets/feature-views-light.svg" width="100%" alt="Animated card: one graph switching between application, network, workload and security views."></picture>
 
-**Seven views, one graph.** Application, Network, Workload, Cluster, Storage, Security and Namespace, with stable positions, filters, highlighting, a minimap and keyboard inspection.
+**Seven views, one graph.** Application, Network, Workload, Cluster, Storage, Security and Namespace. Choose a card and its path lights up, step by step. A project with hundreds of resources opens on a map of its namespaces.
 </td>
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/feature-helm-dark.svg"><img src="docs/assets/feature-helm-light.svg" width="100%" alt="Animated card: a Helm chart and values render into manifests and a diff."></picture>
@@ -241,11 +251,13 @@ This player shows a 720p copy. Download the film to see it in full quality:
 
 - **Parsing and identity.** Multi-file, multi-document YAML with per-file limits, located diagnostics, accessible editor tabs and cross-file selector relationships. Resource identity is API group + kind + namespace + name, and duplicates name both declarations.
 - **Projects.** Versioned local projects and variants: create, rename, import, reopen, delete, autosave, saved layouts, revision conflicts and migration backups, with explicit quota, unavailable and blocked states.
-- **Secret safety.** Default-deny Secret persistence with direct, List and annotation detection (including escaped and line-continued kinds), clear *Not saved* states, explicit opt-in and revocation. No encryption is claimed.
+- **Secret safety.** Default-deny Secret persistence with direct, List, annotation and ConfigMap text detection (including escaped and line-continued kinds), clear *Not saved* states, explicit opt-in and revocation. No encryption is claimed.
 - **Schemas.** 27 lazy, pinned v1.34.12 schemas, precompiled at build time. CRDs, Gateway resources, Knative and other custom resources report `schema unavailable` and stay editable.
-- **Expected workloads.** Registry-driven expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets and Jobs, with stable ordinals, per-ordinal claims and global caps (100 expected Pods per Deployment, 500 expected nodes overall). CronJobs and DaemonSets never get invented replica counts.
+- **Expected workloads.** Registry-driven expansion for Deployments, ReplicaSets, StatefulSets, DaemonSets and Jobs, with stable ordinals, per-ordinal claims and global caps (500 expected Pods per workload, 5,000 expected resources overall). CronJobs and DaemonSets never get invented replica counts.
 - **Interface.** Ctrl+K (⌘K on a Mac) searches resources, pages, actions, graph views, examples and lessons. The editor sits below the diagram, beside it, or is hidden, and the split can be dragged or set with the keyboard. The theme follows your system until you choose one. What an edit changed appears in the status bar.
 - **Relationships.** Declared references, selector evidence, ReferenceGrants, storage, RBAC, scaling and scheduling edges, all taken from actual fields. Pod templates of Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs and CronJobs add references to ConfigMaps, Secrets, PersistentVolumeClaims and ServiceAccounts, including projected volumes. A missing target gets a warning, unless the reference is `optional`. Missing targets say `not found in this project`, and names alone never create an edge.
+- **Large projects.** Above 200 resources in more than one namespace, the diagram opens on a map with one slab per namespace. Off-screen cards are not drawn, distant cards become name plates, and an edit parses only the file that changed.
+- **Platform kinds.** Links for Argo CD, Flux, Rancher Fleet, Cluster API, Istio, Prometheus Operator, cert-manager, KEDA and External Secrets resources. See [supported resources](docs/SUPPORTED_RESOURCES.md).
 - **Workers.** Cancellable analysis, schema and ELK layout workers. Invalid YAML keeps the last valid graph.
 - **Inspector.** Applicable tabs with redacted configuration, annotations, source relationships and plain-language explanations.
 - **Helm and Kustomize.** Helpers, ordered values overrides, vendored dependencies, capability controls, bases and overlays, patches, generators and image transforms. Remote dependencies are never downloaded, and plugins and post-renderers are disabled.

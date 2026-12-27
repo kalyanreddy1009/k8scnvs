@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   Background,
   BackgroundVariant,
-  MarkerType,
   MiniMap,
   NodeChangeset,
   Panel,
@@ -23,39 +23,45 @@ import type {
 import {
   DEFAULT_SOURCE,
   isBlankYaml,
-  selectDisplayedGraph,
   useWorkspaceStore,
 } from '../store/workspace'
 import {
   applyDraggedPositions,
-  edgeLabelSlots,
   initialLayoutCommitEnds,
   mergeGraphLayouts,
   orderResourceNodes,
   planGraphLayout,
   rememberByObject,
 } from './graphUtils'
-import { boundaryGroups, filterGraphByView } from './graphViews'
-import type { GraphViewMode } from './graphViews'
+import { filterGraphByView } from './graphViews'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import { CanvasAtmosphere } from './CanvasAtmosphere'
 import { FilmPlate } from './FilmPlate'
 import { isLaidOut } from './graphArrivals'
+import { useScopedDiagram } from './useScopedDiagram'
 import { useArrivals } from './useGraphArrivals'
 import { GraphLegend } from './GraphLegend'
 import { CanvasControls, GraphToolbar } from './GraphToolbar'
 import { categoryColors } from './resourceCategories'
 import { ResourceEdgeView } from './ResourceEdgeView'
+import { PathCaption } from './PathCaption'
 import type { CanvasEdge } from './ResourceEdgeView'
 import { ResourceNodeView } from './ResourceNodeView'
 import type { CanvasNode } from './ResourceNodeView'
+import { DiagramDetailContext, LARGE_DIAGRAM, cardHandles, useDiagramDetail } from './diagramDetail'
 import { EditorPlacementSwitch } from './WorkbenchSplit'
-import { kindLabel } from './resourceLabels'
+import { useCanvasEdges } from './useCanvasEdges'
+import { useBoundaries } from './namespaceBoundaries'
+import { NamespaceBoundaryView } from './NamespaceBoundaryView'
+import { useFocusKeeper } from './useFocusKeeper'
 import '@xyflow/react/dist/style.css'
+import '../styles/graph-path.css'
+import '../styles/graph-far.css'
 
 // Room at the bottom for the legend and controls that float over the canvas.
 const FIT_VIEW_PADDING = { top: 24, right: 24, bottom: 64, left: 24 }
 const MAX_FIT_ZOOM = 1.1
+const NO_PATH_ORDER: ReadonlyMap<string, number> = new Map()
 // Space under existing resources for ones that arrive later. Matches the distance between layers in layoutEngine.ts.
 const NEW_ROW_GAP = 76
 // Below this zoom, resource names are too small to read.
@@ -75,19 +81,6 @@ const minimapNodeColor = {
 
 const nodeTypes = { resource: ResourceNodeView }
 const edgeTypes = { resource: ResourceEdgeView }
-interface NamespaceBoundaryData extends Record<string, unknown> {
-  label: string
-  collapsed: boolean
-  onToggle: () => void
-}
-
-interface BoundaryProjection {
-  id: string
-  position: { x: number; y: number }
-  width: number
-  height: number
-  data: NamespaceBoundaryData
-}
 type LayoutStatus = 'loading' | 'ready' | 'empty' | 'error'
 
 function createNode(resource: CoreResourceNode): CanvasNode {
@@ -102,16 +95,6 @@ function createNode(resource: CoreResourceNode): CanvasNode {
   }
 }
 
-function NamespaceBoundaryView({ data }: { data: NamespaceBoundaryData }) {
-  return (
-    <div className="namespace-boundary">
-      <button type="button" onClick={data.onToggle} aria-expanded={!data.collapsed}>
-        {data.collapsed ? 'Expand' : 'Collapse'} {data.label}
-      </button>
-    </div>
-  )
-}
-
 function topologyFor(
   nodes: CoreResourceNode[],
   edges: ResourceRelationship[],
@@ -122,41 +105,26 @@ function topologyFor(
   })
 }
 
-function boundaryKey(mode: 'namespace' | 'cluster', label: string): string {
-  return `${mode}:${label}`
-}
-
-function collapsedResourceIds(
-  resources: CoreResourceNode[],
-  mode: GraphViewMode,
-  collapsed: ReadonlySet<string>,
-): Set<string> {
-  const ids = new Set<string>()
-  if (mode !== 'namespace' && mode !== 'cluster') return ids
-  for (const [label, nodes] of boundaryGroups(resources, mode)) {
-    if (collapsed.has(boundaryKey(mode, label))) for (const node of nodes) ids.add(node.id)
-  }
-  return ids
-}
-
 interface GraphCanvasProps {
   theme: 'dark' | 'light'
   /** Shown only where the YAML editor shares the page with the diagram. */
   placementSwitch?: boolean
   onBrowseExamples?: () => void
+  /** Shows only this namespace and what it is linked to. Mount anew for another place. */
+  place?: string
+  /** Shown in the toolbar instead of its own heading. */
+  heading?: ReactNode
 }
 
 function motionDuration(): number {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150
 }
 
-function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: GraphCanvasProps) {
-  const graph = useWorkspaceStore(selectDisplayedGraph)
+function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples, place, heading }: GraphCanvasProps) {
+  const { graph, savedLayout, readLayout, saveLayout } = useScopedDiagram(place)
   const viewMode = useWorkspaceStore((state) => state.viewMode)
   const setViewMode = useWorkspaceStore((state) => state.setViewMode)
   const layoutResetSequence = useWorkspaceStore((state) => state.layoutResetSequence)
-  const savedLayout = useWorkspaceStore((state) => state.layout)
-  const saveLayout = useWorkspaceStore((state) => state.saveLayout)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
   const selectedEdgeId = useWorkspaceStore((state) => state.selectedEdgeId)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -205,6 +173,9 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
     })
     return filterGraphByView({ ...graph, nodes, edges }, viewMode, query)
   }, [graph, expandedGroups, viewMode, query])
+  // Large diagrams cull off-screen cards, so their links need the connection points without a measurement.
+  const isLarge = viewGraph.nodes.length > LARGE_DIAGRAM
+  const detail = useDiagramDetail()
   // The status still says ready while the first render of an edit waits for its layout, so the cards are checked too.
   const isDrawn = useMemo(() => layoutStatus === 'ready' && isLaidOut(viewGraph, nodes), [layoutStatus, viewGraph, nodes])
   const arriving = useArrivals(
@@ -240,44 +211,23 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
 
   // The layout status is one step behind, so it cannot tell an empty project from one still being read.
   const nothingToShow = !analyzing && viewGraph.nodes.length === 0
-  const labelSlots = useMemo(() => edgeLabelSlots(viewGraph.edges), [viewGraph.edges])
-  const collapsedIds = useMemo(
-    () => collapsedResourceIds(viewGraph.nodes, viewMode, collapsedBoundaries),
-    [viewGraph.nodes, viewMode, collapsedBoundaries],
-  )
-  const edges = useMemo<CanvasEdge[]>(() => {
-    const names = new Map(viewGraph.nodes.map((node) => [node.id, `${kindLabel(node)} ${node.missing?.name ?? node.name}`]))
-    return viewGraph.edges.flatMap((relationship) => {
-      if (collapsedIds.has(relationship.source) || collapsedIds.has(relationship.target)) return []
-      return [{
-        id: relationship.id,
-        source: relationship.source,
-        target: relationship.target,
-        type: 'resource',
-        data: { relationship, labelSlot: labelSlots.get(relationship.id), highlightType: highlightType === 'all' ? undefined : highlightType, arrival: arriving.edges.get(relationship.id) },
-        selected: relationship.id === selectedEdgeId,
-        interactionWidth: 24,
-        ariaLabel: `${names.get(relationship.source) ?? relationship.source} to ${names.get(relationship.target) ?? relationship.target}, ${relationship.type} relationship`,
-        ariaRole: 'button',
-        domAttributes: {
-          tabIndex: 0,
-          onKeyDown: (event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              selectEdge(relationship.id)
-            }
-          },
-        },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          width: 14,
-          height: 14,
-          // The same tokens as the line, so both themes follow without being told.
-          color: relationship.type === 'selector' ? 'var(--selector-color)' : 'var(--muted)',
-        },
-      }]
-    })
-  }, [viewGraph, collapsedIds, selectedEdgeId, labelSlots, selectEdge, highlightType, arriving])
+  const { boundaries, collapsedIds } = useBoundaries({
+    viewGraph,
+    nodes,
+    viewMode,
+    collapsedBoundaries,
+    setCollapsedBoundaries,
+  })
+  const { edges, hasPath, activePath } = useCanvasEdges({
+    viewGraph,
+    collapsedIds,
+    selectedNodeId,
+    selectedEdgeId,
+    selectEdge,
+    highlightType,
+    arriving,
+  })
+  const { onFocusCapture, keepFocus } = useFocusKeeper(canvasRef)
 
   useEffect(() => {
     graphRef.current = viewGraph
@@ -317,6 +267,9 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
       return {
         ...node,
         ariaRole: resource.kind === 'PodGroup' ? 'group' : 'button',
+        // Both are known in advance. React Flow would not measure a card that has handles, and waits for sizes before it fits.
+        measured: { width: NODE_WIDTH, height: nodeHeight(resource) },
+        handles: cardHandles(resource),
         data: {
           resource,
           expanded,
@@ -337,46 +290,20 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
     const displayNode = collapsedIds.has(node.id) ? undefined : toDisplayNode(node)
     if (!displayNode) return []
     const order = arriving.nodes.get(node.id)
-    // Set on React Flow's wrapper, so a card that is not arriving keeps its object and is not drawn again.
-    return order === undefined
-      ? [displayNode]
-      : [{ ...displayNode, className: 'arriving', style: { ...displayNode.style, '--order': order } }]
-  }), [nodes, collapsedIds, toDisplayNode, arriving])
-
-  const boundaries = useMemo<BoundaryProjection[]>(() => {
-    if (viewMode !== 'namespace' && viewMode !== 'cluster') return []
-    const positioned = new Map(nodes.map((node) => [node.id, node]))
-    const result: BoundaryProjection[] = []
-    for (const [label, members] of boundaryGroups(viewGraph.nodes, viewMode)) {
-      const positions = members.flatMap((member) => {
-        const positionedNode = positioned.get(member.id)
-        return positionedNode ? [{ ...positionedNode.position, height: nodeHeight(member) }] : []
-      })
-      if (positions.length === 0) continue
-      const minX = Math.min(...positions.map((position) => position.x))
-      const minY = Math.min(...positions.map((position) => position.y))
-      const maxX = Math.max(...positions.map((position) => position.x))
-      const maxY = Math.max(...positions.map((position) => position.y + position.height))
-      const key = boundaryKey(viewMode, label)
-      result.push({
-        id: `boundary-${label}`,
-        position: { x: minX - 18, y: minY - 32 },
-        width: maxX - minX + NODE_WIDTH + 36,
-        height: maxY - minY + 48,
-        data: {
-          label,
-          collapsed: collapsedBoundaries.has(key),
-          onToggle: () => setCollapsedBoundaries((current) => {
-            const next = new Set(current)
-            if (next.has(key)) next.delete(key)
-            else next.add(key)
-            return next
-          }),
-        },
-      })
-    }
-    return result
-  }, [viewGraph.nodes, nodes, viewMode, collapsedBoundaries])
+    const pathOrder = activePath?.nodes.get(node.id)
+    // Set on React Flow's wrapper, so a card that is not arriving or on the path keeps its object and is not drawn again.
+    if (order === undefined && pathOrder === undefined) return [displayNode]
+    const classes = [order !== undefined && 'arriving', pathOrder !== undefined && 'on-path'].filter(Boolean).join(' ')
+    return [{
+      ...displayNode,
+      className: classes,
+      style: {
+        ...displayNode.style,
+        ...(order === undefined ? {} : { '--order': order }),
+        ...(pathOrder === undefined ? {} : { '--path-order': pathOrder }),
+      },
+    }]
+  }), [nodes, collapsedIds, toDisplayNode, arriving, activePath])
 
   useEffect(
     () =>
@@ -541,7 +468,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
         // Saved before the cards are drawn, so a filter or an edit in between finds a place for every one of them.
         saveLayout(
           mergeGraphLayouts(
-            useWorkspaceStore.getState().layout,
+            readLayout(),
             Object.fromEntries(positionedNodes.map((node) => [node.id, { ...node.position }])),
           ),
           { automatic: layoutIsAutomaticRef.current },
@@ -587,7 +514,7 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
       layoutJob.cancel()
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [topologyKey, layoutNonce, fitDiagram, layoutResetSequence, saveLayout, graph.nodes.length, revealNode])
+  }, [topologyKey, layoutNonce, fitDiagram, layoutResetSequence, readLayout, saveLayout, graph.nodes.length, revealNode])
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
     setNodes((current) => changes.applyTo(current))
@@ -597,8 +524,8 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
     ))
     if (moved.length === 0) return
     draggedSinceLayoutRef.current = new Map([...draggedSinceLayoutRef.current, ...moved])
-    saveLayout({ ...useWorkspaceStore.getState().layout, ...Object.fromEntries(moved) })
-  }, [saveLayout])
+    saveLayout({ ...readLayout(), ...Object.fromEntries(moved) })
+  }, [readLayout, saveLayout])
 
   useEffect(() => {
     const chosenInCanvas = chosenInCanvasRef.current
@@ -687,104 +614,113 @@ function GraphCanvasInner({ theme, placementSwitch = false, onBrowseExamples }: 
         onQuery={setQuery}
         highlightType={highlightType}
         onHighlightType={setHighlightType}
+        heading={heading}
       >
         {placementSwitch && <EditorPlacementSwitch />}
       </GraphToolbar>
       <div
-        className="graph-canvas"
+        className={`${hasPath ? 'graph-canvas has-path' : 'graph-canvas'}${detail === 'far' ? ' is-far' : ''}`}
         ref={canvasRef}
+        tabIndex={-1}
+        onFocusCapture={onFocusCapture}
         onPointerDownCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
         onWheelCapture={(event) => { if (isInMinimap(event.target)) keepPlace() }}
       >
         <CanvasAtmosphere />
-        <ReactFlow<CanvasNode, CanvasEdge>
-          // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
-          panActivationKeyCode={null}
-          attributionPosition="bottom-center"
-          nodes={displayNodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onNodesChange={onNodesChange}
-          onMoveStart={(event) => {
-            // Moves made by code arrive without an event.
-            if (event) keepPlace()
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return
-            const nodeElement = event.target instanceof HTMLElement
-              ? event.target.closest('.react-flow__node')
-              : null
-            const nodeId = nodeElement?.getAttribute('data-id')
-            if (nodeId) {
-              event.preventDefault()
+        <DiagramDetailContext value={detail}>
+          <ReactFlow<CanvasNode, CanvasEdge>
+            // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
+            panActivationKeyCode={null}
+            onlyRenderVisibleElements={isLarge}
+            attributionPosition="bottom-center"
+            nodes={displayNodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onMoveStart={(event) => {
+              // Moves made by code arrive without an event.
+              if (event) keepPlace()
+            }}
+            // Cards leave the page only after the move has ended, so the check waits a frame.
+            onMoveEnd={() => { window.requestAnimationFrame(keepFocus) }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              const nodeElement = event.target instanceof HTMLElement
+                ? event.target.closest('.react-flow__node')
+                : null
+              const nodeId = nodeElement?.getAttribute('data-id')
+              if (nodeId) {
+                event.preventDefault()
+                chosenInCanvasRef.current = true
+                selectNode(nodeId)
+              }
+            }}
+            onNodeClick={(event, node) => {
+              if (event.ctrlKey || event.metaKey) return
               chosenInCanvasRef.current = true
-              selectNode(nodeId)
-            }
-          }}
-          onNodeClick={(event, node) => {
-            if (event.ctrlKey || event.metaKey) return
-            chosenInCanvasRef.current = true
-            selectNode(node.id)
-          }}
-          onEdgeClick={(_, edge) => selectEdge(edge.id)}
-          onPaneClick={clearSelection}
-          nodesConnectable={false}
-          multiSelectionKeyCode={['Meta', 'Control']}
-          selectionKeyCode="Shift"
-          selectionOnDrag={false}
-          deleteKeyCode={null}
-          minZoom={0.2}
-          maxZoom={1.8}
-          fitView
-          forceColorMode={theme}
-          proOptions={{ hideAttribution: false }}
-        >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={20}
-            size={1}
-            className="graph-background"
-          />
-          <ViewportPortal>
-            {boundaries.map((boundary) => (
-              <div
-                key={boundary.id}
-                className="namespace-boundary-node"
-                style={{
-                  transform: `translate(${boundary.position.x}px, ${boundary.position.y}px)`,
-                  width: boundary.width,
-                  height: boundary.height,
-                }}
-              >
-                <NamespaceBoundaryView data={boundary.data} />
-              </div>
-            ))}
-          </ViewportPortal>
-          <Panel position="bottom-left" className="graph-legend">
-            <GraphLegend graph={viewGraph} />
-          </Panel>
-          <Panel position="bottom-right" className="canvas-controls-panel">
-            <CanvasControls
-              onZoomIn={() => zoomBy('zoomIn')}
-              onZoomOut={() => zoomBy('zoomOut')}
-              onFit={handleFit}
-              onAutoLayout={arrangeAgain}
-              canLayout={graph.nodes.length > 0}
+              selectNode(node.id)
+            }}
+            onEdgeClick={(_, edge) => selectEdge(edge.id)}
+            onPaneClick={clearSelection}
+            nodesConnectable={false}
+            multiSelectionKeyCode={['Meta', 'Control']}
+            selectionKeyCode="Shift"
+            selectionOnDrag={false}
+            deleteKeyCode={null}
+            minZoom={0.2}
+            maxZoom={1.8}
+            fitView
+            forceColorMode={theme}
+            proOptions={{ hideAttribution: false }}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={20}
+              size={1}
+              className="graph-background"
             />
-          </Panel>
-          <MiniMap<CanvasNode>
-            className="graph-minimap"
-            position="top-right"
-            pannable
-            zoomable
-            nodeColor={minimapNodeColor[theme]}
-            nodeStrokeWidth={0}
-            maskColor="var(--minimap-mask)"
-            // The frame is glass, drawn by the stylesheet.
-            bgColor="transparent"
-          />
-        </ReactFlow>
+            <ViewportPortal>
+              {boundaries.map((boundary) => (
+                <div
+                  key={boundary.id}
+                  className="namespace-boundary-node"
+                  style={{
+                    transform: `translate(${boundary.position.x}px, ${boundary.position.y}px)`,
+                    width: boundary.width,
+                    height: boundary.height,
+                  }}
+                >
+                  <NamespaceBoundaryView data={boundary.data} />
+                </div>
+              ))}
+            </ViewportPortal>
+            <Panel position="bottom-left" className="graph-legend">
+              <PathCaption nodes={viewGraph.nodes} order={activePath?.nodes ?? NO_PATH_ORDER} selectedId={hasPath ? selectedNodeId : null} />
+              {!hasPath && <GraphLegend graph={viewGraph} />}
+            </Panel>
+            <Panel position="bottom-right" className="canvas-controls-panel">
+              <CanvasControls
+                onZoomIn={() => zoomBy('zoomIn')}
+                onZoomOut={() => zoomBy('zoomOut')}
+                onFit={handleFit}
+                onAutoLayout={arrangeAgain}
+                canLayout={graph.nodes.length > 0}
+              />
+            </Panel>
+            <MiniMap<CanvasNode>
+              className="graph-minimap"
+              position="top-right"
+              pannable
+              zoomable
+              nodeColor={minimapNodeColor[theme]}
+              nodeStrokeWidth={0}
+              maskColor="var(--minimap-mask)"
+              // The frame is glass, drawn by the stylesheet.
+              bgColor="transparent"
+            />
+          </ReactFlow>
+        </DiagramDetailContext>
 
         {(layoutStatus === 'loading' || (layoutStatus === 'empty' && !nothingToShow)) && (
           <div className="graph-state" role="status">

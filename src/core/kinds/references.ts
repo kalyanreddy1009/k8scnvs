@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { explicitReference } from './shared'
-import { isRecord } from '../model'
+import { displayName, isEmptyLabelSelector, isRecord } from '../model'
 import { eligibleNodes, hasSchedulingRules } from './scheduling'
 import type { NormalizedResource } from '../model'
 import type { LabelSelector } from '../model'
@@ -172,8 +172,17 @@ export function gatewayRouteReferences(resource: NormalizedResource): ResourceRe
   return refs
 }
 
-export function networkPolicyReferences(resource: NormalizedResource): ResourceReference[] {
-  return selector('spec.podSelector', resource.spec.podSelector, resource.namespace)
+/** A NetworkPolicy with an empty podSelector applies to its whole Namespace, so it links to that Namespace when declared. */
+export function networkPolicyReferences(resource: NormalizedResource, allResources: NormalizedResource[] = []): ResourceReference[] {
+  const podSelector = resource.spec.podSelector
+  const namespaceDeclared = allResources.some((item) => item.kind === 'Namespace' && item.name === resource.namespace)
+  if (namespaceDeclared && isRecord(podSelector) && isEmptyLabelSelector(podSelector as LabelSelector)) {
+    return [explicitReference('spec.podSelector', 'v1', 'Namespace', resource.namespace, '', {
+      label: 'applies to all Pods in',
+      explanation: `NetworkPolicy "${displayName(resource)}" has an empty podSelector, so it applies to every Pod in Namespace "${resource.namespace}".`,
+    })]
+  }
+  return selector('spec.podSelector', podSelector, resource.namespace)
 }
 
 export function endpointSliceReferences(resource: NormalizedResource): ResourceReference[] {

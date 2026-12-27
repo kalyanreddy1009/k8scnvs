@@ -124,6 +124,18 @@ describe('desired versus observed drift', () => {
     expect(JSON.stringify(result.summary)).not.toContain('observed-value')
   })
 
+  it('still sees a change in a ConfigMap entry that is hidden everywhere else', () => {
+    const embedded = (value: string) => `kind: Secret\nstringData:\n  password: ${value}\n`
+    const configMap = (value: string) => ({ metadata: { name: 'bundle', namespace: 'default' }, data: { 'secret.yaml': embedded(value) } })
+    const desired = analyzeManifest(JSON.stringify({ apiVersion: 'v1', kind: 'ConfigMap', ...configMap('fake-one') }))
+    const compare = (value: string) => buildDriftComparison(desired, [observed('ConfigMap', 'bundle', { apiVersion: 'v1', kind: 'ConfigMap', ...configMap(value) })], { now })
+
+    expect(compare('fake-one').entries[0]).toMatchObject({ status: 'matching', changedPaths: [] })
+    const changed = compare('fake-two')
+    expect(changed.entries[0]).toMatchObject({ status: 'modified', changedPaths: ['data.secret.yaml'] })
+    expect(JSON.stringify(changed)).not.toMatch(/fake-(one|two)/)
+  })
+
   it('treats unexplained observed-only fields as unknown, never modified drift', () => {
     const desired = analyzeManifest(deployment(1))
     const actual = observed('Deployment', 'web', {

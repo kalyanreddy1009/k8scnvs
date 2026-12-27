@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ValidateFunction } from 'ajv'
-import { isNode, LineCounter, parseAllDocuments } from 'yaml'
+import { isNode, LineCounter } from 'yaml'
+import { parseYamlDocuments } from '../core/yamlDocuments'
 import type { Document } from 'yaml'
 import type { Diagnostic } from '../core'
 
@@ -180,7 +181,7 @@ export async function validateManifestSchemas(
   loadValidatorFn: ValidatorLoader = loadCompiledValidator,
 ): Promise<Diagnostic[]> {
   const lineCounter = new LineCounter()
-  const documents = parseAllDocuments(source, {
+  const documents = parseYamlDocuments(source, {
     version: '1.2', merge: true, lineCounter, prettyErrors: false,
   })
   const jobs: Array<Promise<Diagnostic[]>> = []
@@ -275,7 +276,7 @@ export interface SchemaCompletion {
 }
 
 export async function schemaCompletions(source: string, offset: number): Promise<SchemaCompletion[]> {
-  const documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
+  const documents = parseYamlDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
   const document = documents.find((candidate) => {
     const range = candidate.contents?.range
     return range && offset >= range[0] && offset <= range[2]
@@ -306,7 +307,7 @@ export async function schemaCompletions(source: string, offset: number): Promise
 }
 
 export function formatManifest(source: string): string {
-  const documents = parseAllDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
+  const documents = parseYamlDocuments(source, { version: '1.2', merge: true, prettyErrors: false })
   if (documents.some((document) => document.errors.length > 0)) {
     throw new Error('Cannot format invalid YAML; fix syntax errors first.')
   }

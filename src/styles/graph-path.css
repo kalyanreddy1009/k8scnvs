@@ -1,0 +1,102 @@
+/* A chosen card's path: the rest of the diagram steps back, and light runs along its links in order. */
+.graph-canvas .react-flow__node,
+.graph-canvas .react-flow__edge {
+  transition: opacity 220ms ease-out;
+}
+
+.graph-canvas.has-path .react-flow__node:not(.on-path) {
+  opacity: 0.34;
+}
+
+.graph-canvas.has-path .react-flow__edge:not(.on-path),
+.graph-canvas.has-path .resource-edge-label:not(.on-path) {
+  opacity: 0.18;
+}
+
+/* A stepped-back card that is hovered or focused comes forward, so it can still be reached. */
+.graph-canvas.has-path .react-flow__node:not(.on-path):hover,
+.graph-canvas.has-path .react-flow__node:not(.on-path):focus-visible {
+  opacity: 1;
+}
+
+/* Links keep their dashes, which say what kind of link they are. Unresolved links keep their error colour. */
+.react-flow__edge.on-path .resource-edge {
+  stroke-width: 2;
+}
+
+.react-flow__edge.on-path .resource-edge:not(.unresolved) {
+  stroke: var(--selection);
+}
+
+/* Moving light: it runs three times after a choice, then rests invisible. */
+.edge-flow {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.14 2;
+  opacity: 0;
+  pointer-events: none;
+  animation: edge-flow 1500ms cubic-bezier(0.4, 0, 0.2, 1) backwards 3;
+  animation-delay: calc(var(--path-order) * 260ms);
+}
+
+@keyframes edge-flow {
+  0% {
+    stroke-dashoffset: 0.14;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -1.1;
+    opacity: 0;
+  }
+}
+
+/* The caption sits in the legend's place, on one line. Its panel is the legend's glass. */
+.path-caption {
+  min-width: 0;
+  max-width: min(560px, 60cqw);
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.path-caption-chosen {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.path-caption svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-canvas .react-flow__node,
+  .graph-canvas .react-flow__edge {
+    transition: none;
+  }
+
+  .edge-flow {
+    display: none;
+  }
+}
+
+/* Stepped-back parts stay readable enough to follow the path. */
+@media (prefers-contrast: more) {
+  .graph-canvas.has-path .react-flow__node:not(.on-path) {
+    opacity: 0.6;
+  }
+
+  .graph-canvas.has-path .react-flow__edge:not(.on-path),
+  .graph-canvas.has-path .resource-edge-label:not(.on-path) {
+    opacity: 0.5;
+  }
+}

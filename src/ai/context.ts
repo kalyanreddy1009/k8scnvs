@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { parseAllDocuments } from 'yaml'
+import { parseYamlDocuments } from '../core/yamlDocuments'
 import { ClusterError } from '../cluster/types'
 import { isRecord, resourceScope } from '../core/model'
 import { redactResource } from '../core/redaction'
@@ -111,7 +111,7 @@ function hasManifestHint(value: string): boolean {
 
 function parseManifestCandidate(value: string): boolean {
   try {
-    const documents = parseAllDocuments(value, { prettyErrors: false })
+    const documents = parseYamlDocuments(value, { prettyErrors: false })
     if (documents.some((document) => document.errors.length > 0)) return hasManifestHint(value)
     return documents.some((document) => containsManifest(document.toJS({ maxAliasCount: 20 })))
   } catch {

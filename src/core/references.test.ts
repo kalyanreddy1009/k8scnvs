@@ -269,3 +269,52 @@ describe('workload expansion and scheduling', () => {
     expect(noNodes.diagnostics.some((diagnostic) => diagnostic.message.includes('no declared eligible Nodes'))).toBe(true)
   })
 })
+
+describe('selectors that match no drawn Pod', () => {
+  it('adds nothing for an empty podSelector, which selects every Pod in the namespace', () => {
+    const result = analyze([
+      { apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: { name: 'open', namespace: 'web' }, spec: { podSelector: {} } },
+    ])
+
+    expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('not found in this project'))).toBe(false)
+  })
+
+  it('links an empty podSelector to its declared Namespace instead of to every Pod', () => {
+    const result = analyze([
+      { apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'web' } },
+      { apiVersion: 'v1', kind: 'Pod', metadata: { name: 'app', namespace: 'web', labels: { app: 'x' } }, spec: { containers: [{ name: 'c', image: 'nginx' }] } },
+      { apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: { name: 'open', namespace: 'web' }, spec: { podSelector: {} } },
+    ])
+    const edge = result.graph.edges.find((candidate) => candidate.label === 'applies to all Pods in')
+
+    expect(edge?.explanation).toBe('NetworkPolicy "web/open" has an empty podSelector, so it applies to every Pod in Namespace "web".')
+    expect(result.graph.nodes.find((node) => node.id === edge?.target)?.kind).toBe('Namespace')
+    expect(result.graph.edges.filter((candidate) => candidate.source === edge?.source && candidate.type === 'selector')).toEqual([])
+  })
+
+  it('adds nothing when a DaemonSet with no declared Nodes has Pod labels that match the selector', () => {
+    const result = analyze([
+      { apiVersion: 'apps/v1', kind: 'DaemonSet', metadata: { name: 'agent', namespace: 'kube-system' }, spec: {
+        selector: { matchLabels: { app: 'agent' } },
+        template: { metadata: { labels: { app: 'agent' } }, spec: { containers: [{ name: 'a', image: 'agent' }] } },
+      } },
+      { apiVersion: 'networking.k8s.io/v1', kind: 'NetworkPolicy', metadata: { name: 'agent', namespace: 'kube-system' }, spec: {
+        podSelector: { matchLabels: { app: 'agent' } },
+      } },
+    ])
+
+    expect(result.diagnostics.some((diagnostic) => diagnostic.message.includes('not found in this project'))).toBe(false)
+  })
+})
+
+describe('named selector references', () => {
+  it('keeps the selector type when the target is named, and the Service it selects is drawn', () => {
+    const result = analyze([
+      { apiVersion: 'monitoring.coreos.com/v1', kind: 'ServiceMonitor', metadata: { name: 'web', namespace: 'default' }, spec: { selector: { matchLabels: { app: 'api' } } } },
+      { apiVersion: 'v1', kind: 'Service', metadata: { name: 'api', labels: { app: 'api' } }, spec: { ports: [{ port: 80 }] } },
+    ])
+    const edge = result.graph.edges.find((candidate) => candidate.label === 'monitors')
+    expect(edge?.type).toBe('selector')
+    expect(result.graph.nodes.find((node) => node.id === edge?.target)?.kind).toBe('Service')
+  })
+})

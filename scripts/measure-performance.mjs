@@ -18,6 +18,7 @@ const assertTargets = process.argv.includes('--assert-targets')
 const captureProfile = process.argv.includes('--profile')
 const production = process.argv.includes('--production')
 const port = 5183
+const SETTLE_MS = 1500
 const origin = `http://127.0.0.1:${port}`
 
 function makeSource(count) {
@@ -129,7 +130,10 @@ try {
   const pageErrors = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   // A new visitor would be sent to the welcome page.
-  await page.addInitScript(() => localStorage.setItem('k8scnvs-welcomed', '1'))
+  await page.addInitScript(() => {
+    localStorage.setItem('k8scnvs-welcomed', '1')
+    localStorage.setItem('k8scnvs-guide', '{"done":[],"hidden":true}')
+  })
   await page.goto(origin)
   await page.locator('.monaco-editor textarea').waitFor()
   await page.waitForFunction(
@@ -216,21 +220,24 @@ try {
   await page.getByLabel('Choose a YAML manifest to import').setInputFiles({
     name: 'benchmark.yaml', mimeType: 'application/yaml', buffer: Buffer.from(source),
   })
-  await page.waitForFunction(
-    () => document.querySelectorAll('.react-flow__node').length === 500 && !document.querySelector('.graph-state'),
-    null,
-    { timeout: 120000 },
-  )
-  await page.evaluate(() => new Promise((resolveFrame) => {
-    requestAnimationFrame(() => requestAnimationFrame(resolveFrame))
-  }))
+  // A diagram this large draws only the cards in view, so completion means that every card has its position.
+  await page.waitForFunction(async ({ modulePath, useGlobal }) => {
+    const { useWorkspaceStore } = useGlobal ? globalThis.k8scnvs : await import(modulePath)
+    const { layout, currentAnalysis } = useWorkspaceStore.getState()
+    return currentAnalysis?.graph.nodes.length === 500 && Object.keys(layout).length === 500
+      && document.querySelector('.react-flow__node') !== null && !document.querySelector('.graph-state')
+  }, { modulePath: modules.store, useGlobal: production }, { timeout: 60000 })
+  const wallTimeMs = Date.now() - renderStarted
+  // Tasks that follow the layout, such as drawing and saving, count as well.
+  await page.waitForTimeout(SETTLE_MS)
   const renderMeasurement = await page.evaluate(() => {
     window.__longTaskObserver.disconnect()
     return { durations: window.__longTasks, details: window.__longTaskDetails }
   })
   const renderLongTasks = renderMeasurement.durations
   const cpuProfile = profiler ? await profiler.send('Profiler.stop') : null
-  assert.equal(await page.locator('.react-flow__node').count(), 500)
+  const drawnCards = await page.locator('.react-flow__node').count()
+  assert(drawnCards > 0 && drawnCards <= 500, `Expected some of the 500 cards in view, found ${drawnCards}`)
   assert.deepEqual(pageErrors, [])
 
   const allLongTasks = [...analysis.longTasks, ...workerAnalysis.longTasks, ...renderLongTasks]
@@ -250,9 +257,9 @@ try {
       server: production
         ? 'Production build served by Vite preview, fresh headless Chromium page, 1280x900 viewport'
         : 'Vite development server, fresh headless Chromium page, 1280x900 viewport',
-      workload: '500 valid core/v1 Pods in five 100-item List documents, exactly 500 rendered graph nodes',
+      workload: '500 valid core/v1 Pods in five 100-item List documents, exactly 500 graph nodes',
       analysis: 'One warmup plus seven synchronous analyzeManifest runs in the browser, then one warmup plus seven AnalysisWorkerClient round trips without schemas; PerformanceObserver longtask entries collected',
-      rendering: 'Real file-input import; wait for 500 React Flow nodes and layout completion; PerformanceObserver longtask entries collected',
+      rendering: `Real file-input import; wait until all 500 nodes have a position and the cards in view are drawn; PerformanceObserver longtask entries collected until ${SETTLE_MS} ms later`,
       bundle: 'Production dist JavaScript measured as raw bytes and zlib gzip level 9; initial scripts identified from dist/index.html',
       note: 'Baseline collection records misses; it does not assert or alter the performance targets.',
     },
@@ -269,7 +276,8 @@ try {
     },
     importAndLayout: {
       startedAt: importStartedAt,
-      wallTimeMs: Date.now() - renderStarted,
+      wallTimeMs,
+      drawnCards,
       longTasksMs: renderLongTasks,
       longTaskDetails: renderMeasurement.details,
       longTasksOver100Ms: renderLongTasks.filter((duration) => duration > 100).length,

@@ -8,16 +8,16 @@
 /* The mask and blend sit on each still: on the box they would stop the light theme blending with the canvas. */
 .canvas-atmosphere .film-plate {
   opacity: 0;
-  mask-image: radial-gradient(ellipse 80% 90% at 50% 20%, #000 30%, transparent 100%);
+  mask-image: linear-gradient(#000 35%, transparent 96%);
   transition: opacity 900ms ease;
 }
 
 .canvas-atmosphere[data-weather="calm"] .weather-calm {
-  opacity: 0.11;
+  opacity: 0.25;
 }
 
 .canvas-atmosphere[data-weather="fault"] .weather-fault {
-  opacity: 0.17;
+  opacity: 0.24;
 }
 
 /* The red still is added with the first error, and fades in like any later one. */

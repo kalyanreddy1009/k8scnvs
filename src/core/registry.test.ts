@@ -2,6 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import { getKindModule, kindRegistry } from './registry'
 import { validateManifestSchemas } from '../schema/schema'
+import { fleetKinds } from './kinds/platform/fleet'
+import { argocdKinds } from './kinds/platform/argocd'
+import { clusterApiKinds } from './kinds/platform/clusterApi'
+import { fluxKinds } from './kinds/platform/flux'
+import { prometheusKinds } from './kinds/platform/prometheus'
+import { istioKinds } from './kinds/platform/istio'
+import { addonKinds } from './kinds/platform/addons'
 
 const required = [
   'apps/Deployment', 'apps/ReplicaSet', 'apps/StatefulSet', 'apps/DaemonSet', 'batch/Job', 'batch/CronJob',
@@ -18,6 +25,8 @@ const required = [
   'gateway.networking.k8s.io/TLSRoute', 'gateway.networking.k8s.io/UDPRoute',
   'gateway.networking.k8s.io/ReferenceGrant',
 ]
+
+const platform = [fleetKinds, argocdKinds, clusterApiKinds, fluxKinds, prometheusKinds, istioKinds, addonKinds].flat()
 
 describe('kind registry', () => {
   it.each(required)('has a kind module with summary, references, and explanation for %s', (key) => {
@@ -49,7 +58,15 @@ describe('kind registry', () => {
       if (noSchema.has(key)) expect(module?.schema, key).toBeUndefined()
       else expect(module?.schema, key).toMatch(/\.json$/)
     }
-    expect(kindRegistry.size).toBe(required.length)
+    // A kind registered twice would take the place of another without a word.
+    expect(kindRegistry.size).toBe(required.length + platform.length)
+  })
+
+  it.each(platform)('explains %s and says that its fields are not checked', (key, module) => {
+    expect(kindRegistry.get(key)).toBe(module)
+    expect(module.schema).toBeUndefined()
+    expect(module.summary.length).toBeGreaterThan(0)
+    expect(module.explanation).toMatch(/does not check its fields/)
   })
 })
 

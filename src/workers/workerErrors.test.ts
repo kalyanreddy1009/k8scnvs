@@ -65,26 +65,25 @@ describe('worker error reporting', () => {
     await expect(pending).resolves.toEqual([])
   })
 
-  it('stops a worker that is still analysing, but reuses one that only waits for schemas', async () => {
+  it('keeps a busy worker for the next job, and answers only the newest job', async () => {
     vi.stubGlobal('Worker', FailingWorker)
     const client = new AnalysisWorkerClient()
     const first = expect(client.analyze([], undefined, true, vi.fn())).rejects.toThrow('superseded')
-    const second = expect(client.analyze([], undefined, true, vi.fn())).rejects.toThrow('superseded')
-    expect(FailingWorker.instances.map((worker) => worker.terminated)).toEqual([true, false])
-
-    const worker = FailingWorker.instances[1]!
-    worker.answer({ id: 2, analysis: { valid: true } })
     const onAnalysis = vi.fn()
-    const third = client.analyze([], undefined, true, onAnalysis)
-    expect(FailingWorker.instances).toHaveLength(2)
+    const second = client.analyze([], undefined, true, onAnalysis)
+    expect(FailingWorker.instances).toHaveLength(1)
+    expect(FailingWorker.instances[0]!.terminated).toBe(false)
 
-    // The late schema results of the second job must not settle the third.
-    worker.answer({ id: 2, schemaDiagnostics: ['late'] })
-    worker.answer({ id: 3, analysis: { valid: true } })
-    worker.answer({ id: 3, schemaDiagnostics: [] })
-    await expect(third).resolves.toEqual([])
+    // The superseded job's late answers must not reach the newest job.
+    const worker = FailingWorker.instances[0]!
+    worker.answer({ id: 1, analysis: { valid: false } })
+    worker.answer({ id: 2, started: true })
+    worker.answer({ id: 2, analysis: { valid: true } })
     expect(onAnalysis).toHaveBeenCalledTimes(1)
-    await Promise.all([first, second])
+    expect(onAnalysis).toHaveBeenCalledWith({ valid: true })
+    worker.answer({ id: 2, schemaDiagnostics: [] })
+    await expect(second).resolves.toEqual([])
+    await first
   })
 
   it('falls back from layout worker errors without leaking an unhandled ErrorEvent', async () => {

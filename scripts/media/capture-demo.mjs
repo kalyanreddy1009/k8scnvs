@@ -2,8 +2,11 @@
 // Records the real k8scnvs app into APNG demos and PNG screenshots under docs/media.
 // Usage: node scripts/media/capture-demo.mjs [--no-build] [--cluster] [--only=name,name]
 // --cluster also records the cluster, watch and AI-consent media against a temporary kind cluster (needs Docker).
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { stringify } from 'yaml'
 import {
   OUT, ensureBuild, importFile, launch, nav, openApp, record, shot, startHelperDev, startPreview, waitGraphReady,
 } from './capture-lib.mjs'
@@ -11,6 +14,9 @@ import {
 const MISMATCH = 'testdata/selector-mismatch.yaml'
 const FOLDER = 'testdata/folder'
 const HELM_CHART = 'testdata/render/helm/storefront'
+const REGIONS = ['eu-west', 'us-east']
+const TEAMS = ['accounts', 'billing', 'catalog', 'checkout', 'delivery', 'identity', 'inventory', 'orders', 'payments', 'pricing', 'reviews', 'search']
+const APPS = ['api', 'web', 'worker']
 const only = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean)
 const withCluster = process.argv.includes('--cluster')
 const wanted = (name) => only.length === 0 || only.includes(name)
@@ -59,6 +65,40 @@ async function openHelmRender(page) {
   await sleep(600)
 }
 
+/** One app: a Deployment that reads a ConfigMap, behind a Service. */
+function appManifests(namespace, name) {
+  const labels = { app: name }
+  const metadata = { name, namespace, labels }
+  const container = { name, image: 'nginx:1.27.3-alpine', ports: [{ containerPort: 80 }], envFrom: [{ configMapRef: { name } }] }
+  return [
+    { apiVersion: 'v1', kind: 'ConfigMap', metadata, data: { LOG_LEVEL: 'info' } },
+    {
+      apiVersion: 'apps/v1', kind: 'Deployment', metadata,
+      spec: { replicas: 2, selector: { matchLabels: labels }, template: { metadata: { labels }, spec: { containers: [container] } } },
+    },
+    { apiVersion: 'v1', kind: 'Service', metadata, spec: { selector: labels, ports: [{ port: 80 }] } },
+  ]
+}
+
+/** Imports two regions with twelve teams each, enough for the project map. */
+async function importFleet(page) {
+  const temporary = await mkdtemp(join(tmpdir(), 'k8scnvs-'))
+  // The folder's name shows in the recording.
+  const folder = join(temporary, 'fleet')
+  try {
+    for (const region of REGIONS) {
+      await mkdir(join(folder, region), { recursive: true })
+      for (const team of TEAMS) {
+        const documents = APPS.flatMap((app) => appManifests(`${team}-${region}`, `${team}-${app}`))
+        await writeFile(join(folder, region, `${team}.yaml`), documents.map((entry) => stringify(entry, { aliasDuplicateObjects: false })).join('---\n'))
+      }
+    }
+    await page.getByLabel('Choose a folder to import').setInputFiles(folder)
+    await page.locator('.map-place').first().waitFor({ timeout: 30000 })
+  } finally { await rm(temporary, { recursive: true, force: true }) }
+  await sleep(800)
+}
+
 const VIEWS = ['network', 'workload', 'namespace', 'application']
 
 const recordings = {
@@ -72,6 +112,10 @@ const recordings = {
       await page.keyboard.press('Escape')
       await repairSelector(page)
       await sleep(1500)
+      // The repaired Service now leads to its Pods, and choosing it lights that path.
+      await page.locator('[data-id="/Service/boutique/storefront"]').click()
+      await sleep(3600)
+      await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Switch to light theme' }).click()
       await sleep(1500)
       await page.getByRole('button', { name: 'Switch to dark theme' }).click()
@@ -104,6 +148,27 @@ const recordings = {
         await sleep(600)
       }
     }, { holdMs: 1200 }))
+  },
+  async 'demo-scale'(browser) {
+    await withApp(browser, 'dark', (page) => record(page, 'demo-scale', async () => {
+      await sleep(600)
+      await importFleet(page)
+      await sleep(1600)
+      await page.locator('.map-place[data-namespace="payments-eu-west"]').click()
+      await waitGraphReady(page)
+      await sleep(1200)
+      await page.locator('[data-id="/Service/payments-eu-west/payments-api"]').click()
+      await sleep(3600)
+    }))
+  },
+  async 'demo-simulation'(browser) {
+    await withApp(browser, 'dark', (page) => record(page, 'demo-simulation', async () => {
+      await sleep(600)
+      await nav(page, 'Simulation Lab')
+      await page.getByLabel('Desired replicas').fill('5')
+      await page.locator('.simulation-steps > li:last-child.active').waitFor({ timeout: 30000 })
+      await sleep(1500)
+    }))
   },
   async 'demo-theme'(browser) {
     await withApp(browser, 'dark', (page) => record(page, 'demo-theme', async () => {

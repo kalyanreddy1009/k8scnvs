@@ -25,7 +25,7 @@ for (const theme of ['dark', 'light'] as const) {
       { label: 'Configuration errors', text: 'configuration review finds' },
     ] as const
     for (const scenario of scenarios) {
-      await page.getByLabel('Scenario').selectOption({ label: scenario.label })
+      await page.getByRole('radio', { name: scenario.label, exact: true }).check()
       await expect(page.locator('.simulation-explanation h2')).toContainText(scenario.text)
       await expect(page.locator('.simulation-badge')).toHaveText('Simulated')
       await expect(page.locator('.simulation-graph h3')).toHaveText('Simulated graph')
@@ -46,3 +46,34 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.locator('.lab-notice')).toContainText('Current YAML is invalid or stale')
   })
 }
+
+test('simulation steps play on the stage, pause, and light the cards they are about', async ({ page }) => {
+  test.setTimeout(120000)
+  await openApp(page, 'dark')
+  await replaceInEditor(page, 'replicas: 3', 'replicas: 5')
+  await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
+  await page.getByLabel('Desired replicas').fill('6')
+  const current = page.locator('.simulation-steps li[aria-current="step"]')
+
+  await expect(current).toContainText('Step 1')
+  await expect(current).toContainText('Step 2', { timeout: 6000 })
+
+  await page.getByRole('button', { name: 'Pause steps' }).click()
+  await page.waitForTimeout(3500)
+  await expect(current).toContainText('Step 2')
+
+  await page.locator('.simulation-steps > li').nth(2).getByRole('button').click()
+  await expect(page.locator('.has-focus .react-flow__node.in-focus').first()).toBeVisible()
+  await expect(current).toContainText('Step 3')
+})
+
+test('arrow keys move between the scenario choices', async ({ page }) => {
+  await openApp(page, 'light')
+  await page.getByRole('button', { name: 'Simulation Lab', exact: true }).click()
+  await page.getByRole('radio', { name: 'Replica scaling', exact: true }).focus()
+
+  await page.keyboard.press('ArrowRight')
+
+  await expect(page.getByRole('radio', { name: 'Pod failure', exact: true })).toBeChecked()
+  await expect(page.locator('.simulation-badge')).toHaveText('Simulated')
+})

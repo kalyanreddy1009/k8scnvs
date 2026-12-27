@@ -27,6 +27,9 @@ This page lists what k8scnvs does today, grouped by area. Each line states the c
 - What an edit changed appears in the status bar at the bottom of the page, and it can be dismissed.
 - New cards rise once and new links draw once when an edit adds them. While the project has errors, the canvas shows a faint red haze, and the Diagnostics bar lists the errors.
 
+- Studio guide: four first-run steps (edit, path, simulate, import). It can be hidden, and **Show the guide** in the command palette brings it back.
+- Resource list: above 200 resources it groups by namespace. Groups start closed, and a search shows at most 200 rows.
+
 ## Editing and validation
 
 - Monaco YAML editor with syntax markers, Find and Replace, and completion and formatting for bundled schemas. It loads lazily.
@@ -39,7 +42,7 @@ This page lists what k8scnvs does today, grouped by area. Each line states the c
 
 ## Graph and views
 
-- Declared resources and expected children: Deployment to ReplicaSet to Pod, shown as dashed expected nodes. Pods over 10 per ReplicaSet collapse into an expandable group. A global cap of 500 expected nodes applies, with a cap of 100 per Deployment. **Limit:** these are expected, not observed.
+- Declared resources and expected children: Deployment to ReplicaSet to Pod, shown as dashed expected nodes. Expected Pods above the group threshold (10, or 1 above 150 expected Pods) collapse into an expandable group. A global cap of 5,000 expected nodes applies, with a cap of 500 Pods per workload. **Limit:** these are expected, not observed.
 - Resource cards show the kind, name, namespace, replica count, containers with their images, and a category-coloured icon. Expected resources have a dashed border, observed resources a dotted border, and missing targets a red dashed border.
 - Relationships from selectors, owner and reference fields, Pod templates, and namespace scoping. Pod templates of Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs and CronJobs add references to ConfigMaps, Secrets, PersistentVolumeClaims and ServiceAccounts, including projected volumes. A StatefulSet `serviceName` is linked when that Service exists. A missing target gets a warning that says `not found in this project`. A reference marked `optional: true` gets no warning. Name similarity is never used to match resources.
 - Selectorless and ExternalName Services, and scaled-to-zero workloads, get factual explanations instead of false no-match warnings.
@@ -47,6 +50,9 @@ This page lists what k8scnvs does today, grouped by area. Each line states the c
 - Seven views of one graph: Application, Network, Workload, Cluster, Storage, Security and Namespace. They share the same nodes and edges. Manual positions persist across views and reloads.
 - Namespace and Node boundaries, filters, search and relationship highlighting.
 - Dragging, Ctrl or Cmd multi-select, zoom, fit, minimap, and automatic layout. Existing positions survive ordinary edits.
+- Project map: above 200 resources in more than one namespace, the diagram opens on a map with one slab per namespace, grouped by folder. Open a namespace from its slab, or show everything at once.
+- Far view: below 42% zoom a card shows its icon and name in large type, and a link is one line. Above 150 cards only what is on screen is drawn.
+- Path: choosing a card lights what leads to it and what it needs, dims the rest, and a caption names the path. The light runs three times. It shows the direction of the relationship, not measured traffic, and it is off with reduced motion.
 - Performance: analysis of 500 Pods finishes within the 200 ms target in every recorded run. Import and layout does not meet the 85 ms margin in every run. See [Performance](PERFORMANCE.md). **Partial.**
 
 ## Inspector
@@ -81,6 +87,7 @@ This page lists what k8scnvs does today, grouped by area. Each line states the c
 - A before-and-after diagram shows added, removed, modified and unchanged resources. The text list is kept under "Resources and relationships as a list".
 - Simulations never change the source YAML, and never write to a project or cluster.
 - Invalid or stale input is blocked, not simulated.
+- Steps play one after another, and can be paused and stepped.
 - **Limit:** simulations use declared fields only. Live readiness, image pulls and scheduler decisions are not modelled.
 
 ## Helm and Kustomize
@@ -137,7 +144,7 @@ Requires the optional cluster helper (`npm run cluster:dev`). Ordinary `npm run 
 ## Security and privacy
 
 - No manifest, file, rendered output or cluster data is sent to a remote service. The app does not call a CDN at runtime. Monaco, schemas, workers and fonts are bundled locally.
-- YAML input is limited to 1 MiB and 200 documents per file. YAML aliases are limited to 100. Merge keys and aliases are rejected in rendered output.
+- YAML input is limited to 4 MiB and 1,000 documents per file. YAML aliases are limited to 100. Merge keys and aliases are rejected in rendered output.
 - Secrets are not saved in browser storage by default. Secret-containing files show a "Not saved" state. Opt-in persistence is explicit. Revoking it removes the stored Secret source.
 - Secret fields are redacted in the graph, the inspector, reports, change summaries and rendered output. Parser messages are redacted too.
 - **Limit:** redaction is a display guarantee, not encryption. Browser storage is not secure credential storage.

@@ -50,7 +50,7 @@ function redactResource(
 
 ### `parseManifest`
 
-Parses YAML 1.2 multi-document input, skips empty documents, normalizes valid resource mappings, and reports syntax/structural diagnostics. Limits are 1 MiB of UTF-8 input, 200 documents, and the YAML library's `maxAliasCount: 100` conversion guard.
+Parses YAML 1.2 multi-document input, skips empty documents, normalizes valid resource mappings, and reports syntax/structural diagnostics. Limits are 4 MiB of UTF-8 input, 1,000 documents, and the YAML library's `maxAliasCount: 100` conversion guard.
 
 Required identity fields are nonempty string `apiVersion`, nonempty string `kind`, and nonempty string `metadata.name` or `metadata.generateName`. `metadata.namespace`, when present, must be a string. `spec`, when present, must be a mapping. Resource identity is exactly API group + kind + namespace + name; API version and file path are excluded. Duplicate identities in one variant are errors naming both source locations. Different variants are independent.
 
@@ -225,7 +225,7 @@ interface LabelSelector {
 
 `ResourceNode.resourceId` links an expected node to the Deployment that implies it; `synthetic: true` marks that derived node. Current graph construction emits only `declared` and `expected` nodes and only `inferred` and `selector` relationships. It never emits observed state.
 
-ReplicaSets with more than 10 expected Pods are represented as one expandable `PodGroup`; `members` remain ordered from 1 through N. A 500-node global expected-node budget includes group members and a separate per-Deployment cap of 100. List items normalize independently with item source locations, and `generateName` produces a clearly labelled placeholder rather than a fabricated API-server name.
+Workloads with more expected Pods than the group threshold (10, or 1 when the project has more than 150 expected Pods) are represented as one expandable `PodGroup`; `members` remain ordered from 1 through N. A 5,000-node global expected-node budget includes group members and a separate per-workload cap of 500 Pods. List items normalize independently with item source locations, and `generateName` produces a clearly labelled placeholder rather than a fabricated API-server name.
 
 ## Example
 
@@ -267,7 +267,7 @@ The omitted Deployment replica count defaults to 1. This example is static analy
 
 ## Redaction guarantee and remaining raw-source risk
 
-For the implemented graph path, every `ResourceNode.raw` is sanitized before leaving `buildResourceGraph`, and the inspector applies `redactResource` again before displaying raw YAML. This covers Secret `data`/`stringData`, Secrets nested in List kinds, `kubectl.kubernetes.io/last-applied-configuration`, and other annotations that parse as embedded Kubernetes manifests. Parser and conversion error details are also sanitized when the input may contain Secrets. Tests cover nested cloning, non-mapping fields, idempotence, graph-wide absence of fixture values, inspector output, and hostile own `__proto__` keys.
+For the implemented graph path, every `ResourceNode.raw` is sanitized before leaving `buildResourceGraph`, and the inspector applies `redactResource` again before displaying raw YAML. This covers Secret `data`/`stringData`, Secrets nested in List kinds, `kubectl.kubernetes.io/last-applied-configuration`, other annotations that parse as embedded Kubernetes manifests, and ConfigMap `data` entries that may hold a Secret manifest. Such an entry is hidden as a whole and its key stays; the comparison with a cluster still names it when it differs. Parser and conversion error details are also sanitized when the input may contain Secrets. Tests cover nested cloning, non-mapping fields, idempotence, graph-wide absence of fixture values, inspector output, and hostile own `__proto__` keys.
 
 This is a bounded presentation-boundary guarantee, not a guarantee that Secret values are absent from process memory or every possible user-controlled string. `NormalizedResource.raw` intentionally remains unredacted, and the editor/download operate on the original source. Do not use this API as encryption, secure credential storage, or a general secret-scanning boundary.
 
@@ -289,7 +289,7 @@ A `StoredProject` uses `schemaVersion: 2` and contains `id`, `name`, `revision`,
 
 `saveProject` compares the stored revision inside a read/write transaction and rejects stale writers with `ProjectPersistenceError.kind === 'conflict'`. Other kinds are `unavailable`, `quota`, `blocked`, and `unknown`. Secret source is reclassified and sanitized immediately before every write. Without opt-in, Secret source and saved source are omitted while other files still persist; revocation removes previously stored Secret source. Version 1 migrations create a readable JSON record in `migrationBackups` before upgrading.
 
-`src/persistence/secrets.ts` exports `sourceMayContainSecret(source: string): boolean`. It detects direct, List-nested, and embedded-annotation Secrets and conservatively classifies unparseable suspects. A linear hint guard avoids a second full YAML parse when no Secret marker exists. It is a persistence/export consent guard, not a general-purpose Secret scanner.
+`src/persistence/secrets.ts` exports `sourceMayContainSecret(source: string): boolean`. It detects direct and List-nested Secrets, and Secrets written as text in an annotation or in ConfigMap `data`, and conservatively classifies unparseable suspects. A linear hint guard avoids a second full YAML parse when no Secret marker exists. Texts found to hold no Secret are remembered, up to 32 MiB, so a save only checks what changed. Texts with a Secret are never kept; the document that plainly says `kind: Secret` is read first and settles the answer. One document over 2 MiB with a Secret hint counts as a Secret without being parsed. It is a persistence/export consent guard, not a general-purpose Secret scanner.
 
 ## Export API
 
@@ -320,7 +320,7 @@ readZipArchive(data: Uint8Array): Promise<ManifestSource[]>
 readFolderFiles(input: File[]): Promise<ManifestSource[]>
 ```
 
-Both return exact source text with validated relative paths or reject the whole import. ZIP checks run during streamed decompression using actual bytes: at most 200 entries, 1 MiB per YAML file, 8 MiB total output, 200:1 ratio, 10 path segments, and 10 MiB compressed input. Traversal, absolute/drive paths, duplicate paths, invalid UTF-8, and excessive nesting are errors. Non-YAML entries are skipped without decompression.
+Both return exact source text with validated relative paths or reject the whole import. ZIP checks run during streamed decompression using actual bytes: at most 500 entries, 4 MiB per YAML file, 16 MiB total output, 200:1 ratio, 10 path segments, and 10 MiB compressed input. Traversal, absolute/drive paths, duplicate paths, invalid UTF-8, and excessive nesting are errors. Non-YAML entries are skipped without decompression.
 
 ## Schema API
 
@@ -336,7 +336,7 @@ Validation and completion load the pinned v1.34.12 schema of a resource when it 
 
 ## Worker clients
 
-`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas, onAnalysis)` hands the core analysis to `onAnalysis` as soon as it is ready and resolves with the schema diagnostics, which may first have to load. `cancel()` drops a superseded job; it terminates the worker only while that job is still being analysed, and keeps one that only waits for schemas; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions. Worker `ErrorEvent`s are consumed after recovery so Vite does not report them as unhandled; Monaco's raw worker event has the same bounded handling.
+`AnalysisWorkerClient.analyze(files, previousAnalysis, includeSchemas, onAnalysis)` hands the core analysis to `onAnalysis` as soon as it is ready and resolves with the schema diagnostics, which may first have to load. `cancel()` drops a superseded job; it keeps a worker that has loaded, so the files it remembers are not lost; `dispose()` also terminates an idle worker. `runLayout(input)` returns `{ promise, cancel }` for ELK layout. The analysis worker keeps the parsed result of every file (`src/workers/parseCache.ts`), so an edit parses only the file that changed. A worker that has not started a new job within five seconds is stuck in an older one, so it is replaced once and the job is sent again. Both paths have main-thread fallbacks for unavailable/offline workers, and all result handlers ignore obsolete versions. Worker `ErrorEvent`s are consumed after recovery so Vite does not report them as unhandled; Monaco's raw worker event has the same bounded handling.
 
 ## Rendering client and comparison API
 

@@ -5,7 +5,10 @@ import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow } from '@
 import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import { ResourceCard } from './ResourceCard'
+import { ComparisonEdgeView } from './ComparisonEdgeView'
+import type { ComparisonEdge } from './ComparisonEdgeView'
 import { arrivals } from './graphArrivals'
+import { MINIMAP_MIN_CARDS, edgeLabelSlots } from './graphUtils'
 import { useExpiry } from './useGraphArrivals'
 import { useStaticLayout } from './useStaticLayout'
 import { useWorkspaceStore } from '../store/workspace'
@@ -31,6 +34,12 @@ function DiffNodeView({ data }: NodeProps<DiffNode>) {
 
 const edgeColors: Partial<Record<RenderNodeStatus, string>> = { added: 'var(--added)', removed: 'var(--error)' }
 const nodeTypes = { 'render-diff': DiffNodeView }
+const edgeTypes = { comparison: ComparisonEdgeView }
+
+type Relationship = RenderComparison['edges'][number] & { label?: string }
+
+/** The words a link shows: the caller's label, else the relationship's own label, else its type. */
+const linkText = ({ relationship, label }: Relationship) => label ?? relationship.label ?? relationship.type
 
 type Item = RenderComparison['nodes'][number] & { note?: string }
 
@@ -77,11 +86,15 @@ function useResultMotion(comparison: string, items: Item[], isPlaced: boolean) {
   }, [state.batches])
 }
 
-export function ComparisonCanvas({ nodes: items, edges: relationships, theme, label }: {
+const NO_FOCUS: readonly string[] = []
+
+export function ComparisonCanvas({ nodes: items, edges: relationships, theme, label, focus = NO_FOCUS }: {
   nodes: Array<RenderComparison['nodes'][number] & { note?: string }>
   edges: Array<RenderComparison['edges'][number] & { label?: string }>
   theme: 'dark' | 'light'
   label: string
+  /** Cards the reader is looking at; the rest are dimmed. Empty means nothing is singled out. */
+  focus?: readonly string[]
 }) {
   const [flow, setFlow] = useState<ReactFlowInstance<DiffNode, Edge> | null>(null)
   const resources = useMemo(() => items.map(({ resource }) => resource), [items])
@@ -97,41 +110,59 @@ export function ComparisonCanvas({ nodes: items, edges: relationships, theme, la
     return () => cancelAnimationFrame(frame)
   }, [flow, positions])
 
-  const nodes = useMemo<DiffNode[]>(() => items.map(({ resource, status, note }) => ({
-    id: resource.id,
-    type: 'render-diff',
-    position: positions?.[resource.id] ?? { x: 0, y: 0 },
-    hidden: !positions?.[resource.id],
-    data: { resource, status, note },
-    width: NODE_WIDTH,
-    height: nodeHeight(resource),
-    style: { width: NODE_WIDTH, height: nodeHeight(resource) },
-    draggable: false,
-    connectable: false,
-    ...(motion.added.has(resource.id) && {
-      className: 'arriving',
-      style: { width: NODE_WIDTH, height: nodeHeight(resource), '--order': motion.added.get(resource.id) } as CSSProperties,
-    }),
-    ...(motion.removed.has(resource.id) && { className: 'leaving' }),
-  })), [items, positions, motion])
-  const edges = useMemo<Edge[]>(() => relationships.map(({ relationship, status, label: edgeLabel }) => ({
-    id: relationship.id,
-    type: 'smoothstep',
-    source: relationship.source,
-    target: relationship.target,
-    label: edgeLabel ?? relationship.label ?? relationship.type,
-    className: `render-diff-edge ${status}`,
-    markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: edgeColors[status] },
-  })), [relationships])
+  // Focus only changes classes, so it never triggers a new layout, fit or arrival.
+  const focused = useMemo(() => new Set(focus), [focus])
+  const hasFocus = focused.size > 0
+
+  const nodes = useMemo<DiffNode[]>(() => items.map(({ resource, status, note }) => {
+    const className = [
+      motion.added.has(resource.id) && 'arriving',
+      motion.removed.has(resource.id) && 'leaving',
+      focused.has(resource.id) && 'in-focus',
+    ].filter(Boolean).join(' ')
+    return {
+      id: resource.id,
+      type: 'render-diff',
+      position: positions?.[resource.id] ?? { x: 0, y: 0 },
+      hidden: !positions?.[resource.id],
+      data: { resource, status, note },
+      width: NODE_WIDTH,
+      height: nodeHeight(resource),
+      style: motion.added.has(resource.id)
+        ? { width: NODE_WIDTH, height: nodeHeight(resource), '--order': motion.added.get(resource.id) } as CSSProperties
+        : { width: NODE_WIDTH, height: nodeHeight(resource) },
+      draggable: false,
+      connectable: false,
+      ...(className && { className }),
+    }
+  }), [items, positions, motion, focused])
+  // Links that share a source and a label say it once, so the slots depend on the relationships alone.
+  const labelSlots = useMemo(() => edgeLabelSlots(relationships.map((item) => ({ ...item.relationship, label: linkText(item) }))), [relationships])
+  const edges = useMemo<ComparisonEdge[]>(() => relationships.map((item) => {
+    const { relationship, status } = item
+    const text = linkText(item)
+    const bothFocused = focused.has(relationship.source) && focused.has(relationship.target)
+    return {
+      id: relationship.id,
+      type: 'comparison',
+      source: relationship.source,
+      target: relationship.target,
+      ariaLabel: `${text}, ${status}`,
+      data: { label: text, status, labelSlot: labelSlots.get(relationship.id), inFocus: bothFocused },
+      className: `render-diff-edge ${status}${bothFocused ? ' in-focus' : ''}`,
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: edgeColors[status] },
+    }
+  }), [relationships, focused, labelSlots])
 
   return (
-    <div className={`render-diff-canvas ${theme}`} role="group" aria-label={label}>
+    <div className={`render-diff-canvas ${theme}${hasFocus ? ' has-focus' : ''}`} role="group" aria-label={label}>
       <ReactFlow
         // React Flow reserves Space for panning and cancels it page-wide, even while typing in the editor.
         panActivationKeyCode={null}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onInit={setFlow}
         fitView
         minZoom={0.15}
@@ -142,7 +173,7 @@ export function ComparisonCanvas({ nodes: items, edges: relationships, theme, la
         attributionPosition="bottom-left"
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-        <MiniMap pannable zoomable />
+        {nodes.length >= MINIMAP_MIN_CARDS && <MiniMap pannable zoomable />}
       </ReactFlow>
     </div>
   )

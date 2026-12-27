@@ -8,8 +8,10 @@ import { readFolderFiles, readZipArchive } from './archives'
 const deployment = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n'
 const service = 'apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n'
 
-function randomTextBytes(length: number): Uint8Array {
-  return randomBytes(length).map((byte) => 32 + (byte % 95))
+/** Runs of one letter: zipped about 25 times smaller, below the ratio that counts as a zip bomb. */
+function runsOfLetters(length: number): Uint8Array {
+  const letters = randomBytes(Math.ceil(length / 40))
+  return new Uint8Array(length).map((_, index) => 97 + (letters[Math.floor(index / 40)]! % 16))
 }
 
 describe('safe ZIP ingestion', () => {
@@ -38,7 +40,7 @@ describe('safe ZIP ingestion', () => {
   })
 
   it('rejects excessive entry counts', async () => {
-    const entries = Object.fromEntries(Array.from({ length: 201 }, (_, index) => [`${index}.yaml`, strToU8('')]))
+    const entries = Object.fromEntries(Array.from({ length: 501 }, (_, index) => [`${index}.yaml`, strToU8('')]))
     await expect(readZipArchive(zipSync(entries))).rejects.toThrow(/entry count/i)
   })
 
@@ -58,15 +60,16 @@ describe('safe ZIP ingestion', () => {
   }, 20000)
 
   it('rejects actual output over the individual size limit', async () => {
-    const archive = zipSync({ 'large.yaml': randomBytes(1024 * 1024 + 1) })
-    await expect(readZipArchive(archive)).rejects.toThrow(/individual.*size|1 MiB/i)
+    const archive = zipSync({ 'large.yaml': randomBytes(4 * 1024 * 1024 + 1) })
+    await expect(readZipArchive(archive)).rejects.toThrow(/individual.*size|4 MiB/i)
   })
 
   it('rejects actual aggregate output over the total size limit', async () => {
-    const entries = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [
-      `${index}.yaml`, randomTextBytes(900 * 1024),
+    const file = runsOfLetters(900 * 1024)
+    const entries = Object.fromEntries(Array.from({ length: 19 }, (_, index) => [
+      `${index}.yaml`, file,
     ]))
-    await expect(readZipArchive(zipSync(entries))).rejects.toThrow(/total.*size|8 MiB/i)
+    await expect(readZipArchive(zipSync(entries))).rejects.toThrow(/total uncompressed size exceeds 16 MiB/)
   }, 20000)
 })
 

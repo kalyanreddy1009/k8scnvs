@@ -3,7 +3,7 @@
 <title id="t">Divider</title>
 <desc id="d">A thin decorative gradient rule with a brief highlight that sweeps across once per loop.</desc>
 <defs>
-<linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#8fe6f2" stop-opacity="0"/><stop offset="0.5" stop-color="#8fe6f2" stop-opacity="0.9"/><stop offset="1" stop-color="#8fe6f2" stop-opacity="0"/></linearGradient>
+<linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#a9cbd8" stop-opacity="0"/><stop offset="0.5" stop-color="#a9cbd8" stop-opacity="0.9"/><stop offset="1" stop-color="#a9cbd8" stop-opacity="0"/></linearGradient>
 <linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#f3f1ec" stop-opacity="0"/><stop offset="0.5" stop-color="#f3f1ec" stop-opacity="0.85"/><stop offset="1" stop-color="#f3f1ec" stop-opacity="0"/></linearGradient>
 <style>
 text{font-family:Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;fill:#f3f1ec}

@@ -4,6 +4,7 @@ import { Background, BackgroundVariant, MarkerType, MiniMap, ReactFlow } from '@
 import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react'
 import { NODE_WIDTH, nodeHeight } from './layoutModel'
 import { ResourceCard } from './ResourceCard'
+import { MINIMAP_MIN_CARDS } from './graphUtils'
 import { categoryColors } from './resourceCategories'
 import { useStaticLayout } from './useStaticLayout'
 import type { ResourceGraph, ResourceNode } from '../core'
@@ -115,13 +116,15 @@ export function ObservedGraphCanvas({ graph, drift = null, theme, telemetryEdges
           attributionPosition="bottom-left"
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-          <MiniMap
-            className="graph-minimap"
-            pannable
-            zoomable
-            nodeColor={(node) => categoryColors[theme][(node as ObservedNode).data.resource.category]}
-            nodeStrokeWidth={0}
-          />
+          {nodes.length >= MINIMAP_MIN_CARDS && (
+            <MiniMap
+              className="graph-minimap"
+              pannable
+              zoomable
+              nodeColor={(node) => categoryColors[theme][(node as ObservedNode).data.resource.category]}
+              nodeStrokeWidth={0}
+            />
+          )}
         </ReactFlow>
       </div>
     </div>

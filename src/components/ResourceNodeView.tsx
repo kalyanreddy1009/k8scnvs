@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { memo } from 'react'
+import { memo, useContext } from 'react'
 import type { Node, NodeProps } from '@xyflow/react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ResourceNode } from '../core'
+import { FarCard } from './FarCard'
 import { ResourceCard } from './ResourceCard'
+import { DiagramDetailContext } from './diagramDetail'
 
 export interface ResourceNodeData extends Record<string, unknown> {
   resource: ResourceNode
@@ -14,10 +16,12 @@ export interface ResourceNodeData extends Record<string, unknown> {
 export type CanvasNode = Node<ResourceNodeData, 'resource'>
 
 export const ResourceNodeView = memo(function ResourceNodeView({ data, selected }: NodeProps<CanvasNode>) {
+  const detail = useContext(DiagramDetailContext)
   const { resource } = data
   const expanded = data.expanded ?? false
   const podCount = resource.memberCount ?? 0
   const Chevron = expanded ? ChevronDown : ChevronRight
+  if (detail === 'far') return <FarCard resource={resource} selected={selected} />
   return (
     <ResourceCard
       resource={resource}

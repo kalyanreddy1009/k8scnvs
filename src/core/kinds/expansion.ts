@@ -3,10 +3,9 @@ import { deploymentTemplate, displayName, isRecord } from '../model'
 import { matchesLabels, relationship } from '../relationships'
 import { redactResource } from '../redaction'
 import { eligibleNodes } from './scheduling'
+import { MAX_EXPECTED_PODS } from '../limits'
 import type { Diagnostic, NormalizedResource, ResourceNode } from '../model'
 import type { ResourceExpansion } from './shared'
-
-const MAX_PODS = 100
 
 export function replicaCount(resource: NormalizedResource, diagnostics: Diagnostic[]): number | undefined {
   const value = resource.spec.replicas
@@ -45,18 +44,21 @@ function expectedPod(resource: NormalizedResource, id: string, name: string): Re
   }
 }
 
+/** The warning that says fewer expected Pods are drawn than the workload declares. */
+function truncationDiagnostic(resource: NormalizedResource, expectation: string, rendered: number): Diagnostic {
+  return {
+    id: `pod-truncation-${resource.id}`,
+    severity: 'warning',
+    message: `${resource.kind} "${displayName(resource)}" ${expectation}; rendering ${rendered} expected Pods.`,
+    ...resource.source,
+    resourceId: resource.id,
+  }
+}
+
 export function podExpansion(resource: NormalizedResource, count: number, remainingBudget = Number.POSITIVE_INFINITY): ResourceExpansion {
   const diagnostics: Diagnostic[] = []
-  const rendered = Math.min(count, MAX_PODS, Math.max(0, remainingBudget))
-  if (count > rendered) {
-    diagnostics.push({
-      id: `pod-truncation-${resource.id}`,
-      severity: 'warning',
-      message: `${resource.kind} "${displayName(resource)}" declares ${count} replicas; rendering ${rendered} expected Pods.`,
-      ...resource.source,
-      resourceId: resource.id,
-    })
-  }
+  const rendered = Math.min(count, MAX_EXPECTED_PODS, Math.max(0, remainingBudget))
+  if (count > rendered) diagnostics.push(truncationDiagnostic(resource, `declares ${count} replicas`, rendered))
   const nodes = Array.from({ length: rendered }, (_, index) =>
     expectedPod(resource, `${resource.id}/expected-pod-${index + 1}`, `${resource.name} · expected Pod ${index + 1}`))
   return {
@@ -99,7 +101,7 @@ export function statefulSetExpansion(resource: NormalizedResource, count: number
   }
   const claims = (isRecord(resource.spec.volumeClaimTemplates) ? [] : Array.isArray(resource.spec.volumeClaimTemplates) ? resource.spec.volumeClaimTemplates : [])
     .filter((claim) => isRecord(claim) && isRecord(claim.metadata) && typeof claim.metadata.name === 'string')
-  base.truncated = Math.min(count, MAX_PODS) * (1 + claims.length) > budget
+  base.truncated = Math.min(count, MAX_EXPECTED_PODS) * (1 + claims.length) > budget
   const podCount = base.nodes.length
   for (let podIndex = 0; podIndex < podCount && base.nodes.length < budget; podIndex += 1) {
     const pod = base.nodes[podIndex]!
@@ -166,7 +168,9 @@ export function daemonSetExpansion(resource: NormalizedResource, allResources: N
       resourceId: resource.id,
     })
   }
-  const pods = nodes.map((node) =>
+  const rendered = Math.min(nodes.length, MAX_EXPECTED_PODS)
+  if (nodes.length > rendered) diagnostics.push(truncationDiagnostic(resource, `is expected on ${nodes.length} declared Nodes`, rendered))
+  const pods = nodes.slice(0, rendered).map((node) =>
     expectedPod(resource, `${resource.id}/expected-pod-${node.name}`, `${resource.name} · ${node.name} · expected Pod`))
   return {
     nodes: pods,
@@ -182,10 +186,17 @@ export function daemonSetExpansion(resource: NormalizedResource, allResources: N
   }
 }
 
+/** Pods a Job declares: 0 when suspended, `completions` otherwise. Undefined when `completions` is invalid. */
+export function jobCompletions(resource: NormalizedResource): number | undefined {
+  if (resource.spec.suspend === true) return 0
+  const completions = resource.spec.completions ?? 1
+  return typeof completions === 'number' && Number.isInteger(completions) && completions >= 0 ? completions : undefined
+}
+
 export function jobExpansion(resource: NormalizedResource): ResourceExpansion {
   if (resource.spec.suspend === true) return { nodes: [], edges: [], replicas: 0 }
-  const completions = resource.spec.completions ?? 1
-  if (typeof completions !== 'number' || !Number.isInteger(completions) || completions < 0) {
+  const completions = jobCompletions(resource)
+  if (completions === undefined) {
     return {
       nodes: [], edges: [], replicas: 0,
       diagnostics: [{

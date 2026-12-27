@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { RefObject } from 'react'
 import {
-  AlertTriangle, Code2, FileArchive, FileCode2, FileOutput, FilePlus2, FolderOpen, FolderUp, GraduationCap, Layers, LayoutTemplate, SunMoon,
+  AlertTriangle, Code2, FileArchive, FileCode2, FileOutput, FilePlus2, FolderOpen, FolderUp, GraduationCap, Layers, LayoutTemplate, Lightbulb, SunMoon,
 } from 'lucide-react'
 import type { ResourceNode } from '../core'
 import { exampleProjects } from '../examples/catalog'
@@ -14,6 +14,7 @@ import { destinations } from './destinations'
 import type { ProductDestination } from './destinations'
 import { placements } from './editorPlacements'
 import { focusYamlEditor } from './focusYamlEditor'
+import { showGuide } from './guideSteps'
 import { GRAPH_VIEW_MODES } from './graphViews'
 import { categoryIcons } from './resourceCategories'
 import { kindLabel } from './resourceLabels'
@@ -55,6 +56,7 @@ export function buildCommands({
     action('export', 'Export…', FileOutput, () => topBar.current?.openExport(), 'download save svg png pdf json yaml diagram'),
     action('projects', 'Manage saved projects', FolderOpen, () => topBar.current?.manageProjects(), 'open rename delete variant new'),
     action('examples', 'Browse examples', LayoutTemplate, onBrowseExamples, 'sample template demo'),
+    action('guide', 'Show the guide', Lightbulb, () => { showGuide(); onNavigate('architecture') }, 'tour tips next steps help'),
     ...placements.map(({ id, label, icon }) =>
       action(`editor-${id}`, label, icon, inStudio(() => useWorkbenchLayout.getState().setEditor(id)), 'layout split panel hide show')),
     action('theme', 'Switch between light and dark', SunMoon, onToggleTheme, 'theme appearance mode'),

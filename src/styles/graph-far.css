@@ -1,0 +1,72 @@
+/* Zoomed out, a card is its icon and its name like a label on a map, and a link is one line. */
+.resource-node.is-far {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 18px;
+  color: var(--category);
+}
+
+.resource-node.is-far > svg {
+  flex: none;
+}
+
+/* The dashed red frame of a missing resource, thick enough to be seen at this zoom. */
+.resource-node.is-far.missing {
+  border-width: 4px;
+}
+
+.far-missing {
+  margin-left: auto;
+}
+
+.far-name {
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A name in two parts keeps its end: each part has one line of its own. */
+.far-name.in-two-parts {
+  display: grid;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.far-name.in-two-parts > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.far-name.in-two-parts > span:last-child {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+/* The points stay for React Flow, and are too small to be of use at this zoom. */
+.resource-node.is-far .resource-handle {
+  opacity: 0;
+}
+
+.resource-node.is-far::before {
+  width: 6px;
+}
+
+/* Six pixels, so a selected card can still be found at this zoom. */
+.resource-node.is-far.selected {
+  outline: 6px solid var(--selection);
+  outline-offset: 0;
+}
+
+.graph-canvas.is-far .react-flow__edge .resource-edge {
+  stroke-width: 3;
+}

@@ -37,6 +37,13 @@ import { tcprouteKind } from './kinds/tcproute'
 import { tlsrouteKind } from './kinds/tlsroute'
 import { udprouteKind } from './kinds/udproute'
 import { referencegrantKind } from './kinds/referencegrant'
+import { fleetKinds } from './kinds/platform/fleet'
+import { argocdKinds } from './kinds/platform/argocd'
+import { clusterApiKinds } from './kinds/platform/clusterApi'
+import { fluxKinds } from './kinds/platform/flux'
+import { prometheusKinds } from './kinds/platform/prometheus'
+import { istioKinds } from './kinds/platform/istio'
+import { addonKinds } from './kinds/platform/addons'
 import { apiGroup } from './model'
 import type { ResourceKindModule } from './kinds/shared'
 
@@ -79,6 +86,13 @@ export const kindRegistry = new Map<string, ResourceKindModule>([
   ['gateway.networking.k8s.io/TLSRoute', tlsrouteKind],
   ['gateway.networking.k8s.io/UDPRoute', udprouteKind],
   ['gateway.networking.k8s.io/ReferenceGrant', referencegrantKind],
+  ...fleetKinds,
+  ...argocdKinds,
+  ...clusterApiKinds,
+  ...fluxKinds,
+  ...prometheusKinds,
+  ...istioKinds,
+  ...addonKinds,
 ])
 
 export function getKindModule(apiVersion: string, kind: string): ResourceKindModule | undefined {

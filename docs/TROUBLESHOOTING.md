@@ -64,7 +64,7 @@ Pairing is how the browser gets its per-start session token. It fails when the r
 | `INVALID_DEPENDENCY`, `TEMPLATE_RENDER_FAILED` | Fix the chart. Dependencies must be local. |
 | "Render cancelled. The previous source and graph were preserved." | You clicked **Cancel render**. |
 
-Imports for render sources follow the same limits as normal imports (200 files, 1 MiB per file, 8 MiB total).
+Files chosen for rendering have their own limits, lower than those of a normal import: 200 files, 1 MiB per file, 8 MiB in total.
 
 ## Kubeconfig rejected
 
@@ -131,15 +131,24 @@ Projects, variants, the theme, the editor position, and lesson progress live onl
 - "Save conflict" means another tab changed the same project. Close the other tab and reload.
 - Secret files show **Not saved** by design and disappear after a reload unless you opted in. Keep your own copy.
 
+## A large project opens on a map, or feels slow
+
+Above 200 resources in more than one namespace, the diagram opens on the **Project map** instead of every card. Nothing is missing: press a namespace to open it, or press **Show everything at once**.
+
+- Work in one namespace while you edit. It stays quicker than the view of everything.
+- A card you cannot see is not drawn, so the Tab key does not reach it. Choose the resource in the explorer instead. The diagram moves to it.
+- Below 42% zoom, cards show only their name. Zoom in to read the rest.
+- **Expected Pods are cut short.** One workload shows at most 500 expected Pods, and a project shows at most 5,000 expected resources. A diagnostic names the workload.
+
 ## Imports fail
 
 | Message | Fix |
 | --- | --- |
 | "Choose a .yaml or .yml file." / "Choose a .zip archive." | Wrong file type. |
-| "Import is limited to YAML files of 1 MiB or less." | Split the file. |
+| "Import is limited to YAML files of 4 MiB or less." | Split the file. |
 | "ZIP archive: compressed input exceeds 10 MiB." | Use a smaller archive. |
-| "ZIP archive: entry count exceeds 200." / "Folder: entry count exceeds 200." | Import fewer files at once. |
-| "...: total uncompressed size exceeds 8 MiB during decompression." | Too much YAML in one import. |
+| "ZIP archive: entry count exceeds 500." / "Folder: entry count exceeds 500." | Import fewer files at once. |
+| "...: total uncompressed size exceeds 16 MiB during decompression." | Too much YAML in one import. |
 | "...: compression ratio exceeds 200:1 during decompression." | The archive looks like a zip bomb. |
 | "...: path traversal is not allowed." / "absolute paths or drive traversal are not allowed." | Re-create the archive with relative paths. |
 | "...: YAML must be valid UTF-8." | Re-save the file as UTF-8. |

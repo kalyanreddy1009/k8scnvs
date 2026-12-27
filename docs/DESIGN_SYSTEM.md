@@ -29,29 +29,29 @@ The stylesheets do not define spacing tokens. Use multiples of 4px, as the exist
 
 The tokens are defined in `src/styles/tokens.css`. Dark is the default. The light theme is set by `data-theme="light"` on the root element. Components must use these tokens rather than one-off hex values.
 
-Dark surfaces are a cool near-black. The theme colour is the ice cyan of the links in the logo. The main action and the selection use it (`--action` and `--selection`). In the light theme the same roles are a deep teal. `--selection` is a little darker than `--action` there, because it also colours small text. Links on the canvas are cyan too, so a selected link takes the text colour and a thicker line. Errors, warnings and healthy states keep their own colours.
+Dark surfaces are a cool near-black. The theme colour is a pale steel, the steel of the slabs and mist in the welcome film. The main action and the selection use it (`--action` and `--selection`). In the light theme the same roles are a deep steel blue. `--selection` is a little darker than `--action` there, because it also colours small text. Plain links use the muted text colour, and selector links use the Network colour. A selected link takes the text colour and a thicker line. Links on a chosen path take the selection colour. Errors, warnings and healthy states keep their own colours. The logo keeps its own cyan, the only place the bright cyan appears: `--brand-accent` is `#8fe6f2` on dark and `#0e7f94` on light.
 
 ```css
 :root {
   --font-sans: "Geist Variable", "Geist", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", monospace;
-  --canvas: #080b0d;
-  --surface: #0f1316;
-  --surface-raised: #171c20;
-  --surface-hover: #20272b;
-  --editor: #0b0e10;
+  --canvas: #090c0e;
+  --surface: #10151a;
+  --surface-raised: #192025;
+  --surface-hover: #222b31;
+  --editor: #0b0f12;
   --text: #f3f1ec;
   --text-soft: #d6dbdb;
   --secondary: #a0a9ac;
   --muted: #919b9f;
   --border: rgba(226, 244, 248, 0.075);
   --border-strong: rgba(226, 244, 248, 0.14);
-  --selection: #8fe6f2;
-  --selection-soft: rgba(143, 230, 242, 0.12);
-  /* The main button, in the ice cyan of the links in the logo. */
-  --action: #8fe6f2;
-  --action-hover: #b8f1f9;
-  --action-text: #071a1e;
+  --selection: #a9cbd8;
+  --selection-soft: rgba(169, 203, 216, 0.13);
+  /* The main button, in the steel of the slabs and mist in the welcome film. */
+  --action: #a9cbd8;
+  --action-hover: #c6dde6;
+  --action-text: #0a161b;
   /* Panes that float over the diagram, and only those. */
   --glass: rgba(15, 19, 22, 0.62);
   --glass-edge: rgba(226, 244, 248, 0.2);
@@ -61,8 +61,8 @@ Dark surfaces are a cool near-black. The theme colour is the ice cyan of the lin
   --info: #7fa8d8;
   --added: #5fb48d;
   --minimap-mask: rgba(8, 11, 13, 0.72);
-  --minimap-background: #0f1316;
-  --graph-dot: #2f373b;
+  --minimap-background: #10151a;
+  --graph-dot: #2c363c;
   --radius-control: 6px;
   --radius-panel: 10px;
   --shadow-node: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 12px rgb(0 0 0 / 18%);
@@ -85,10 +85,10 @@ Dark surfaces are a cool near-black. The theme colour is the ice cyan of the lin
   --muted: #5b666c;
   --border: rgba(14, 40, 48, 0.12);
   --border-strong: rgba(14, 40, 48, 0.21);
-  --selection: #0b7184;
-  --selection-soft: rgba(14, 127, 148, 0.1);
-  --action: #0e7f94;
-  --action-hover: #0b6d80;
+  --selection: #355f71;
+  --selection-soft: rgba(53, 95, 113, 0.1);
+  --action: #355f71;
+  --action-hover: #2b4f5f;
   --action-text: #ffffff;
   --glass: rgba(249, 251, 251, 0.7);
   --glass-edge: rgba(255, 255, 255, 0.9);
@@ -168,7 +168,10 @@ Use Geist for interface text. Use JetBrains Mono for YAML, resource names, `apiV
 
 | Pattern | Contract |
 | --- | --- |
-| Resource card | One design for every canvas. An icon tile 36px square in the category colour, the kind, the name in mono type, a line with the namespace and replica count, a short description, and the containers with their images. The card is 12px rounded with 12px padding. Selected cards use a stronger border. |
+| Resource card | One design for every canvas: a slab with a lit left edge in the category colour. An icon tile 36px square, the kind, the name in mono type, a line with the namespace and replica count, a short description, and the containers with their images. The card is 12px rounded with 12px padding. Selected cards use a stronger border. |
+| Far card | Below 42% zoom, the icon and name in large type, and each link one line. |
+| Project map slab | One per namespace, grouped by folder. Pressing it opens the namespace. The heading leads back. |
+| Path light | After a card is chosen, light runs three times along its path, showing the direction of the relationship, not traffic. Off with reduced motion. |
 | Menu | A button with a label, an icon and a chevron. It opens a list of items with icons, optional hints, section headings and notes. Arrow keys move through items. Choosing an item, pressing Escape, or clicking elsewhere closes it. The Import and Export menus use it. |
 | Icon button | At least 40px square, with a 6px radius. Every icon-only control has an accessible name and a title. |
 | Button | Inline flex, 12px text, 0 12px padding. Primary, secondary and compact variants. |
