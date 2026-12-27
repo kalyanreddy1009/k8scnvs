@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Added
+
+- Studio in the film's colours, with lit paths, guided simulations and room for large projects
+
 ## [1.4.0] - 2026-12-26
 
 ### Added

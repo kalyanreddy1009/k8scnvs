@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.5.0",
+      "date": "2026-12-27",
+      "digest": "sha256:99185bf42dd8b8aa4fc808960f28b7b1498e5c2fca430a4be18089b39f2baeb2",
+      "tags": [
+        "1.5.0",
+        "1.5",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [
+          "Studio in the film's colours, with lit paths, guided simulations and room for large projects"
+        ],
+        "fixes": [],
+        "performance": []
+      },
+      "commitCount": 1
+    },
+    {
       "version": "1.4.0",
       "date": "2026-12-26",
       "digest": "sha256:39e47fc3a1d7ee339764ba1fb31051e2e207c09d49a59590c03d228bd6224f6c",

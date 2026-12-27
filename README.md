@@ -19,7 +19,7 @@ Edit, explain, simulate, render Helm and Kustomize, and compare against a live c
 </p>
 
 <!-- RELEASE-BANNER:START -->
-**Latest release: v1.4.0** (2026-12-26)
+**Latest release: v1.5.0** (2026-12-27)
 
 [![Docker image version](https://img.shields.io/docker/v/kalyanreddy1009/k8scnvs?sort=semver&label=image)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker image size](https://img.shields.io/docker/image-size/kalyanreddy1009/k8scnvs/latest)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs) [![Docker pulls](https://img.shields.io/docker/pulls/kalyanreddy1009/k8scnvs)](https://hub.docker.com/r/kalyanreddy1009/k8scnvs)
 <!-- RELEASE-BANNER:END -->
@@ -325,17 +325,17 @@ Read the full model in **[Security review](docs/SECURITY_REVIEW.md)** and **[Clu
 ## 🐳 Docker image
 
 <!-- DOCKER-IMAGE:START -->
-Current version: **v1.4.0**
+Current version: **v1.5.0**
 
 ```sh
 docker pull docker.io/kalyanreddy1009/k8scnvs:latest
-docker pull docker.io/kalyanreddy1009/k8scnvs:1.4.0
-docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.4.0
+docker pull docker.io/kalyanreddy1009/k8scnvs:1.5.0
+docker run --rm -p 127.0.0.1:8080:8080 docker.io/kalyanreddy1009/k8scnvs:1.5.0
 ```
 
-- Digest: `sha256:39e47fc3a1d7ee339764ba1fb31051e2e207c09d49a59590c03d228bd6224f6c`
+- Digest: `sha256:99185bf42dd8b8aa4fc808960f28b7b1498e5c2fca430a4be18089b39f2baeb2`
 - Platforms: linux/amd64, linux/arm64
-- Tags: `1.4.0`, `1.4`, `1`, `latest`
+- Tags: `1.5.0`, `1.5`, `1`, `latest`
 
 Publish the port only to `127.0.0.1`. See [docs/CONTAINER.md](docs/CONTAINER.md) for details.
 <!-- DOCKER-IMAGE:END -->
@@ -343,11 +343,11 @@ Publish the port only to `127.0.0.1`. See [docs/CONTAINER.md](docs/CONTAINER.md)
 ## 🆕 What's new
 
 <!-- WHATS-NEW:START -->
-### What's new in v1.4.0
+### What's new in v1.5.0
 
 #### Features
 
-- welcome page scenes that take turns in place, with a sharper film
+- Studio in the film's colours, with lit paths, guided simulations and room for large projects
 <!-- WHATS-NEW:END -->
 
 ## 📚 Documentation
@@ -406,6 +406,7 @@ Every merge to `main` is released automatically. The version comes from the [Con
 Each release publishes a multi-architecture image (amd64 and arm64) with provenance and an SBOM to Docker Hub as `X.Y.Z`, `X.Y`, `X` and `latest`. It also refreshes the sections of this README marked as generated, the [changelog](CHANGELOG.md) and the Docker Hub description. See [Releasing](docs/RELEASING.md).
 
 <!-- RELEASE-HISTORY:START -->
+- **v1.5.0** (2026-12-27): 1 highlights, 1 commits
 - **v1.4.0** (2026-12-26): 1 highlights, 3 commits
 - **v1.3.0** (2026-12-26): 1 highlights, 1 commits
 - **v1.2.0** (2026-12-25): 1 highlights, 1 commits
@@ -448,7 +449,8 @@ The latest published image and the eight before it. This table updates automatic
 <!-- IMAGE-VERSIONS:START -->
 | Version | Date | Digest | Pull command | Highlights |
 | --- | --- | --- | --- | --- |
-| **v1.4.0** (latest) | 2026-12-26 | `sha256:39e47fc3a1d7` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.4.0` | 1 features |
+| **v1.5.0** (latest) | 2026-12-27 | `sha256:99185bf42dd8` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.5.0` | 1 features |
+| v1.4.0 | 2026-12-26 | `sha256:39e47fc3a1d7` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.4.0` | 1 features |
 | v1.3.0 | 2026-12-26 | `sha256:97e90ccf323b` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.3.0` | 1 features |
 | v1.2.0 | 2026-12-25 | `sha256:eb4b4cc38041` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.2.0` | 1 features |
 | v1.1.1 | 2026-12-24 | `sha256:3a50aa9b6f49` | `docker pull docker.io/kalyanreddy1009/k8scnvs:1.1.1` | 1 fixes |
