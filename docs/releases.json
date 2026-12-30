@@ -3,6 +3,26 @@
   "image": "docker.io/kalyanreddy1009/k8scnvs",
   "releases": [
     {
+      "version": "1.6.0",
+      "date": "2026-12-30",
+      "digest": "sha256:2e818b3bc8afb85c64d9a6d1005fd63c8952d6a9f2657083f6ba139d638686fb",
+      "tags": [
+        "1.6.0",
+        "1.6",
+        "1",
+        "latest"
+      ],
+      "highlights": {
+        "breaking": [],
+        "features": [
+          "welcome page film in full renders, sharp up to 8K"
+        ],
+        "fixes": [],
+        "performance": []
+      },
+      "commitCount": 1
+    },
+    {
       "version": "1.5.0",
       "date": "2026-12-27",
       "digest": "sha256:99185bf42dd8b8aa4fc808960f28b7b1498e5c2fca430a4be18089b39f2baeb2",

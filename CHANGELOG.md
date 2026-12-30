@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+### Added
+
+- welcome page film in full renders, sharp up to 8K
+
 ## [1.5.0] - 2026-12-27
 
 ### Added
