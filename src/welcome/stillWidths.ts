@@ -2,12 +2,12 @@
 
 /** The widths in public/welcome/still. A still is never enlarged, so no width is larger than its picture. */
 const WIDTHS: Readonly<Record<string, readonly number[]>> = {
-  journey: [1920, 2560],
-  simulate: [1920, 2560],
-  learn: [1920, 2560],
-  helm: [1920, 2560],
-  cluster: [1920, 2560],
-  plate: [1920, 2560],
+  journey: [1920, 2560, 3840, 7680],
+  simulate: [1920, 2560, 3840, 7680],
+  learn: [1920, 2560, 3840, 7680],
+  helm: [1920, 2560, 3840, 7680],
+  cluster: [1920, 2560, 3840, 7680],
+  plate: [1920, 2560, 3840, 7680],
 }
 
 /** The widths a still of this shot exists in, smallest first. */

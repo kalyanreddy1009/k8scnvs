@@ -71,8 +71,9 @@ describe('StillLibrary.get', () => {
     [1600, 1920],
     [1601, 2560],
     [1920, 2560],
-    [2560, 2560],
-    [7680, 2560],
+    [2560, 3840],
+    [3840, 7680],
+    [7680, 7680],
   ])('asks for the smallest width with a fifth more pixels than a canvas of %i, which is %i', (canvasWidth, width) => {
     makeLibrary().get(journeyStill, true, canvasWidth)
     expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}journey-036-wide-${width}.avif`, expect.anything())
@@ -80,7 +81,7 @@ describe('StillLibrary.get', () => {
 
   it('asks for the largest width there is, however wide the canvas', () => {
     makeLibrary().get(helmStill, true, 3840)
-    expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}helm-100-wide-2560.avif`, expect.anything())
+    expect(fetchMock).toHaveBeenCalledWith(`${FOLDER}helm-100-wide-7680.avif`, expect.anything())
   })
 
   it('returns the picture once it has loaded, and says so once', async () => {
