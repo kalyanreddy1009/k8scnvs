@@ -136,6 +136,14 @@ This player shows a 720p copy. Download the film to see it in full quality:
 | [1080p, 120 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p120.mp4) | 278 MB |
 | [1080p, 60 fps](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.3.0/k8scnvs-film-1080p60.mp4) | 27 MB |
 
+### The welcome page
+
+What a new visitor sees first. Scrolling moves the story along.
+
+<a href="https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.6.0/k8scnvs-welcome-page-1080p60.mp4"><img src="docs/media/demo-welcome.webp" width="100%" alt="Recording: the welcome page moves from a wall of glass slabs to a broken link in red, its repair, and the finished diagram in the Studio."></a>
+
+[Download the whole page as a video](https://github.com/kalyanreddy1009/k8scnvs/releases/download/v1.6.0/k8scnvs-welcome-page-1080p60.mp4) (67 seconds, 1080p, 60 fps, 110 MB, no sound).
+
 ### In the app
 
 <table>
